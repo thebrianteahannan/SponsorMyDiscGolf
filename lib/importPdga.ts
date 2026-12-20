@@ -95,18 +95,29 @@ export async function importPdgaProfile(
   throw new Error("The PDGA scrape is taking longer than expected. Try again in a moment.");
 }
 
-export async function findPdgaSocials(input: {
-  name: string;
-  hometown: string;
-  pdgaNumber: string;
-  aliases?: string[];
-}) {
+export async function findPdgaSocials(
+  input: {
+    name: string;
+    hometown: string;
+    pdgaNumber: string;
+    aliases?: string[];
+    needEmail?: boolean;
+  },
+  onProgress?: (progress: { source: string; message: string }) => void,
+) {
   const response = await fetch("/api/find-socials", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  const data = (await response.json()) as {
+  if (!response.ok || !response.body) {
+    throw new Error("Could not search for social profiles right now.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result: {
     error?: string;
     candidates?: Array<{
       network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
@@ -116,9 +127,40 @@ export async function findPdgaSocials(input: {
       reason: string;
     }>;
     photoUrl?: string;
-  };
-  if (!response.ok) {
-    throw new Error(data.error ?? "Could not search for social profiles right now.");
+    contactEmail?: string;
+  } | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line) as {
+        type?: string;
+        source?: string;
+        message?: string;
+        error?: string;
+        candidates?: typeof result extends { candidates?: infer C } ? C : never;
+        photoUrl?: string;
+        contactEmail?: string;
+      };
+      if (event.type === "progress" && event.message) {
+        onProgress?.({ source: event.source ?? "web", message: event.message });
+      }
+      if (event.type === "error") {
+        throw new Error(event.error ?? "Could not search for social profiles right now.");
+      }
+      if (event.type === "done") {
+        result = event;
+      }
+    }
+    if (done) break;
   }
-  return data;
+
+  if (!result) {
+    throw new Error("Could not search for social profiles right now.");
+  }
+  return result;
 }

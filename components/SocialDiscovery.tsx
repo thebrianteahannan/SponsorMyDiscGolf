@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import SocialField from "@/components/SocialField";
+import SocialLoader from "@/components/SocialLoader";
 import { EMPTY_SOCIALS, type SocialLinks } from "@/lib/types";
 
 export type SocialSuggestion = {
@@ -18,6 +19,10 @@ export default function SocialDiscovery({
   lookingUp,
   name,
   searching,
+  searchMessage,
+  searchSource,
+  searchSeen,
+  needEmail,
   suggestions,
   askForAliases,
   onChange,
@@ -31,6 +36,10 @@ export default function SocialDiscovery({
   lookingUp: Partial<Record<keyof SocialLinks, boolean>>;
   name: string;
   searching: boolean;
+  searchMessage: string;
+  searchSource: string;
+  searchSeen: string[];
+  needEmail: boolean;
   suggestions: SocialSuggestion[];
   askForAliases: boolean;
   onChange: (network: keyof SocialLinks, value: string) => void;
@@ -52,11 +61,18 @@ export default function SocialDiscovery({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">
-        {searching
-          ? "Looking for Facebook, Instagram, and YouTube…"
-          : "Add your social accounts. Suggested matches need to be accepted before they are saved."}
-      </p>
+      {searching ? (
+        <SocialLoader
+          message={searchMessage}
+          source={searchSource}
+          seen={searchSeen}
+          needEmail={needEmail}
+        />
+      ) : (
+        <p className="text-sm text-muted">
+          Add your social accounts. Suggested matches need to be accepted before they are saved.
+        </p>
+      )}
       {askForAliases && !searching ? (
         <div className="space-y-2 rounded-xl bg-inset px-3 py-3">
           <p className="text-sm">

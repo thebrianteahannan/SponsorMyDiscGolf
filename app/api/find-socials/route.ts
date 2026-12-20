@@ -1,4 +1,4 @@
-import { findSocialCandidates } from "@/lib/socialDiscovery";
+import { findSocialCandidates, type SocialSearchProgress } from "@/lib/socialDiscovery";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
@@ -6,6 +6,7 @@ export async function POST(request: Request) {
     hometown?: string;
     pdgaNumber?: string;
     aliases?: string[];
+    needEmail?: boolean;
   };
 
   const name = body.name?.trim() ?? "";
@@ -13,23 +14,37 @@ export async function POST(request: Request) {
     return Response.json({ error: "Enter a player name before searching." }, { status: 400 });
   }
 
-  try {
-    const result = await findSocialCandidates({
-      name,
-      hometown: body.hometown?.trim() ?? "",
-      pdgaNumber: body.pdgaNumber?.trim() ?? "",
-      aliases: Array.isArray(body.aliases) ? body.aliases.map((alias) => String(alias)) : [],
-    });
-    return Response.json(result);
-  } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Could not search for social profiles right now.",
-      },
-      { status: 502 },
-    );
-  }
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (payload: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+      try {
+        const result = await findSocialCandidates(
+          {
+            name,
+            hometown: body.hometown?.trim() ?? "",
+            pdgaNumber: body.pdgaNumber?.trim() ?? "",
+            aliases: Array.isArray(body.aliases) ? body.aliases.map((alias) => String(alias)) : [],
+            needEmail: body.needEmail !== false,
+          },
+          (progress: SocialSearchProgress) => send({ type: "progress", ...progress }),
+        );
+        send({ type: "done", ...result });
+      } catch (error) {
+        send({
+          type: "error",
+          error: error instanceof Error ? error.message : "Could not search for social profiles right now.",
+        });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson",
+      "Cache-Control": "no-cache",
+    },
+  });
 }

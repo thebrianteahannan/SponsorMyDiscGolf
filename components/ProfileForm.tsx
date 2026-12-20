@@ -45,6 +45,9 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   const lastFollowerLookup = useRef<Partial<Record<keyof SocialLinks, string>>>({});
   const lastSocialSearch = useRef("");
   const [searchingSocials, setSearchingSocials] = useState(false);
+  const [searchMessage, setSearchMessage] = useState("");
+  const [searchSource, setSearchSource] = useState("");
+  const [searchSeen, setSearchSeen] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<SocialSuggestion[]>([]);
   const [askForAliases, setAskForAliases] = useState(false);
   const lookupFailed = !loadingPdga && Boolean(pdgaMessage) && !pdgaLoaded;
@@ -79,7 +82,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       if (!data) return;
       setProfile((current) => applyPdgaLookup({ ...current, pdgaNumber }, data, !existing));
       setPdgaLoaded(true);
-      void discoverSocials(data.name, data.hometown, pdgaNumber);
+      void discoverSocials(data.name, data.hometown, pdgaNumber, [], !data.contactEmail?.trim());
     } catch (error) {
       setPdgaMessage(error instanceof Error ? error.message : "Could not reach the PDGA scraper service.");
     } finally {
@@ -96,15 +99,29 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     );
   }
 
-  async function discoverSocials(name: string, hometown: string, pdgaNumber: string, aliases: string[] = []) {
+  async function discoverSocials(
+    name: string,
+    hometown: string,
+    pdgaNumber: string,
+    aliases: string[] = [],
+    needEmail = !profile.contactEmail.trim(),
+  ) {
     if (!name.trim()) return;
     const token = `${pdgaNumber}:${name}:${aliases.join(",")}`;
     lastSocialSearch.current = token;
     setSearchingSocials(true);
     setAskForAliases(false);
+    setSearchMessage("Starting the social search…");
+    setSearchSource("");
+    setSearchSeen([]);
     if (!aliases.length) setSuggestions([]);
     try {
-      const data = await findPdgaSocials({ name, hometown, pdgaNumber, aliases });
+      const data = await findPdgaSocials({ name, hometown, pdgaNumber, aliases, needEmail }, (progress) => {
+        if (lastSocialSearch.current !== token) return;
+        setSearchMessage(progress.message);
+        setSearchSource(progress.source);
+        setSearchSeen((current) => (current.includes(progress.source) ? current : [...current, progress.source]));
+      });
       if (lastSocialSearch.current !== token) return;
       setProfile((current) => {
         setSuggestions((existingSuggestions) => {
@@ -118,7 +135,8 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           setAskForAliases(missingSocials(current.socials, next));
           return next;
         });
-        return current;
+        if (current.contactEmail.trim() || !data.contactEmail) return current;
+        return { ...current, contactEmail: data.contactEmail };
       });
     } catch {
       if (lastSocialSearch.current !== token) return;
@@ -368,8 +386,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               followers={profile.socialFollowers ?? {}}
               lookingUp={lookingUpFollowers}
               name={profile.name}
-              searching={searchingSocials}
-              suggestions={suggestions}
+          searching={searchingSocials}
+          searchMessage={searchMessage}
+          searchSource={searchSource}
+          searchSeen={searchSeen}
+          needEmail={!profile.contactEmail.trim()}
+          suggestions={suggestions}
               askForAliases={askForAliases}
               onChange={(network, value) => {
                 update("socials", { ...profile.socials, [network]: value });
@@ -381,7 +403,13 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               }}
               onReject={(network) => setSuggestions((current) => current.filter((item) => item.network !== network))}
               onSearchAliases={(aliases) =>
-                void discoverSocials(profile.name, profile.hometown, profile.pdgaNumber, aliases)
+                void discoverSocials(
+              profile.name,
+              profile.hometown,
+              profile.pdgaNumber,
+              aliases,
+              !profile.contactEmail.trim(),
+            )
               }
               onSkipAliases={() => setAskForAliases(false)}
             />

@@ -49,7 +49,6 @@ function marketabilityScore(player: PlayerProfile) {
   return (
     (player.photoUrl.trim() ? 2 : 0) +
     (player.bio.trim().length >= 80 ? 2 : 0) +
-    (player.videoUrls.length ? 3 : 0) +
     (player.socials.website.trim() ? 2 : 0) +
     clamp(player.accomplishments.length, 0, 4) +
     (wins ? 2 : 0)

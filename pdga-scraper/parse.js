@@ -50,7 +50,34 @@ function locationFromTitle(title) {
 
 function parseName(html) {
   const heading = html.match(/<h1[^>]*id="page-title"[^>]*>([\s\S]*?)<\/h1>/i);
-  return decode(heading?.[1] ?? "").replace(/\s+#\d+\s*$/, "");
+  return decode(heading?.[1] ?? "")
+    .replace(/\s+#\d+\s*$/, "")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "")
+    .replace(/[A-Z0-9._%+-]+\s*(?:\(|\[)?at(?:\)|\])\s*[A-Z0-9.-]+\.[A-Z]{2,}/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeEmail(value) {
+  return value
+    .replace(/\(at\)|\[at\]/gi, "@")
+    .replace(/\(dot\)|\[dot\]/gi, ".")
+    .trim()
+    .toLowerCase();
+}
+
+function parseEmail(html) {
+  const mailto = html.match(/mailto:([^"'?\s>]+)/i)?.[1];
+  const candidates = [
+    mailto ? decodeURIComponent(mailto) : "",
+    html.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? "",
+    html.match(/[A-Z0-9._%+-]+\s*(?:\(|\[)?at(?:\)|\])\s*[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? "",
+  ];
+  for (const candidate of candidates) {
+    const email = normalizeEmail(candidate);
+    if (email.includes("@") && !email.endsWith("@pdga.com")) return email;
+  }
+  return "";
 }
 
 const STATE_ABBR = {
@@ -116,12 +143,43 @@ function parseBestDivision(html, classification) {
   return mapDivision("", classification);
 }
 
-function buildAccomplishments({ rating, highestRating, careerEvents, careerWins, careerEarnings, past }) {
+function isWorlds(event) {
+  return /world championships/i.test(event.name);
+}
+
+function isMajor(event) {
+  const tier = String(event.tier || "").toUpperCase();
+  return tier === "M" || tier === "XM" || isWorlds(event);
+}
+
+function isATier(event) {
+  const tier = String(event.tier || "").toUpperCase();
+  return tier === "A" || tier === "XA";
+}
+
+function uniqueEvents(events) {
+  const seen = new Set();
+  return events.filter((event) => {
+    const key = event.eventId || `${event.name}|${event.date}`;
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function buildAccomplishments({ rating, highestRating, careerEvents, careerWins, careerEarnings, past, careerResults }) {
   const items = [];
+  const history = uniqueEvents(careerResults ?? past);
+  const aTiers = history.filter(isATier).length;
+  const worlds = history.filter(isWorlds).length;
+  const majors = history.filter(isMajor).length;
   if (rating) items.push(`Current PDGA rating ${rating}`);
   if (highestRating) items.push(`Career-high PDGA rating ${highestRating}`);
   if (careerWins) items.push(`${careerWins} career PDGA wins`);
   if (careerEvents) items.push(`${careerEvents} career PDGA events`);
+  items.push(`${aTiers} career A-tier events`);
+  items.push(`${worlds} World Championship appearance${worlds === 1 ? "" : "s"}`);
+  items.push(`${majors} major tournament appearance${majors === 1 ? "" : "s"}`);
   if (careerEarnings && careerEarnings !== "$0.00" && careerEarnings !== "$0") {
     items.push(`Career earnings ${careerEarnings}`);
   }
@@ -255,7 +313,7 @@ function uniquePast(events) {
   });
 }
 
-export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml = "") {
+export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml = "", extraHtml = []) {
   if (!currentHtml.includes(`#${pdgaNumber}`) && !parseName(currentHtml)) {
     throw new Error("No PDGA player found for that number.");
   }
@@ -263,6 +321,11 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
   const upcoming = await fillLocations(parseUpcoming(currentHtml));
   const currentResults = parseResults(currentHtml);
   const previousResults = parseResults(previousHtml);
+  const careerResults = uniquePast([
+    ...currentResults,
+    ...previousResults,
+    ...extraHtml.flatMap((html) => parseResults(html)),
+  ]);
   const past = uniquePast(await fillLocations([...currentResults, ...previousResults]))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 30);
@@ -288,6 +351,7 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
     pdgaNumber,
     name,
     hometown,
+    contactEmail: parseEmail(currentHtml),
     photoUrl: parsePhoto(currentHtml),
     bio: buildBio({
       name,
@@ -312,6 +376,7 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
       careerWins,
       careerEarnings,
       past: pastTournaments,
+      careerResults,
     }),
   };
 }

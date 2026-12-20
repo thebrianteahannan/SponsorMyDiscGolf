@@ -39,10 +39,10 @@ export type RatingHistoryEntry = {
 };
 
 export type SocialLinks = {
+  facebook: string;
   instagram: string;
   youtube: string;
   tiktok: string;
-  facebook: string;
   website: string;
 };
 
@@ -69,10 +69,10 @@ export type PlayerProfile = {
   upcomingTournaments: Tournament[];
   pastTournaments?: PastTournament[];
   accomplishments: string[];
-  videoUrls: string[];
   socials: SocialLinks;
   socialFollowers?: SocialFollowers;
   sponsorshipInterests: SponsorshipInterest[];
+  sponsorshipOther?: string;
   contactEmail: string;
   featured: boolean;
   isUserProfile?: boolean;
@@ -107,10 +107,10 @@ export type PlayerFilters = {
 };
 
 export const EMPTY_SOCIALS: SocialLinks = {
+  facebook: "",
   instagram: "",
   youtube: "",
   tiktok: "",
-  facebook: "",
   website: "",
 };
 

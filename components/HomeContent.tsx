@@ -168,7 +168,14 @@ export default function HomeContent() {
         {spotlight ? (
           <p className="mt-4 text-sm text-muted">
             Players list the support they want, including{" "}
-            {spotlight.sponsorshipInterests.map(interestLabel).join(", ")}.
+            {spotlight.sponsorshipInterests
+              .map((interest) =>
+                interest === "other" && spotlight.sponsorshipOther?.trim()
+                  ? spotlight.sponsorshipOther.trim()
+                  : interestLabel(interest),
+              )
+              .join(", ")}
+            .
           </p>
         ) : null}
       </section>

@@ -18,21 +18,6 @@ export function formatFollowers(value: number) {
   return String(value);
 }
 
-export function youtubeId(url: string) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname.includes("youtu.be")) {
-      return parsed.pathname.replace("/", "");
-    }
-    if (parsed.hostname.includes("youtube.com")) {
-      return parsed.searchParams.get("v");
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 export function initials(name: string) {
   return name
     .split(" ")

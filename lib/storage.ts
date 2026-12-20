@@ -92,6 +92,7 @@ export function uniqueSlug(name: string, currentSlug?: string) {
 
 export function emailTaken(email: string, currentUserId?: string) {
   const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
   return getUsers().some(
     (user) => user.email === normalized && user.id !== currentUserId,
   );
@@ -99,13 +100,17 @@ export function emailTaken(email: string, currentUserId?: string) {
 
 export async function registerUser(email: string, password: string, profile: PlayerProfile) {
   const normalized = email.trim().toLowerCase();
-  if (emailTaken(normalized)) {
+  const loginId = normalized || profile.pdgaNumber.replace(/\D/g, "");
+  if (!loginId) {
+    throw new Error("Add a contact email or PDGA number so you can log in later.");
+  }
+  if (emailTaken(loginId)) {
     throw new Error("An account with that email already exists. Log in instead.");
   }
 
   const user: UserAccount = {
     id: crypto.randomUUID(),
-    email: normalized,
+    email: loginId,
     passwordHash: await hashPassword(password),
     profile: { ...profile, contactEmail: normalized, isUserProfile: true },
   };
@@ -119,7 +124,9 @@ export async function loginUser(email: string, password: string) {
   const normalized = email.trim().toLowerCase();
   const passwordHash = await hashPassword(password);
   const user = getUsers().find(
-    (account) => account.email === normalized && account.passwordHash === passwordHash,
+    (account) =>
+      account.passwordHash === passwordHash &&
+      (account.email === normalized || account.profile.pdgaNumber === normalized),
   );
   if (!user) {
     throw new Error("Email or password is incorrect.");

@@ -4,6 +4,7 @@ export type PdgaLookup = {
   error?: string;
   name: string;
   hometown: string;
+  contactEmail?: string;
   photoUrl?: string;
   bio?: string;
   rating: number;
@@ -29,6 +30,7 @@ export function applyPdgaLookup(
     pdgaNumber: current.pdgaNumber.replace(/\D/g, "") || current.pdgaNumber,
     name: keep(current.name, data.name),
     hometown: keep(current.hometown, data.hometown),
+    contactEmail: keep(current.contactEmail, data.contactEmail),
     photoUrl: keep(current.photoUrl, data.photoUrl),
     bio: keep(current.bio, data.bio),
     rating: data.rating || current.rating,
@@ -63,7 +65,7 @@ export async function importPdgaProfile(
     throw new Error(startData.error ?? "Could not start the PDGA scrape.");
   }
 
-  for (let attempt = 0; attempt < 90; attempt += 1) {
+  for (let attempt = 0; attempt < 180; attempt += 1) {
     await new Promise((resolve) => window.setTimeout(resolve, 1000));
     if (!isCurrent()) return null;
 
@@ -108,6 +110,7 @@ export async function findPdgaSocials(input: {
     error?: string;
     socials?: PlayerProfile["socials"];
     socialFollowers?: PlayerProfile["socialFollowers"];
+    photoUrl?: string;
     found?: string[];
   };
   if (!response.ok || !data.socials) {

@@ -38,14 +38,14 @@ export default function LoginForm() {
     <form onSubmit={handleSubmit} className="mx-auto max-w-md px-4 py-10 sm:px-6">
       <h1 className="font-display text-4xl text-forest-dark">Log in</h1>
       <p className="mt-2 text-muted">
-        Use the email and password from when you created your profile.
+        Use the email or PDGA number and password from when you created your profile.
       </p>
       <div className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
         <label className="block text-sm">
-          Email
+          Email or PDGA number
           <input
             name="email"
-            type="email"
+            type="text"
             className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
           />
         </label>

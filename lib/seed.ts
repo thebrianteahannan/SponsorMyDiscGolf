@@ -21,7 +21,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "Top 10 at two A-tiers in 2026",
       "Host of a monthly women's skills clinic",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/mayachendg",
       youtube: "https://youtube.com/@mayachendg",
@@ -54,7 +53,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "Three A-tier wins in 2025-2026",
       "PDGA rating high of 1021",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/jordanhale",
       youtube: "https://youtube.com/@jordanhale",
@@ -87,7 +85,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "Jumped 38 rating points this season",
       "12k combined social audience",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/rileythrows",
       youtube: "https://youtube.com/@rileythrows",
@@ -120,7 +117,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "Won three B-tiers in 2026",
       "Leads a Denver beginner league",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/samirapateldg",
       youtube: "",
@@ -152,7 +148,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "2026 San Diego MA2 player of the year",
       "Two local series wins",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/chrisnavarrodg",
       youtube: "",
@@ -185,7 +180,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "Top 5 at a Major in 2025",
       "Hosts a winter putting lab",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/elenavoss",
       youtube: "https://youtube.com/@elenavoss",
@@ -218,7 +212,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "Moved up to MPO after a 970+ season",
       "Tournament vlog series with 8k subscribers",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/theobrooksdg",
       youtube: "https://youtube.com/@theobrooksdg",
@@ -249,7 +242,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "2026 Vermont MA1 champion",
       "Directed four B-tiers in 2026",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/harperquinndg",
       youtube: "",
@@ -281,7 +273,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "2026 club championship MA3 winner",
       "Improved 46 rating points this year",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/luisortegadg",
       youtube: "",
@@ -314,7 +305,6 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       "College club captain and recruiter",
       "Gained 41 rating points in 2026",
     ],
-    videoUrls: [],
     socials: {
       instagram: "https://instagram.com/noraellisondg",
       youtube: "https://youtube.com/@noraellisondg",

@@ -33,7 +33,11 @@ class CdpClient {
   }
 
   async evaluate(expression) {
-    const result = await this.send("Runtime.evaluate", { expression, returnByValue: true });
+    const result = await this.send("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
     return result.result?.value;
   }
 }
@@ -177,17 +181,59 @@ async function fetchPdgaPages(urls, onProgress) {
   }
 }
 
-export async function scrapePdgaPlayer(pdgaNumber, onProgress) {
+async function fetchCareerPages(pdgaNumber, onProgress) {
   const year = new Date().getFullYear();
-  onProgress?.("Opening the PDGA player page…");
-  const [currentHtml, previousHtml, historyHtml] = await fetchPdgaPages(
+  const userDataDir = await mkdtemp(join(tmpdir(), "pdga-scrape-"));
+  const port = 9222;
+  const xvfb = spawn("Xvfb", [":99", "-screen", "0", "1280x900x24", "-ac"], { stdio: "ignore" });
+  await sleep(400);
+
+  const chrome = spawn(
+    process.env.CHROME_PATH || "/usr/bin/chromium",
     [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${userDataDir}`,
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-blink-features=AutomationControlled",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--window-size=1200,900",
       `https://www.pdga.com/player/${pdgaNumber}`,
-      `https://www.pdga.com/player/${pdgaNumber}/stats/${year - 1}`,
-      `https://www.pdga.com/player/${pdgaNumber}/history`,
     ],
-    onProgress,
+    { stdio: "ignore", env: { ...process.env, DISPLAY: process.env.DISPLAY || ":99" } },
   );
+
+  try {
+    await waitForPort(port);
+    const client = await connectPage(port);
+    const currentHtml = await waitForPlayerHtml(client, onProgress);
+    const memberSince = Number(currentHtml.match(/Member Since:[\s\S]{0,80}?(\d{4})/i)?.[1] ?? 0);
+    const startYear = memberSince || year - 1;
+    const extraHtml = [];
+
+    onProgress?.("Reading career tournament history…");
+    for (let statsYear = startYear; statsYear < year; statsYear += 1) {
+      const html = await client.evaluate(
+        `fetch(${JSON.stringify(`https://www.pdga.com/player/${pdgaNumber}/stats/${statsYear}`)}).then((response) => response.text())`,
+      );
+      if (html?.includes("Tournament Results") || html?.includes("player-info")) extraHtml.push(html);
+    }
+
+    const historyHtml = await client.evaluate(
+      `fetch(${JSON.stringify(`https://www.pdga.com/player/${pdgaNumber}/history`)}).then((response) => response.text())`,
+    );
+    return { currentHtml, previousHtml: extraHtml.at(-1) ?? "", historyHtml: historyHtml ?? "", extraHtml };
+  } finally {
+    chrome.kill("SIGKILL");
+    xvfb.kill("SIGKILL");
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+export async function scrapePdgaPlayer(pdgaNumber, onProgress) {
+  onProgress?.("Opening the PDGA player page…");
+  const { currentHtml, previousHtml, historyHtml, extraHtml } = await fetchCareerPages(pdgaNumber, onProgress);
   onProgress?.("Reading rating, ratings history, and tournament history…");
-  return parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml);
+  return parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml, extraHtml);
 }

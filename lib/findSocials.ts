@@ -158,6 +158,33 @@ function parseCount(raw: string) {
   return Math.round(value);
 }
 
+function decodeUrl(value: string) {
+  return decode(value)
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\\//g, "/");
+}
+
+function usablePhoto(url: string) {
+  const photoUrl = decodeUrl(url);
+  if (!photoUrl.startsWith("http")) return "";
+  if (/anonymous_profile_pic|YW5vbnltb3VzX3Byb2ZpbGVfcGlj|default_profile|profile_pic_default/i.test(photoUrl)) {
+    return "";
+  }
+  return photoUrl;
+}
+
+function parseSocialPhoto(html: string) {
+  const og = usablePhoto(html.match(/property="og:image" content="([^"]+)"/)?.[1] ?? "");
+  if (og) return og;
+  const tiktok = usablePhoto(
+    html.match(/"avatarLarger":"([^"]+)"/)?.[1] ?? html.match(/"avatarMedium":"([^"]+)"/)?.[1] ?? "",
+  );
+  if (tiktok) return tiktok;
+  return usablePhoto(
+    html.match(/"profile_pic_url_hd":"([^"]+)"/)?.[1] ?? html.match(/"profile_pic_url":"([^"]+)"/)?.[1] ?? "",
+  );
+}
+
 function parseFollowers(network: keyof SocialLinks, html: string) {
   if (network === "instagram") {
     const json = html.match(/"follower_count":(\d+)/);
@@ -189,7 +216,12 @@ async function probeHandle(
     const html = await curlText(url);
     if (!html || html.length < 500) return null;
     if (!vetProfile(html, handle, context, requireEvidence)) return null;
-    return { url, followers: parseFollowers(network, html), score: matchScore(html, handle, context) };
+    return {
+      url,
+      followers: parseFollowers(network, html),
+      photoUrl: parseSocialPhoto(html),
+      score: matchScore(html, handle, context),
+    };
   } catch {
     return null;
   }
@@ -201,7 +233,12 @@ async function vetUrl(network: keyof SocialLinks, url: string, context: VetConte
     if (!html || html.length < 500) return null;
     const handle = url.split("/").filter(Boolean).at(-1)?.replace(/^@/, "") ?? "";
     if (!vetProfile(html, handle, context, requireEvidence)) return null;
-    return { url, followers: parseFollowers(network, html), score: matchScore(html, handle, context) };
+    return {
+      url,
+      followers: parseFollowers(network, html),
+      photoUrl: parseSocialPhoto(html),
+      score: matchScore(html, handle, context),
+    };
   } catch {
     return null;
   }
@@ -216,13 +253,40 @@ async function followersForUrl(network: keyof SocialLinks, url: string) {
   }
 }
 
+export async function lookupSocialFollowers(network: keyof SocialLinks, url: string) {
+  const trimmed = url.trim();
+  if (!trimmed || network === "website") return 0;
+  const href = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  return followersForUrl(network, href);
+}
+
+export async function lookupSocialPhoto(network: keyof SocialLinks, url: string) {
+  const trimmed = url.trim();
+  if (!trimmed || network === "website") return "";
+  const href = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    return parseSocialPhoto(await curlText(href));
+  } catch {
+    return "";
+  }
+}
+
+export async function findSocialPhoto(socials: SocialLinks) {
+  for (const network of ["instagram", "youtube", "tiktok", "facebook"] as const) {
+    if (!socials[network]) continue;
+    const photoUrl = await lookupSocialPhoto(network, socials[network]);
+    if (photoUrl) return photoUrl;
+  }
+  return "";
+}
+
 async function findNetworkMatches(
   network: keyof SocialLinks,
   handles: string[],
   context: VetContext,
   requireEvidence = false,
 ) {
-  const matches: Array<{ url: string; followers: number; score: number }> = [];
+  const matches: Array<{ url: string; followers: number; photoUrl: string; score: number }> = [];
   for (const handle of handles) {
     const found = await probeHandle(network, handle, context, requireEvidence);
     if (found && !matches.some((item) => normalizeSocialUrl(item.url) === normalizeSocialUrl(found.url))) {
@@ -281,6 +345,7 @@ export async function findSocialLinks(input: {
 }): Promise<{
   socials: SocialLinks;
   socialFollowers: SocialFollowers;
+  photoUrl: string;
   found: string[];
   alternatives: Record<keyof SocialLinks, string[]>;
 }> {
@@ -332,7 +397,13 @@ export async function findSocialLinks(input: {
   };
 
   const found = (Object.keys(socials) as Array<keyof SocialLinks>).filter((key) => socials[key]);
-  return { socials, socialFollowers, found, alternatives };
+  const photoUrl =
+    instagram[0]?.photoUrl ||
+    youtubeMatches.find((item) => item.photoUrl)?.photoUrl ||
+    tiktok[0]?.photoUrl ||
+    facebook[0]?.photoUrl ||
+    (await findSocialPhoto(socials));
+  return { socials, socialFollowers, photoUrl, found, alternatives };
 }
 
 export async function findSocialAlternative(input: {
@@ -353,7 +424,7 @@ export async function findSocialAlternative(input: {
   const handles = handleCandidates(context.name, keywords);
   const exclude = input.exclude ?? [];
 
-  let matches: Array<{ url: string; followers: number; score: number }> = [];
+  let matches: Array<{ url: string; followers: number; photoUrl: string; score: number }> = [];
   if (input.network === "youtube") {
     const [handlesFound, searchFound] = await Promise.all([
       findNetworkMatches("youtube", handles, context, true),

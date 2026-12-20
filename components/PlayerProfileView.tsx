@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import AccomplishmentList from "@/components/AccomplishmentList";
 import ContactForm from "@/components/ContactForm";
 import PastTournamentList from "@/components/PastTournamentList";
 import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
-import { formatDate, formatFollowers, interestLabel, youtubeId } from "@/lib/format";
+import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { getPlayerBySlug } from "@/lib/storage";
+import { EMPTY_SOCIALS } from "@/lib/types";
 
 export default function PlayerProfileView({ slug }: { slug: string }) {
   useBrowserStorage();
@@ -27,7 +29,9 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
     );
   }
 
-  const socials = Object.entries(player.socials).filter(([, url]) => url);
+  const socials = (Object.keys(EMPTY_SOCIALS) as Array<keyof typeof EMPTY_SOCIALS>)
+    .map((network) => [network, player.socials[network]] as const)
+    .filter(([, url]) => url);
   const score = sponsorScore(player);
 
   return (
@@ -98,44 +102,12 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
         </Section>
 
         <Section title="Accomplishments">
-          {player.accomplishments.length ? (
-            <ul className="list-disc space-y-2 pl-5">
-              {player.accomplishments.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted">No accomplishments listed yet.</p>
-          )}
+          <AccomplishmentList
+            items={player.accomplishments}
+            emptyLabel="No accomplishments listed yet."
+          />
         </Section>
 
-        <Section title="Videos">
-          {player.videoUrls.length ? (
-            <div className="space-y-4">
-              {player.videoUrls.map((url) => {
-                const id = youtubeId(url);
-                return (
-                  <div key={url}>
-                    {id ? (
-                      <iframe
-                        title={`${player.name} video`}
-                        src={`https://www.youtube.com/embed/${id}`}
-                        className="aspect-video w-full rounded-xl"
-                        allowFullScreen
-                      />
-                    ) : (
-                      <a href={url} className="font-semibold text-forest" target="_blank" rel="noreferrer">
-                        {url}
-                      </a>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-muted">No videos added yet.</p>
-          )}
-        </Section>
       </div>
 
       <aside className="space-y-6">
@@ -143,7 +115,9 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           <div className="flex flex-wrap gap-2">
             {player.sponsorshipInterests.map((interest) => (
               <span key={interest} className="rounded-full bg-inset px-3 py-1 text-sm">
-                {interestLabel(interest)}
+                {interest === "other" && player.sponsorshipOther?.trim()
+                  ? player.sponsorshipOther.trim()
+                  : interestLabel(interest)}
               </span>
             ))}
           </div>

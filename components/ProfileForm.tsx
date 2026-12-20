@@ -294,22 +294,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           value={profile.contactEmail}
           onChange={(value) => update("contactEmail", value)}
         />
-        {existing ? null : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Password"
-              type="password"
-              value={password}
-              onChange={setPassword}
-            />
-            <FormField
-              label="Confirm password"
-              type="password"
-              value={confirmPassword}
-              onChange={setConfirmPassword}
-            />
-          </div>
-        )}
       </div>
 
       {pdgaLoaded ? (
@@ -450,6 +434,29 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         </div>
         <SponsorScoreBadge player={profile} size="lg" />
       </div>
+
+      {existing ? null : (
+        <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
+          <h2 className="font-display text-2xl text-forest-dark">Login password</h2>
+          <p className="text-sm text-muted">Required. This password is how you log back in to edit your profile.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Password, required"
+              type="password"
+              value={password}
+              onChange={setPassword}
+              required
+            />
+            <FormField
+              label="Confirm password, required"
+              type="password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              required
+            />
+          </div>
+        </section>
+      )}
 
       {error ? <p className="mt-4 text-sm text-[#ff8f8f]">{error}</p> : null}
       <button

@@ -8,6 +8,7 @@ export default function FormField({
   type = "text",
   openHref,
   readOnly = false,
+  required = false,
 }: {
   label: string;
   value: string;
@@ -16,11 +17,13 @@ export default function FormField({
   type?: string;
   openHref?: string;
   readOnly?: boolean;
+  required?: boolean;
 }) {
   const field = (
     <input
       type={type}
       readOnly={readOnly}
+      required={required}
       aria-label={openHref !== undefined ? label : undefined}
       className={`rounded-lg border border-line bg-inset px-3 py-2 ${openHref !== undefined ? "w-full" : "mt-1 w-full"}`}
       value={value}

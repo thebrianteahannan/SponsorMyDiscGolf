@@ -27,7 +27,7 @@ import {
   type SponsorshipInterest,
   type Tournament,
 } from "@/lib/types";
-import { interestLabel } from "@/lib/format";
+import { formatDate, interestLabel } from "@/lib/format";
 import { applyPdgaLookup, importPdgaProfile } from "@/lib/importPdga";
 import { blankProfile, emptyTournament } from "@/lib/blankProfile";
 
@@ -42,6 +42,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   const [lookingUpFollowers, setLookingUpFollowers] = useState<Partial<Record<keyof SocialLinks, boolean>>>({});
   const [pdgaMessage, setPdgaMessage] = useState("");
   const [loadingPdga, setLoadingPdga] = useState(false);
+  const [pdgaLoaded, setPdgaLoaded] = useState(Boolean(existing));
   const lastPdgaLookup = useRef(existing?.pdgaNumber ?? "");
   const lastFollowerLookup = useRef<Partial<Record<keyof SocialLinks, string>>>({});
 
@@ -72,6 +73,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       );
       if (!data) return;
       setProfile((current) => applyPdgaLookup({ ...current, pdgaNumber }, data, !existing));
+      setPdgaLoaded(true);
     } catch (error) {
       setPdgaMessage(error instanceof Error ? error.message : "Could not reach the PDGA scraper service.");
     } finally {
@@ -310,43 +312,63 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         )}
       </div>
 
+      {pdgaLoaded ? (
+        <>
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-forest-dark">Upcoming tournaments</h2>
-          <button
-            type="button"
-            className="text-sm font-semibold text-forest"
-            onClick={() =>
-              update("upcomingTournaments", [...profile.upcomingTournaments, emptyTournament()])
-            }
-          >
-            Add event
-          </button>
+          {existing ? (
+            <button
+              type="button"
+              className="text-sm font-semibold text-forest"
+              onClick={() =>
+                update("upcomingTournaments", [...profile.upcomingTournaments, emptyTournament()])
+              }
+            >
+              Add event
+            </button>
+          ) : null}
         </div>
-        <div className="mt-4 space-y-3">
-          {profile.upcomingTournaments.map((event, index) => (
-            <div key={index} className="grid gap-2 sm:grid-cols-3">
-              <input
-                className="rounded-lg border border-line bg-inset px-3 py-2"
-                placeholder="Event name"
-                value={event.name}
-                onChange={(e) => updateTournament(index, "name", e.target.value)}
-              />
-              <input
-                className="rounded-lg border border-line bg-inset px-3 py-2"
-                type="date"
-                value={event.date}
-                onChange={(e) => updateTournament(index, "date", e.target.value)}
-              />
-              <input
-                className="rounded-lg border border-line bg-inset px-3 py-2"
-                placeholder="Location"
-                value={event.location}
-                onChange={(e) => updateTournament(index, "location", e.target.value)}
-              />
-            </div>
-          ))}
-        </div>
+        {existing ? (
+          <div className="mt-4 space-y-3">
+            {profile.upcomingTournaments.map((event, index) => (
+              <div key={index} className="grid gap-2 sm:grid-cols-3">
+                <input
+                  className="rounded-lg border border-line bg-inset px-3 py-2"
+                  placeholder="Event name"
+                  value={event.name}
+                  onChange={(e) => updateTournament(index, "name", e.target.value)}
+                />
+                <input
+                  className="rounded-lg border border-line bg-inset px-3 py-2"
+                  type="date"
+                  value={event.date}
+                  onChange={(e) => updateTournament(index, "date", e.target.value)}
+                />
+                <input
+                  className="rounded-lg border border-line bg-inset px-3 py-2"
+                  placeholder="Location"
+                  value={event.location}
+                  onChange={(e) => updateTournament(index, "location", e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+        ) : profile.upcomingTournaments.length ? (
+          <ul className="mt-4 space-y-3">
+            {profile.upcomingTournaments.map((event) => (
+              <li key={`${event.name}-${event.date}`} className="rounded-xl bg-inset px-4 py-3">
+                <p className="font-semibold">{event.name}</p>
+                <p className="text-sm text-muted">
+                  {formatDate(event.date)}
+                  {event.location ? ` · ${event.location}` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Upcoming PDGA events will show up here after a PDGA lookup.</p>
+        )}
       </section>
 
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
@@ -374,6 +396,8 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           />
         </div>
       </section>
+        </>
+      ) : null}
 
       <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
         <h2 className="font-display text-2xl text-forest-dark">Socials</h2>

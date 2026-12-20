@@ -30,7 +30,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
   }
 
   const socials = (Object.keys(EMPTY_SOCIALS) as Array<keyof typeof EMPTY_SOCIALS>)
-    .map((network) => [network, player.socials[network]] as const)
+    .map((network) => [network, player.socials[network]?.trim() ?? ""] as const)
     .filter(([, url]) => url);
   const score = sponsorScore(player);
 
@@ -125,13 +125,21 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
         <Section title="Socials">
           {socials.length ? (
             <ul className="space-y-2">
-              {socials.map(([network, url]) => (
-                <li key={network}>
-                  <a href={url} className="font-semibold capitalize text-forest" target="_blank" rel="noreferrer">
-                    {network}
-                  </a>
-                </li>
-              ))}
+              {socials.map(([network, url]) => {
+                const followers = network === "website" ? 0 : player.socialFollowers?.[network] ?? 0;
+                return (
+                  <li key={network} className="flex items-baseline justify-between gap-3">
+                    <a href={url} className="font-semibold capitalize text-forest" target="_blank" rel="noreferrer">
+                      {network}
+                    </a>
+                    {network === "website" ? null : (
+                      <span className="text-sm text-muted">
+                        {followers ? `${formatFollowers(followers)} followers` : "Followers unavailable"}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="text-muted">No social links yet.</p>

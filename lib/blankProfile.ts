@@ -16,7 +16,7 @@ export function blankProfile(): PlayerProfile {
     ratingHistory: [],
     division: "MA1",
     tournamentsPlayedThisYear: 0,
-    upcomingTournaments: [emptyTournament()],
+    upcomingTournaments: [],
     pastTournaments: [],
     accomplishments: [],
     socials: { ...EMPTY_SOCIALS },

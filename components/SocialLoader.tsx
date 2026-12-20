@@ -92,7 +92,13 @@ export default function SocialLoader({
           );
         })}
       </div>
-      <p className="social-loader-message">{message || "Searching for social accounts..."}</p>
+      <div className="social-progress" aria-hidden="true">
+        <div className="social-progress-bar" />
+      </div>
+      <p className="social-loader-message">
+        {(message || "Searching for social accounts").replace(/\.+$/, "")}
+        <span className="social-loader-dots" />
+      </p>
     </div>
   );
 }

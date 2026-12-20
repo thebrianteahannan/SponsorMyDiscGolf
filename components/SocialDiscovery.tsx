@@ -48,13 +48,10 @@ export default function SocialDiscovery({
   onSearchAliases: (aliases: string[]) => void;
   onSkipAliases: () => void;
 }) {
-  const [aliasText, setAliasText] = useState("");
+  const [aliasFields, setAliasFields] = useState([""]);
 
   function submitAliases() {
-    const aliases = aliasText
-      .split(/[,;\n]+/)
-      .map((alias) => alias.trim())
-      .filter(Boolean);
+    const aliases = aliasFields.map((alias) => alias.trim()).filter(Boolean);
     if (!aliases.length) return;
     onSearchAliases(aliases);
   }
@@ -77,16 +74,30 @@ export default function SocialDiscovery({
         <div className="space-y-2 rounded-xl bg-inset px-3 py-3">
           <p className="text-sm">
             We could not find every account from your name. Enter any nicknames, aliases, or usernames
-            we should search, separated by commas.
+            we should search.
           </p>
-          <input
-            className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm"
-            value={aliasText}
-            onChange={(event) => setAliasText(event.target.value)}
-            placeholder="bnubbz, bthannan"
-            aria-label="Nicknames, aliases, or usernames"
-          />
-          <div className="flex gap-2">
+          {aliasFields.map((alias, index) => (
+            <input
+              key={index}
+              className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm"
+              value={alias}
+              onChange={(event) =>
+                setAliasFields((current) =>
+                  current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)),
+                )
+              }
+              placeholder={index === 0 ? "Ace" : "Another nickname or username"}
+              aria-label={`Nickname, alias, or username ${index + 1}`}
+            />
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+              onClick={() => setAliasFields((current) => [...current, ""])}
+            >
+              Add another
+            </button>
             <button
               type="button"
               className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"

@@ -15,6 +15,7 @@ export const SPONSORSHIP_INTERESTS = [
   "apparel",
   "travel",
   "cash",
+  "tourneyfees",
   "other",
 ] as const;
 

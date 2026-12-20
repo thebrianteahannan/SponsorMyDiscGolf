@@ -29,7 +29,7 @@ export const SEED_PLAYERS: PlayerProfile[] = [
       website: "",
     },
     socialFollowers: { instagram: 8200, youtube: 3100, tiktok: 5400, facebook: 0 },
-    sponsorshipInterests: ["discs", "travel", "apparel"],
+    sponsorshipInterests: ["discs", "travel", "apparel", "tourneyfees"],
     contactEmail: "maya.chen@example.com",
     featured: true,
   },

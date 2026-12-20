@@ -21,7 +21,7 @@ export function blankProfile(): PlayerProfile {
     accomplishments: [],
     socials: { ...EMPTY_SOCIALS },
     socialFollowers: { ...EMPTY_FOLLOWERS },
-    sponsorshipInterests: ["discs", "apparel", "travel", "cash"],
+    sponsorshipInterests: ["discs", "apparel", "travel", "cash", "tourneyfees"],
     sponsorshipOther: "",
     contactEmail: "",
     featured: false,

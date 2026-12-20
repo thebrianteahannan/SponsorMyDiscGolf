@@ -9,6 +9,7 @@ export function formatDate(value: string) {
 }
 
 export function interestLabel(value: string) {
+  if (value === "tourneyfees") return "Tourney Fees";
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 

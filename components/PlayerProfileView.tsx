@@ -6,6 +6,7 @@ import ContactForm from "@/components/ContactForm";
 import PastTournamentList from "@/components/PastTournamentList";
 import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
+import SponsorRatingCard from "@/components/SponsorRatingCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
@@ -58,17 +59,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           </div>
         </section>
 
-        <Section title="Sponsor rating">
-          <p className="text-sm text-muted">
-            {score.total} · {score.label}. Built from skill, tournament activity, social reach, and marketability.
-          </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <ScoreBar label="Skill" value={score.skill} max={30} />
-            <ScoreBar label="Activity" value={score.activity} max={25} />
-            <ScoreBar label="Reach" value={score.reach} max={30} />
-            <ScoreBar label="Marketability" value={score.marketability} max={15} />
-          </div>
-        </Section>
+        <SponsorRatingCard player={player} />
 
         <Section title="Accomplishments">
           <AccomplishmentList
@@ -169,18 +160,3 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ScoreBar({ label, value, max }: { label: string; value: number; max: number }) {
-  return (
-    <div className="rounded-xl bg-inset px-4 py-3">
-      <div className="flex items-center justify-between text-sm">
-        <p>{label}</p>
-        <p className="font-sport font-bold text-neon">
-          {value}/{max}
-        </p>
-      </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-card">
-        <div className="h-full rounded-full bg-neon" style={{ width: `${Math.round((value / max) * 100)}%` }} />
-      </div>
-    </div>
-  );
-}

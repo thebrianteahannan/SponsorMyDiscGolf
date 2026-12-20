@@ -7,6 +7,7 @@ import FormField from "@/components/FormField";
 import PdgaResultSections, { addEmptyTournament, PdgaStatsCard } from "@/components/PdgaResultSections";
 import PhotoPreview from "@/components/PhotoPreview";
 import SocialDiscovery, { type SocialSuggestion } from "@/components/SocialDiscovery";
+import SponsorRatingCard from "@/components/SponsorRatingCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import {
@@ -334,6 +335,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
       {showDetails ? <PdgaStatsCard profile={profile} /> : null}
 
+      {showDetails ? (
+        <div className="mt-6">
+          <SponsorRatingCard player={profile} />
+        </div>
+      ) : null}
+
       {showDetails && pdgaLoaded ? (
         <PdgaResultSections
           profile={profile}
@@ -404,14 +411,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               ) : null}
             </fieldset>
           </section>
-
-          <div className="mt-6 flex items-center justify-between rounded-2xl border border-line bg-card px-5 py-4">
-            <div>
-              <p className="text-sm text-muted">Sponsorability</p>
-              <p className="text-sm text-muted">Updates from rating, events, social reach, and profile details.</p>
-            </div>
-            <SponsorScoreBadge player={profile} size="lg" />
-          </div>
 
           <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
             <h2 className="font-display text-2xl text-forest-dark">

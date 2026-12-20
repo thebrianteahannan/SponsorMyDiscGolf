@@ -8,7 +8,7 @@ import type {
   UserAccount,
 } from "@/lib/types";
 
-const PLAYERS_KEY = "smdg-players-v3";
+const PLAYERS_KEY = "smdg-players-v4";
 const USERS_KEY = "smdg-users";
 const SESSION_KEY = "smdg-session";
 const INQUIRIES_KEY = "smdg-inquiries";

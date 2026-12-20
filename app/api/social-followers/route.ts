@@ -1,4 +1,4 @@
-import { lookupSocialFollowers, lookupSocialPhoto } from "@/lib/findSocials";
+import { lookupSocialFollowers, lookupSocialPhoto } from "@/lib/socialLookup";
 import { EMPTY_SOCIALS, type SocialLinks } from "@/lib/types";
 
 function isSocialNetwork(value: string): value is keyof SocialLinks {

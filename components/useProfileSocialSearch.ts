@@ -82,7 +82,11 @@ export function useProfileSocialSearch(
             canFill && candidate.network !== "website"
               ? {
                   ...(current.socialFollowers ?? { instagram: 0, youtube: 0, tiktok: 0, facebook: 0 }),
-                  [candidate.network]: candidate.followers,
+                  [candidate.network]:
+                    candidate.followers ||
+                    (current.socials[candidate.network] === candidate.url
+                      ? current.socialFollowers?.[candidate.network] ?? 0
+                      : 0),
                 }
               : current.socialFollowers,
         };
@@ -148,11 +152,6 @@ export function useProfileSocialSearch(
         return next;
       });
     },
-    skipSocials: () => {
-      setAskForSocials(false);
-      setSelectedNetworks([]);
-      selectedNetworksRef.current = [];
-    },
     suggestEmail: (email: string) => {
       const next = email.trim();
       if (!next || rejectedEmail.current) return;
@@ -173,7 +172,17 @@ export function useProfileSocialSearch(
         delete autoFilledSocials.current[network];
         rejectedSocials.current.add(network);
       }
-      setProfile((current) => ({ ...current, socials: { ...current.socials, [network]: value } }));
+      setProfile((current) => ({
+        ...current,
+        socials: { ...current.socials, [network]: value },
+        socialFollowers:
+          network === "website"
+            ? current.socialFollowers
+            : {
+                ...(current.socialFollowers ?? { instagram: 0, youtube: 0, tiktok: 0, facebook: 0 }),
+                [network]: 0,
+              },
+      }));
       setSuggestions((current) => current.filter((item) => item.network !== network));
     },
     acceptSocial: (suggestion: SocialSuggestion) => {
@@ -182,6 +191,13 @@ export function useProfileSocialSearch(
       setProfile((current) => ({
         ...current,
         socials: { ...current.socials, [suggestion.network]: suggestion.url },
+        socialFollowers:
+          suggestion.network === "website"
+            ? current.socialFollowers
+            : {
+                ...(current.socialFollowers ?? { instagram: 0, youtube: 0, tiktok: 0, facebook: 0 }),
+                [suggestion.network]: suggestion.followers || current.socialFollowers?.[suggestion.network] || 0,
+              },
       }));
       setSuggestions((current) => current.filter((item) => item.network !== suggestion.network));
     },

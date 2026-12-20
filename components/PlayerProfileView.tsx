@@ -105,15 +105,19 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
 
       <aside className="space-y-6">
         <Section title="Looking for">
-          <div className="flex flex-wrap gap-2">
-            {player.sponsorshipInterests.map((interest) => (
-              <span key={interest} className="rounded-full bg-inset px-3 py-1 text-sm">
-                {interest === "other" && player.sponsorshipOther?.trim()
-                  ? player.sponsorshipOther.trim()
-                  : interestLabel(interest)}
-              </span>
-            ))}
-          </div>
+          {player.sponsorshipInterests.length ? (
+            <div className="flex flex-wrap gap-2">
+              {player.sponsorshipInterests.map((interest) => (
+                <span key={interest} className="rounded-full bg-inset px-3 py-1 text-sm">
+                  {interest === "other" && player.sponsorshipOther?.trim()
+                    ? player.sponsorshipOther.trim()
+                    : interestLabel(interest)}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">No sponsorship interests listed yet.</p>
+          )}
         </Section>
         {payments.length ? (
           <Section title="Send money">

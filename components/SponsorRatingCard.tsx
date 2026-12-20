@@ -1,9 +1,16 @@
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
-import { sponsorScore } from "@/lib/sponsorScore";
+import { sponsorScore, sponsorScoreNotes } from "@/lib/sponsorScore";
 import type { PlayerProfile } from "@/lib/types";
 
-export default function SponsorRatingCard({ player }: { player: PlayerProfile }) {
+export default function SponsorRatingCard({
+  player,
+  socialHint = false,
+}: {
+  player: PlayerProfile;
+  socialHint?: boolean;
+}) {
   const score = sponsorScore(player);
+  const notes = sponsorScoreNotes(player);
 
   return (
     <section className="rounded-2xl border border-line bg-card p-5">
@@ -17,16 +24,31 @@ export default function SponsorRatingCard({ player }: { player: PlayerProfile })
         <SponsorScoreBadge player={player} size="lg" />
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <ScoreBar label="Skill" value={score.skill} max={30} />
-        <ScoreBar label="Activity" value={score.activity} max={25} />
-        <ScoreBar label="Reach" value={score.reach} max={30} />
-        <ScoreBar label="Marketability" value={score.marketability} max={15} />
+        <ScoreBar label="Skill" value={score.skill} max={30} note={notes.skill} />
+        <ScoreBar label="Activity" value={score.activity} max={25} note={notes.activity} />
+        <ScoreBar label="Reach" value={score.reach} max={30} note={notes.reach} />
+        <ScoreBar label="Marketability" value={score.marketability} max={15} note={notes.marketability} />
       </div>
+      {socialHint ? (
+        <p className="mt-4 rounded-xl border border-neon bg-inset px-4 py-3 text-sm font-semibold text-neon">
+          Entering your social accounts may boost your sponsor rating.
+        </p>
+      ) : null}
     </section>
   );
 }
 
-function ScoreBar({ label, value, max }: { label: string; value: number; max: number }) {
+function ScoreBar({
+  label,
+  value,
+  max,
+  note,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  note: string;
+}) {
   return (
     <div className="rounded-xl bg-inset px-4 py-3">
       <div className="flex items-center justify-between text-sm">
@@ -38,6 +60,7 @@ function ScoreBar({ label, value, max }: { label: string; value: number; max: nu
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-card">
         <div className="h-full rounded-full bg-neon" style={{ width: `${Math.round((value / max) * 100)}%` }} />
       </div>
+      <p className="mt-2 text-xs text-muted">{note}</p>
     </div>
   );
 }

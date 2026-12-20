@@ -120,7 +120,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         photoUrl: current.photoUrl || data.photoUrl || "",
         socialFollowers: {
           ...(current.socialFollowers ?? { instagram: 0, youtube: 0, tiktok: 0, facebook: 0 }),
-          [network]: data.followers ?? 0,
+          [network]: data.followers || current.socialFollowers?.[network] || 0,
         },
       }));
     } catch {
@@ -288,6 +288,9 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
       {showDetails ? (
         <>
+          <div className="mt-6">
+            <SponsorRatingCard player={profile} socialHint />
+          </div>
           <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
             <h2 className="font-display text-2xl text-forest-dark">Socials</h2>
             <SocialDiscovery
@@ -305,7 +308,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               askForSocials={socialSearch.askForSocials}
               selectedNetworks={socialSearch.selectedNetworks}
               onToggleNetwork={socialSearch.toggleNetwork}
-              onSkipSocials={socialSearch.skipSocials}
               onSearchSelected={(aliases) =>
                 void socialSearch.discoverSocials(
                   profile.name,
@@ -330,30 +332,32 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               }
               onSkipAliases={socialSearch.skipAliases}
             />
-            <fieldset>
-              <legend className="text-sm">Sponsorship interests</legend>
-              <div className="mt-2 flex flex-wrap gap-3">
-                {SPONSORSHIP_INTERESTS.map((interest) => (
-                  <label key={interest} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={profile.sponsorshipInterests.includes(interest)}
-                      onChange={() => toggleInterest(interest)}
-                    />
-                    {interestLabel(interest)}
-                  </label>
-                ))}
-              </div>
-              {profile.sponsorshipInterests.includes("other") ? (
-                <input
-                  aria-label="Other sponsorship interest"
-                  className="mt-3 w-full rounded-lg border border-line bg-inset px-3 py-2"
-                  value={profile.sponsorshipOther ?? ""}
-                  onChange={(event) => update("sponsorshipOther", event.target.value)}
-                  placeholder="What else are you looking for?"
-                />
-              ) : null}
-            </fieldset>
+            {existing ? (
+              <fieldset>
+                <legend className="text-sm">Sponsorship interests</legend>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {SPONSORSHIP_INTERESTS.map((interest) => (
+                    <label key={interest} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={profile.sponsorshipInterests.includes(interest)}
+                        onChange={() => toggleInterest(interest)}
+                      />
+                      {interestLabel(interest)}
+                    </label>
+                  ))}
+                </div>
+                {profile.sponsorshipInterests.includes("other") ? (
+                  <input
+                    aria-label="Other sponsorship interest"
+                    className="mt-3 w-full rounded-lg border border-line bg-inset px-3 py-2"
+                    value={profile.sponsorshipOther ?? ""}
+                    onChange={(event) => update("sponsorshipOther", event.target.value)}
+                    placeholder="What else are you looking for?"
+                  />
+                ) : null}
+              </fieldset>
+            ) : null}
           </section>
 
           <div className="mt-6">

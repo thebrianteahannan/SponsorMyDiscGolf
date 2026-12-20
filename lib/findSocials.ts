@@ -234,7 +234,8 @@ export function parseSocialPhoto(html: string) {
 
 export function parseFollowers(network: keyof SocialLinks, html: string) {
   if (network === "instagram") {
-    const json = html.match(/"follower_count":(\d+)/);
+    const json =
+      html.match(/\\?"followers?_count\\?":(\d+)/) ?? html.match(/\\?"edge_followed_by\\?":\{\\?"count\\?":(\d+)/);
     if (json) return Number(json[1]);
     return parseCount(html.match(/([\d,.]+)\s+Followers/i)?.[1] ?? "");
   }

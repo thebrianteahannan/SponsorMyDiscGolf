@@ -59,15 +59,20 @@ function profileHtmlUsable(html: string, url = "") {
   return true;
 }
 
+const IPHONE_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+
 async function fetchHtml(url: string, allowScraper = false) {
   let html = "";
   try {
-    html = await curlText(url);
+    html = await curlText(url, /facebook\.com/i.test(url) ? IPHONE_UA : undefined);
   } catch {
     html = "";
   }
-  if (profileHtmlUsable(html, url)) return html;
-  if (!allowScraper) return "";
+  const profileUsable = profileHtmlUsable(html, url);
+  if (profileUsable && (!/instagram\.com/i.test(url) || parseFollowers("instagram", html))) {
+    return html;
+  }
   if (/instagram\.com/i.test(url)) {
     const handle = url.split("/").filter(Boolean).at(-1)?.replace(/^@/, "") ?? "";
     if (handle) {
@@ -75,10 +80,12 @@ async function fetchHtml(url: string, allowScraper = false) {
         const embed = await curlText(`https://www.instagram.com/${handle}/embed/`, "Mozilla/5.0");
         if (profileHtmlUsable(embed, `https://www.instagram.com/${handle}/embed/`)) return embed;
       } catch {
-        // Fall through to the scraper if the public embed page is unavailable.
+        // Fall through to the profile page or scraper if the embed is unavailable.
       }
     }
   }
+  if (profileUsable) return html;
+  if (!allowScraper) return "";
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const pages = await fetchSearchPages([url]);
     const scraped = pages.get(url) || [...pages.values()][0] || "";
@@ -437,7 +444,7 @@ export async function findSocialCandidates(
       if (network !== "facebook" && network !== "instagram" && network !== "youtube" && network !== "tiktok") {
         continue;
       }
-      if (!searchNetworks.includes(network)) {
+      if (!searchNetworks.includes(network) || found.some((entry) => entry.network === network)) {
         continue;
       }
       const clean = cleanProfileUrl(network, link);

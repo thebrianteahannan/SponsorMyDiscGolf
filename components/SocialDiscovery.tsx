@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SocialField, { SocialIcon } from "@/components/SocialField";
 import SocialLoader from "@/components/SocialLoader";
 import { EMPTY_SOCIALS, type SocialLinks } from "@/lib/types";
@@ -34,7 +34,6 @@ export default function SocialDiscovery({
   onSkipAliases,
   onToggleNetwork,
   onSearchSelected,
-  onSkipSocials,
 }: {
   socials: SocialLinks;
   followers: Partial<Record<keyof SocialLinks, number>>;
@@ -56,13 +55,34 @@ export default function SocialDiscovery({
   onSkipAliases: () => void;
   onToggleNetwork: (network: "facebook" | "instagram" | "youtube" | "tiktok") => void;
   onSearchSelected: (aliases: string[]) => void;
-  onSkipSocials: () => void;
 }) {
   const [aliasFields, setAliasFields] = useState([""]);
+  const aliasPause = useRef<number | null>(null);
 
   function enteredAliases() {
     return aliasFields.map((alias) => alias.trim()).filter(Boolean);
   }
+
+  function finishAlias(index: number) {
+    setAliasFields((current) => {
+      const next = current.map((item, itemIndex) => (itemIndex === index ? item.trim() : item));
+      if (next[index] && index === next.length - 1) return [...next, ""];
+      while (next.length > 1 && !next.at(-1)?.trim() && !next.at(-2)?.trim()) next.pop();
+      return next;
+    });
+  }
+
+  function setAliasValue(index: number, value: string) {
+    setAliasFields((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
+    if (aliasPause.current) window.clearTimeout(aliasPause.current);
+    aliasPause.current = window.setTimeout(() => finishAlias(index), 800);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (aliasPause.current) window.clearTimeout(aliasPause.current);
+    };
+  }, []);
 
   function submitAliases() {
     const aliases = enteredAliases();
@@ -110,22 +130,18 @@ export default function SocialDiscovery({
                 key={index}
                 className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm"
                 value={alias}
-                onChange={(event) =>
-                  setAliasFields((current) =>
-                    current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)),
-                  )
-                }
+                onChange={(event) => setAliasValue(index, event.target.value)}
+                onBlur={() => finishAlias(index)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    finishAlias(index);
+                  }
+                }}
                 placeholder={index === 0 ? "e.g. Ace" : "e.g. another nickname"}
                 aria-label={`Nickname, alias, or username ${index + 1}`}
               />
             ))}
-            <button
-              type="button"
-              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
-              onClick={() => setAliasFields((current) => [...current, ""])}
-            >
-              Add another
-            </button>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -134,14 +150,7 @@ export default function SocialDiscovery({
               className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:opacity-40"
               onClick={() => onSearchSelected(enteredAliases())}
             >
-              Search selected
-            </button>
-            <button
-              type="button"
-              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted"
-              onClick={onSkipSocials}
-            >
-              I don't have any
+              Find my socials
             </button>
           </div>
         </div>
@@ -161,23 +170,19 @@ export default function SocialDiscovery({
               key={index}
               className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm"
               value={alias}
-              onChange={(event) =>
-                setAliasFields((current) =>
-                  current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)),
-                )
-              }
+              onChange={(event) => setAliasValue(index, event.target.value)}
+              onBlur={() => finishAlias(index)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  finishAlias(index);
+                }
+              }}
               placeholder={index === 0 ? "e.g. Ace" : "e.g. another nickname"}
               aria-label={`Nickname, alias, or username ${index + 1}`}
             />
           ))}
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
-              onClick={() => setAliasFields((current) => [...current, ""])}
-            >
-              Add another
-            </button>
             <button
               type="button"
               className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"

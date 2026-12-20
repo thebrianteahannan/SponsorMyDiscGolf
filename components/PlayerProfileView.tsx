@@ -70,6 +70,13 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           </div>
         </Section>
 
+        <Section title="Accomplishments">
+          <AccomplishmentList
+            items={player.accomplishments}
+            emptyLabel="No accomplishments listed yet."
+          />
+        </Section>
+
         <Section title="Upcoming tournaments">
           {player.upcomingTournaments.length ? (
             <ul className="space-y-3">
@@ -87,10 +94,10 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           )}
         </Section>
 
-        <Section title="Past tournaments">
+        <Section title="Tournaments played this year">
           <PastTournamentList
             events={player.pastTournaments ?? []}
-            emptyLabel="No past events listed."
+            emptyLabel="No completed tournaments this year."
           />
         </Section>
 
@@ -98,13 +105,6 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           <RatingHistoryList
             entries={player.ratingHistory ?? []}
             emptyLabel="No ratings history listed."
-          />
-        </Section>
-
-        <Section title="Accomplishments">
-          <AccomplishmentList
-            items={player.accomplishments}
-            emptyLabel="No accomplishments listed yet."
           />
         </Section>
 

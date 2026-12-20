@@ -85,8 +85,10 @@ export async function importPdgaProfile(
     }
     if (job.status === "done" && job.result) {
       const data = job.result;
+      const year = String(new Date().getFullYear());
+      const thisYearCount = data.pastTournaments.filter((event) => event.date.startsWith(`${year}-`)).length;
       onMessage(
-        `PDGA lookup finished. Filled ${data.name || "player"}, rating ${data.rating || "n/a"}, career high ${data.highestRating || data.rating || "n/a"}, ${data.upcomingTournaments.length} upcoming, and ${data.pastTournaments.length} past tournaments.`,
+        `PDGA lookup finished. Filled ${data.name || "player"}, rating ${data.rating || "n/a"}, career high ${data.highestRating || data.rating || "n/a"}, ${data.upcomingTournaments.length} upcoming, and ${thisYearCount} completed tournament${thisYearCount === 1 ? "" : "s"} played this year.`,
       );
       return data;
     }

@@ -13,14 +13,17 @@ export default function PastTournamentList({
 }) {
   const [open, setOpen] = useState(false);
 
-  if (!events.length) {
+  const year = new Date().getFullYear();
+  const thisYearEvents = events.filter((event) => event.date.startsWith(`${year}-`));
+
+  if (!thisYearEvents.length) {
     return <p className="mt-3 text-sm text-muted">{emptyLabel}</p>;
   }
 
   return (
     <div className="mt-4 space-y-3">
       <p className="text-sm text-muted">
-        {events.length} past tournament{events.length === 1 ? "" : "s"}
+        {thisYearEvents.length} completed tournament{thisYearEvents.length === 1 ? "" : "s"} played this year
       </p>
       <button
         type="button"
@@ -28,11 +31,11 @@ export default function PastTournamentList({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        {open ? "Hide past tournaments" : "Show past tournaments"}
+        {open ? "Hide completed tournaments" : "Show completed tournaments"}
       </button>
       {open ? (
         <ul className="max-h-80 space-y-3 overflow-y-auto">
-          {events.map((event, index) => (
+          {thisYearEvents.map((event, index) => (
             <li key={`${event.name}-${event.date}-${index}`} className="rounded-xl bg-inset px-4 py-3">
               <p className="font-semibold">{event.name}</p>
               <p className="text-sm text-muted">

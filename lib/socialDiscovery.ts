@@ -281,7 +281,7 @@ export async function findSocialCandidates(
   for (const network of SEARCH_NETWORKS) {
     onProgress?.({
       source: network,
-      message: `Trying ${networkLabel(network)} handles from the player name${aliasHandles(context).length ? " and aliases" : ""}.`,
+      message: `Searching for ${networkLabel(network)} account...`,
     });
     for (const handle of sharedHandles) {
       const url = profileUrl(network, handle);
@@ -298,7 +298,7 @@ export async function findSocialCandidates(
   if (missing.length) {
     onProgress?.({
       source: "web",
-      message: `Searching the web for ${missing.map(networkLabel).join(", ")} profiles.`,
+      message: `Searching the web for ${missing.map(networkLabel).join(", ")} accounts...`,
     });
     const pages = await fetchSearchPages(searchUrls(context, missing));
     const searchHtml = [...pages.values()].join("\n");
@@ -333,16 +333,15 @@ export async function findSocialCandidates(
   if (found.length) {
     onProgress?.({
       source: "web",
-      message: "Following links from the accounts already matched.",
+      message: "Searching linked social accounts...",
     });
   }
   for (const item of found) {
     for (const link of extractLinks(item.html)) {
       const network = networkFromUrl(link);
-      if (network !== "tiktok" && network !== "website" && network !== "facebook" && network !== "instagram" && network !== "youtube") {
+      if (network !== "tiktok" && network !== "facebook" && network !== "instagram" && network !== "youtube") {
         continue;
       }
-      if (network === "website") continue;
       const clean = cleanProfileUrl(network, link);
       if (!clean || found.some((entry) => normalizeSocialUrl(entry.url) === normalizeSocialUrl(clean))) continue;
       const candidate = await vetCandidate(network, clean, context, confirmedHandles);
@@ -360,16 +359,14 @@ export async function findSocialCandidates(
   }).filter(Boolean) as Array<SocialCandidate & { html: string }>;
 
   const extras = found.filter(
-    (item) =>
-      (item.network === "tiktok" || item.network === "website") &&
-      !best.some((entry) => entry.network === item.network),
+    (item) => item.network === "tiktok" && !best.some((entry) => entry.network === item.network),
   );
 
   const candidates = [...best, ...extras].map(({ html: _html, ...candidate }) => candidate);
   if (input.needEmail !== false && !contactEmail) {
     onProgress?.({
       source: "email",
-      message: "Looking for a public email on the web.",
+      message: "Searching for a public email...",
     });
     const emailPages = await fetchSearchPages([
       `https://www.bing.com/search?q=${encodeURIComponent(`"${context.name}" disc golf email`)}`,

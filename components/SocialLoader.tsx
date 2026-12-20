@@ -92,7 +92,7 @@ export default function SocialLoader({
           );
         })}
       </div>
-      <p className="social-loader-message">{message || "Looking for Facebook, Instagram, and YouTube…"}</p>
+      <p className="social-loader-message">{message || "Searching for social accounts..."}</p>
     </div>
   );
 }

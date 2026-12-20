@@ -21,6 +21,16 @@ export default function PdgaResultSections({
   return (
     <>
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
+        <h2 className="font-display text-2xl text-forest-dark">Accomplishments</h2>
+        <div className="mt-3">
+          <AccomplishmentList
+            items={profile.accomplishments}
+            emptyLabel="Accomplishments will show up here after a PDGA lookup."
+          />
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-forest-dark">Upcoming tournaments</h2>
           {existing ? (
@@ -72,10 +82,10 @@ export default function PdgaResultSections({
       </section>
 
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
-        <h2 className="font-display text-2xl text-forest-dark">Past tournaments</h2>
+        <h2 className="font-display text-2xl text-forest-dark">Tournaments played this year</h2>
         <PastTournamentList
           events={profile.pastTournaments ?? []}
-          emptyLabel="Past PDGA results will show up here after a PDGA lookup."
+          emptyLabel="No completed tournaments this year."
         />
       </section>
 
@@ -87,16 +97,32 @@ export default function PdgaResultSections({
         />
       </section>
 
-      <section className="mt-6 rounded-2xl border border-line bg-card p-5">
-        <h2 className="font-display text-2xl text-forest-dark">Accomplishments</h2>
-        <div className="mt-3">
-          <AccomplishmentList
-            items={profile.accomplishments}
-            emptyLabel="Accomplishments will show up here after a PDGA lookup."
-          />
-        </div>
-      </section>
     </>
+  );
+}
+
+export function PdgaStatsCard({ profile }: { profile: PlayerProfile }) {
+  return (
+    <section className="mt-6 rounded-2xl border border-line bg-card p-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="text-sm text-muted">Rating</p>
+          <p className="mt-1">{profile.rating || "—"}</p>
+        </div>
+        <div>
+          <p className="text-sm text-muted">Highest rating</p>
+          <p className="mt-1">{profile.highestRating || "—"}</p>
+        </div>
+        <div>
+          <p className="text-sm text-muted">Division</p>
+          <p className="mt-1">{profile.division || "—"}</p>
+        </div>
+        <div>
+          <p className="text-sm text-muted">Tournaments this year</p>
+          <p className="mt-1">{profile.tournamentsPlayedThisYear}</p>
+        </div>
+      </div>
+    </section>
   );
 }
 

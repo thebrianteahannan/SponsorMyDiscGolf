@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import DiscLoader from "@/components/DiscLoader";
 import FormField from "@/components/FormField";
-import PdgaResultSections, { addEmptyTournament } from "@/components/PdgaResultSections";
+import PdgaResultSections, { addEmptyTournament, PdgaStatsCard } from "@/components/PdgaResultSections";
 import PhotoPreview from "@/components/PhotoPreview";
 import SocialDiscovery, { type SocialSuggestion } from "@/components/SocialDiscovery";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
@@ -17,9 +17,7 @@ import {
   uniqueSlug,
 } from "@/lib/storage";
 import {
-  DIVISIONS,
   SPONSORSHIP_INTERESTS,
-  type Division,
   type PlayerProfile,
   type SocialLinks,
   type SponsorshipInterest,
@@ -111,7 +109,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     lastSocialSearch.current = token;
     setSearchingSocials(true);
     setAskForAliases(false);
-    setSearchMessage("Starting the social search…");
+    setSearchMessage("Searching for social accounts...");
     setSearchSource("");
     setSearchSeen([]);
     if (!aliases.length) setSuggestions([]);
@@ -330,43 +328,11 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
                 onChange={(event) => update("bio", event.target.value)}
               />
             </label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                label="Rating"
-                type="number"
-                value={String(profile.rating)}
-                onChange={(value) => update("rating", Number(value) || 0)}
-              />
-              <FormField
-                label="Highest rating"
-                type="number"
-                value={String(profile.highestRating ?? "")}
-                onChange={(value) => update("highestRating", Number(value) || 0)}
-              />
-              <label className="block text-sm">
-                Division
-                <select
-                  className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
-                  value={profile.division}
-                  onChange={(event) => update("division", event.target.value as Division)}
-                >
-                  {DIVISIONS.map((division) => (
-                    <option key={division} value={division}>
-                      {division}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <FormField
-                label="Tournaments this year"
-                type="number"
-                value={String(profile.tournamentsPlayedThisYear)}
-                onChange={(value) => update("tournamentsPlayedThisYear", Number(value) || 0)}
-              />
-            </div>
           </>
         ) : null}
       </div>
+
+      {showDetails ? <PdgaStatsCard profile={profile} /> : null}
 
       {showDetails && pdgaLoaded ? (
         <PdgaResultSections

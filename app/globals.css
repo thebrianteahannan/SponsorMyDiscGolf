@@ -104,3 +104,9 @@ textarea {
   background: var(--inset);
   color: var(--ink);
 }
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.55;
+}

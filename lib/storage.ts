@@ -1,6 +1,7 @@
 import { hashPassword } from "@/lib/auth";
 import { SEED_PLAYERS } from "@/lib/seed";
 import { sponsorScore } from "@/lib/sponsorScore";
+import { normalizePaymentMethods } from "@/lib/payments";
 import type {
   ContactInquiry,
   PlayerFilters,
@@ -34,9 +35,16 @@ export function ensureSeeded() {
   }
 }
 
+function withPaymentMethods(profile: PlayerProfile): PlayerProfile {
+  return { ...profile, paymentMethods: normalizePaymentMethods(profile.paymentMethods) };
+}
+
 export function getUsers(): UserAccount[] {
   ensureSeeded();
-  return readJson<UserAccount[]>(USERS_KEY, []);
+  return readJson<UserAccount[]>(USERS_KEY, []).map((user) => ({
+    ...user,
+    profile: withPaymentMethods(user.profile),
+  }));
 }
 
 function saveUsers(users: UserAccount[]) {
@@ -55,7 +63,7 @@ export function getUserProfile(): PlayerProfile | null {
 
 export function getPlayers(): PlayerProfile[] {
   ensureSeeded();
-  const seeded = readJson<PlayerProfile[]>(PLAYERS_KEY, SEED_PLAYERS);
+  const seeded = readJson<PlayerProfile[]>(PLAYERS_KEY, SEED_PLAYERS).map(withPaymentMethods);
   const userProfiles = getUsers().map((user) => user.profile);
   const userSlugs = new Set(userProfiles.map((profile) => profile.slug));
   return [...userProfiles, ...seeded.filter((player) => !userSlugs.has(player.slug))];

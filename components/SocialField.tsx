@@ -3,11 +3,48 @@
 import { formatFollowers } from "@/lib/format";
 import type { SocialLinks } from "@/lib/types";
 
+const SOCIAL_PREFIX: Record<keyof SocialLinks, string> = {
+  facebook: "facebook.com/",
+  instagram: "instagram.com/",
+  youtube: "youtube.com/",
+  tiktok: "tiktok.com/@",
+  website: "https://",
+};
+
+const SOCIAL_BASE: Record<keyof SocialLinks, string> = {
+  facebook: "https://www.facebook.com/",
+  instagram: "https://www.instagram.com/",
+  youtube: "https://www.youtube.com/",
+  tiktok: "https://www.tiktok.com/@",
+  website: "https://",
+};
+
 function socialHref(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+function fieldValue(network: keyof SocialLinks, value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (network === "facebook") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?facebook\.com\//i, "").replace(/\/$/, "");
+  if (network === "instagram") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, "").replace(/\/$/, "");
+  if (network === "youtube") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?youtube\.com\//i, "").replace(/\/$/, "");
+  if (network === "tiktok") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?tiktok\.com\/@?/i, "").replace(/\/$/, "");
+  return trimmed.replace(/^https?:\/\//i, "");
+}
+
+function storedValue(network: keyof SocialLinks, typed: string) {
+  const trimmed = typed.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed) || /^(?:www\.)?(?:facebook|instagram|youtube|tiktok)\.com\//i.test(trimmed)) {
+    return socialHref(trimmed);
+  }
+  if (network === "tiktok") return `${SOCIAL_BASE.tiktok}${trimmed.replace(/^@/, "")}`;
+  if (network === "website") return `${SOCIAL_BASE.website}${trimmed.replace(/^\/+/, "")}`;
+  return `${SOCIAL_BASE[network]}${trimmed.replace(/^\/+/, "")}`;
 }
 
 function findHref(network: keyof SocialLinks, name: string) {
@@ -27,7 +64,7 @@ function findHref(network: keyof SocialLinks, name: string) {
   return query ? `https://www.google.com/search?q=${query}` : "https://www.google.com";
 }
 
-function SocialIcon({ network }: { network: keyof SocialLinks }) {
+export function SocialIcon({ network }: { network: keyof SocialLinks }) {
   const common = "h-5 w-5 shrink-0 text-forest";
   if (network === "instagram") {
     return (
@@ -93,12 +130,17 @@ export default function SocialField({
         {network}
       </div>
       <div className="mt-1 flex items-center gap-2">
-        <input
-          aria-label={network}
-          className="min-w-0 flex-1 rounded-lg border border-line bg-inset px-3 py-2"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
+        <div className="flex min-w-0 flex-1 overflow-hidden rounded-lg border border-line bg-inset">
+          <span className="flex shrink-0 items-center border-r border-line px-2 text-xs text-muted">
+            {SOCIAL_PREFIX[network]}
+          </span>
+          <input
+            aria-label={network}
+            className="min-w-0 flex-1 bg-transparent px-3 py-2"
+            value={fieldValue(network, value)}
+            onChange={(event) => onChange(storedValue(network, event.target.value))}
+          />
+        </div>
         <button
           type="button"
           className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-forest"

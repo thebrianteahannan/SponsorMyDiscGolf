@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import SocialField from "@/components/SocialField";
+import SocialField, { SocialIcon } from "@/components/SocialField";
 import SocialLoader from "@/components/SocialLoader";
 import { EMPTY_SOCIALS, type SocialLinks } from "@/lib/types";
 
@@ -25,11 +25,16 @@ export default function SocialDiscovery({
   needEmail,
   suggestions,
   askForAliases,
+  askForSocials,
+  selectedNetworks,
   onChange,
   onAccept,
   onReject,
   onSearchAliases,
   onSkipAliases,
+  onToggleNetwork,
+  onSearchSelected,
+  onSkipSocials,
 }: {
   socials: SocialLinks;
   followers: Partial<Record<keyof SocialLinks, number>>;
@@ -42,11 +47,16 @@ export default function SocialDiscovery({
   needEmail: boolean;
   suggestions: SocialSuggestion[];
   askForAliases: boolean;
+  askForSocials: boolean;
+  selectedNetworks: Array<"facebook" | "instagram" | "youtube" | "tiktok">;
   onChange: (network: keyof SocialLinks, value: string) => void;
   onAccept: (suggestion: SocialSuggestion) => void;
   onReject: (network: SocialSuggestion["network"]) => void;
   onSearchAliases: (aliases: string[]) => void;
   onSkipAliases: () => void;
+  onToggleNetwork: (network: "facebook" | "instagram" | "youtube" | "tiktok") => void;
+  onSearchSelected: () => void;
+  onSkipSocials: () => void;
 }) {
   const [aliasFields, setAliasFields] = useState([""]);
 
@@ -64,10 +74,52 @@ export default function SocialDiscovery({
           source={searchSource}
           seen={searchSeen}
           needEmail={needEmail}
+          networks={selectedNetworks}
         />
+      ) : askForSocials ? (
+        <div className="space-y-3 rounded-xl bg-inset px-3 py-3">
+          <p className="text-sm">Do you have any social accounts? Select the ones you want us to search.</p>
+          <div className="flex flex-wrap gap-2">
+            {(["facebook", "instagram", "youtube", "tiktok"] as const).map((network) => {
+              const selected = selectedNetworks.includes(network);
+              return (
+                <button
+                  key={network}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-label={network}
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
+                    selected ? "border-neon text-neon" : "border-line text-muted"
+                  }`}
+                  onClick={() => onToggleNetwork(network)}
+                >
+                  <SocialIcon network={network} />
+                  {network}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!selectedNetworks.length}
+              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:opacity-40"
+              onClick={onSearchSelected}
+            >
+              Search selected
+            </button>
+            <button
+              type="button"
+              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted"
+              onClick={onSkipSocials}
+            >
+              I don't have any
+            </button>
+          </div>
+        </div>
       ) : (
         <p className="text-sm text-muted">
-          Add your social accounts. Suggested matches need to be accepted before they are saved.
+          Add your social accounts. Matches are filled in as they are found, and you can edit or reject them.
         </p>
       )}
       {askForAliases && !searching ? (
@@ -86,7 +138,7 @@ export default function SocialDiscovery({
                   current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)),
                 )
               }
-              placeholder={index === 0 ? "Ace" : "Another nickname or username"}
+              placeholder={index === 0 ? "e.g. Ace" : "e.g. another nickname"}
               aria-label={`Nickname, alias, or username ${index + 1}`}
             />
           ))}
@@ -116,7 +168,9 @@ export default function SocialDiscovery({
         </div>
       ) : null}
       {(Object.keys(EMPTY_SOCIALS) as Array<keyof typeof EMPTY_SOCIALS>).map((network) => {
-        const suggestion = suggestions.find((item) => item.network === network && item.url !== socials[network]);
+        const suggestion = suggestions.find(
+          (item) => item.network === network && (!socials[network] || item.url === socials[network]),
+        );
         return (
           <div key={network} className="space-y-2">
             <SocialField

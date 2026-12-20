@@ -19,8 +19,11 @@ export const SPONSORSHIP_INTERESTS = [
   "other",
 ] as const;
 
+export const PAYMENT_METHODS = ["venmo", "paypal", "cashapp", "zelle"] as const;
+
 export type Division = (typeof DIVISIONS)[number];
 export type SponsorshipInterest = (typeof SPONSORSHIP_INTERESTS)[number];
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export type Tournament = {
   name: string;
@@ -54,6 +57,8 @@ export type SocialFollowers = {
   facebook: number;
 };
 
+export type PaymentMethods = Record<PaymentMethod, string>;
+
 export type PlayerProfile = {
   id: string;
   slug: string;
@@ -74,6 +79,7 @@ export type PlayerProfile = {
   socialFollowers?: SocialFollowers;
   sponsorshipInterests: SponsorshipInterest[];
   sponsorshipOther?: string;
+  paymentMethods?: PaymentMethods;
   contactEmail: string;
   featured: boolean;
   isUserProfile?: boolean;
@@ -120,6 +126,13 @@ export const EMPTY_FOLLOWERS: SocialFollowers = {
   youtube: 0,
   tiktok: 0,
   facebook: 0,
+};
+
+export const EMPTY_PAYMENT_METHODS: PaymentMethods = {
+  venmo: "",
+  paypal: "",
+  cashapp: "",
+  zelle: "",
 };
 
 export const EMPTY_FILTERS: PlayerFilters = {

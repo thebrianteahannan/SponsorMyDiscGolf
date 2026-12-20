@@ -13,6 +13,7 @@ import {
   profileUrl,
   type VetContext,
 } from "@/lib/findSocials";
+import { extractPublicEmail } from "@/lib/publicEmail";
 
 export type SocialCandidate = {
   network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
@@ -22,10 +23,12 @@ export type SocialCandidate = {
   reason: string;
 };
 
-const SEARCH_NETWORKS = ["facebook", "instagram", "youtube"] as const;
+const SEARCH_NETWORKS = ["facebook", "instagram", "youtube", "tiktok"] as const;
 
 function networkLabel(network: string) {
-  return network === "youtube" ? "YouTube" : `${network[0].toUpperCase()}${network.slice(1)}`;
+  if (network === "youtube") return "YouTube";
+  if (network === "tiktok") return "TikTok";
+  return `${network[0].toUpperCase()}${network.slice(1)}`;
 }
 
 function decode(value: string) {
@@ -37,34 +40,49 @@ function decode(value: string) {
     .replace(/&nbsp;/g, " ");
 }
 
-const SKIP_EMAIL_DOMAIN =
-  /@(pdga\.com|facebook\.com|fb\.com|instagram\.com|youtube\.com|google\.com|gstatic\.com|sentry\.io|wixpress\.com|example\.com|email\.com)$/i;
-
-export function extractPublicEmail(html: string) {
-  const decoded = decode(html)
-    .replace(/\[at\]|\(at\)/gi, "@")
-    .replace(/\[dot\]|\(dot\)/gi, ".");
-  const mailto = decoded.match(/mailto:([^"'?\s>]+)/i)?.[1] ?? "";
-  const matches = [mailto, ...[...decoded.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)].map((match) => match[0])];
-  for (const raw of matches) {
-    const email = raw.trim().replace(/^mailto:/i, "").split("?")[0]?.toLowerCase() ?? "";
-    if (!email.includes("@") || SKIP_EMAIL_DOMAIN.test(email)) continue;
-    if (/noreply|no-reply|donotreply|privacy@|support@/i.test(email)) continue;
-    return email;
-  }
-  return "";
-}
-
 function scraperUrl() {
   return process.env.PDGA_SCRAPER_URL || "http://127.0.0.1:4310";
 }
 
-async function fetchHtml(url: string) {
+function profileHtmlUsable(html: string, url = "") {
+  if (!html || html.length < 500) return false;
+  const title = (html.match(/<title>([^<]+)/)?.[1] ?? "").trim();
+  if (/accounts\/login/i.test(html) && /instagram/i.test(html)) return false;
+  if (/instagram\.com\/[^/]+\/embed/i.test(url)) {
+    return html.includes("profile_pic_url") && html.includes("edge_followed_by");
+  }
+  if (/^(error|log in|login|instagram)\b/i.test(title)) return false;
+  if (/^facebook\b/i.test(title)) {
+    const handle = url.split("/").filter(Boolean).at(-1)?.replace(/^@/, "") ?? "";
+    return Boolean(handle) && html.toLowerCase().includes(handle.toLowerCase()) && html.length > 20000;
+  }
+  return true;
+}
+
+async function fetchHtml(url: string, allowScraper = false) {
+  let html = "";
   try {
-    const html = await curlText(url);
-    if (html && html.length > 500) return html;
+    html = await curlText(url);
   } catch {
-    // Profile pages are checked with curl only.
+    html = "";
+  }
+  if (profileHtmlUsable(html, url)) return html;
+  if (!allowScraper) return "";
+  if (/instagram\.com/i.test(url)) {
+    const handle = url.split("/").filter(Boolean).at(-1)?.replace(/^@/, "") ?? "";
+    if (handle) {
+      try {
+        const embed = await curlText(`https://www.instagram.com/${handle}/embed/`, "Mozilla/5.0");
+        if (profileHtmlUsable(embed, `https://www.instagram.com/${handle}/embed/`)) return embed;
+      } catch {
+        // Fall through to the scraper if the public embed page is unavailable.
+      }
+    }
+  }
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const pages = await fetchSearchPages([url]);
+    const scraped = pages.get(url) || [...pages.values()][0] || "";
+    if (profileHtmlUsable(scraped, url)) return scraped;
   }
   return "";
 }
@@ -76,7 +94,7 @@ async function fetchSearchPages(urls: string[]) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ urls }),
-      signal: AbortSignal.timeout(50000),
+      signal: AbortSignal.timeout(70000),
     });
     const data = (await response.json()) as { pages?: Array<{ url?: string; html?: string }> };
     for (const page of data.pages ?? []) {
@@ -200,14 +218,24 @@ async function vetCandidate(
 ) {
   const clean = cleanProfileUrl(network, url);
   if (!clean) return null;
-  const html = await fetchHtml(clean);
-  if (!html || html.length < 500) return null;
   const handle = handleFromUrl(clean);
   const aliasMatch = aliasHandles(context).includes(handle.toLowerCase());
+  const html = await fetchHtml(
+    clean,
+    aliasMatch && (network === "facebook" || network === "instagram"),
+  );
+  if (!html || html.length < 500) return null;
+  if (network === "tiktok") {
+    const uniqueId = html.match(/"uniqueId":"([^"]+)"/)?.[1] ?? "";
+    if (!uniqueId || uniqueId.toLowerCase() !== handle.toLowerCase()) return null;
+  }
   const nameMatch =
     namesCompatible(identityText(html), context.name) || namesCompatible(pageText(html), context.name);
-  const blocked = /^(error|log in|login|instagram|facebook)\b/i.test(identityText(html).trim());
+  const blocked =
+    /^(error|log in|login)\b/i.test(identityText(html).trim()) ||
+    (/accounts\/login/i.test(html) && /instagram/i.test(html));
   if (!nameMatch && (!aliasMatch || blocked)) return null;
+  if (aliasMatch && !html.toLowerCase().includes(handle.toLowerCase())) return null;
   const reason = reasonFor(html, handle, context, sharedHandles);
   if (!reason) return null;
   return {
@@ -233,15 +261,20 @@ function searchUrls(context: VetContext, missing: Array<(typeof SEARCH_NETWORKS)
   if (missing.includes("facebook")) {
     urls.push(`https://www.bing.com/search?q=${encodeURIComponent(`${name} ${place} facebook`.trim())}`);
   }
+  if (missing.includes("tiktok")) {
+    urls.push(`https://www.bing.com/search?q=${encodeURIComponent(`${name} ${place} disc golf tiktok`.trim())}`);
+  }
   for (const alias of aliasHandles(context).slice(0, 3)) {
-    urls.push(`https://www.bing.com/search?q=${encodeURIComponent(`${alias} ${context.name} facebook instagram youtube`)}`);
+    urls.push(`https://www.bing.com/search?q=${encodeURIComponent(`${alias} ${context.name} facebook instagram youtube tiktok`)}`);
   }
   return urls;
 }
 
 export type SocialSearchProgress = {
-  source: "facebook" | "instagram" | "youtube" | "web" | "email";
+  source: "facebook" | "instagram" | "youtube" | "tiktok" | "web" | "email";
   message: string;
+  candidate?: SocialCandidate;
+  contactEmail?: string;
 };
 
 export async function findSocialCandidates(
@@ -251,6 +284,7 @@ export async function findSocialCandidates(
     pdgaNumber?: string;
     aliases?: string[];
     needEmail?: boolean;
+    networks?: Array<(typeof SEARCH_NETWORKS)[number]>;
   },
   onProgress?: (progress: SocialSearchProgress) => void,
 ): Promise<{ candidates: SocialCandidate[]; photoUrl: string; contactEmail: string }> {
@@ -261,10 +295,21 @@ export async function findSocialCandidates(
     aliases: (input.aliases ?? []).map((alias) => alias.trim()).filter(Boolean),
   };
   if (!context.name) return { candidates: [], photoUrl: "", contactEmail: "" };
+  const searchNetworks = SEARCH_NETWORKS.filter((network) =>
+    input.networks?.length ? input.networks.includes(network) : true,
+  );
 
   let contactEmail = "";
   const considerEmail = (html: string) => {
-    if (!contactEmail) contactEmail = extractPublicEmail(html);
+    if (contactEmail) return;
+    contactEmail = extractPublicEmail(html, context.name);
+    if (contactEmail) {
+      onProgress?.({
+        source: "email",
+        message: "Found a public email",
+        contactEmail,
+      });
+    }
   };
 
   const aliasNames = (context.aliases ?? []).filter((alias) => alias.includes(" "));
@@ -278,7 +323,26 @@ export async function findSocialCandidates(
   );
 
   const found: Array<SocialCandidate & { html: string }> = [];
-  for (const network of SEARCH_NETWORKS) {
+  const remember = (candidate: SocialCandidate & { html: string }) => {
+    if (found.some((item) => normalizeSocialUrl(item.url) === normalizeSocialUrl(candidate.url))) return false;
+    found.push(candidate);
+    considerEmail(candidate.html);
+    const { html: _html, ...publicCandidate } = candidate;
+    onProgress?.({
+      source:
+        candidate.network === "facebook" ||
+        candidate.network === "instagram" ||
+        candidate.network === "youtube" ||
+        candidate.network === "tiktok"
+          ? candidate.network
+          : "web",
+      message: `Found ${networkLabel(candidate.network)} account`,
+      candidate: publicCandidate,
+      contactEmail: contactEmail || undefined,
+    });
+    return true;
+  };
+  for (const network of searchNetworks) {
     onProgress?.({
       source: network,
       message: `Searching for ${networkLabel(network)} account...`,
@@ -287,42 +351,79 @@ export async function findSocialCandidates(
       const url = profileUrl(network, handle);
       if (!url) continue;
       const candidate = await vetCandidate(network, url, context, sharedHandles);
-      if (candidate && !found.some((item) => normalizeSocialUrl(item.url) === normalizeSocialUrl(candidate.url))) {
-        found.push(candidate);
-        considerEmail(candidate.html);
-      }
+      if (candidate) remember(candidate);
     }
   }
 
-  const missing = SEARCH_NETWORKS.filter((network) => !found.some((item) => item.network === network));
+  const missing = searchNetworks.filter((network) => !found.some((item) => item.network === network));
   if (missing.length) {
+    const searchHtmlParts: string[] = [];
+    const collectSearchHtml = async (urls: string[]) => {
+      const pages = await fetchSearchPages(urls);
+      const html = [...pages.values()].join("\n");
+      searchHtmlParts.push(html);
+      considerEmail(html);
+      for (const handle of udiscHandles(html, context)) sharedHandles.add(handle.toLowerCase());
+      return html;
+    };
+    const checkNetworkLinks = async (network: (typeof SEARCH_NETWORKS)[number], html: string) => {
+      if (found.some((item) => item.network === network)) return;
+      onProgress?.({
+        source: network,
+        message: `Checking ${networkLabel(network)} search results...`,
+      });
+      for (const link of extractLinks(html)) {
+        if (networkFromUrl(link) !== network || found.some((item) => item.network === network)) continue;
+        const candidate = await vetCandidate(network, link, context, sharedHandles);
+        if (candidate) remember(candidate);
+      }
+    };
+
     onProgress?.({
       source: "web",
-      message: `Searching the web for ${missing.map(networkLabel).join(", ")} accounts...`,
+      message: "Searching the web for profile links...",
     });
-    const pages = await fetchSearchPages(searchUrls(context, missing));
-    const searchHtml = [...pages.values()].join("\n");
-    considerEmail(searchHtml);
-    for (const handle of udiscHandles(searchHtml, context)) sharedHandles.add(handle.toLowerCase());
-    for (const link of extractLinks(searchHtml)) {
-      const network = networkFromUrl(link);
-      if (network !== "facebook" && network !== "instagram" && network !== "youtube") continue;
-      if (!missing.includes(network) || found.some((item) => item.network === network)) continue;
-      const candidate = await vetCandidate(network, link, context, sharedHandles);
-      if (candidate && !found.some((item) => item.network === network)) {
-        found.push(candidate);
-        considerEmail(candidate.html);
-      }
-    }
+    await collectSearchHtml([
+      `https://www.bing.com/search?q=${encodeURIComponent(`"${context.name}" disc golf udisc`)}`,
+    ]);
+
     for (const network of missing) {
       if (found.some((item) => item.network === network)) continue;
+      onProgress?.({
+        source: network,
+        message: `Searching the web for ${networkLabel(network)} account...`,
+      });
+      const networkUrls = searchUrls(context, [network]).filter((url) => {
+        const query = decodeURIComponent(url);
+        return !query.includes("udisc") && !query.includes("facebook instagram youtube tiktok");
+      });
+      await collectSearchHtml(networkUrls);
+      await checkNetworkLinks(network, searchHtmlParts.join("\n"));
+    }
+
+    for (const alias of aliasHandles(context).slice(0, 3)) {
+      onProgress?.({
+        source: "web",
+        message: `Searching the web for ${alias}...`,
+      });
+      await collectSearchHtml([
+        `https://www.bing.com/search?q=${encodeURIComponent(`${alias} ${context.name} facebook instagram youtube tiktok`)}`,
+      ]);
+      for (const network of missing) await checkNetworkLinks(network, searchHtmlParts.join("\n"));
+    }
+
+    for (const network of missing) {
+      if (found.some((item) => item.network === network)) continue;
+      onProgress?.({
+        source: network,
+        message: `Checking more ${networkLabel(network)} handles...`,
+      });
       for (const handle of sharedHandles) {
         const url = profileUrl(network, handle);
         if (!url) continue;
         const candidate = await vetCandidate(network, url, context, sharedHandles);
         if (candidate) {
-          found.push(candidate);
-          considerEmail(candidate.html);
+          remember(candidate);
           break;
         }
       }
@@ -330,29 +431,27 @@ export async function findSocialCandidates(
   }
 
   const confirmedHandles = new Set(found.map((item) => handleFromUrl(item.url).toLowerCase()).filter(Boolean));
-  if (found.length) {
-    onProgress?.({
-      source: "web",
-      message: "Searching linked social accounts...",
-    });
-  }
   for (const item of found) {
     for (const link of extractLinks(item.html)) {
       const network = networkFromUrl(link);
-      if (network !== "tiktok" && network !== "facebook" && network !== "instagram" && network !== "youtube") {
+      if (network !== "facebook" && network !== "instagram" && network !== "youtube" && network !== "tiktok") {
+        continue;
+      }
+      if (!searchNetworks.includes(network)) {
         continue;
       }
       const clean = cleanProfileUrl(network, link);
       if (!clean || found.some((entry) => normalizeSocialUrl(entry.url) === normalizeSocialUrl(clean))) continue;
+      onProgress?.({
+        source: network,
+        message: `Checking linked ${networkLabel(network)} account...`,
+      });
       const candidate = await vetCandidate(network, clean, context, confirmedHandles);
-      if (candidate) {
-        found.push(candidate);
-        considerEmail(candidate.html);
-      }
+      if (candidate) remember(candidate);
     }
   }
 
-  const best = SEARCH_NETWORKS.map((network) => {
+  const best = searchNetworks.map((network) => {
     const matches = found.filter((item) => item.network === network);
     matches.sort((a, b) => candidateScore(b, context, confirmedHandles) - candidateScore(a, context, confirmedHandles));
     return matches[0];

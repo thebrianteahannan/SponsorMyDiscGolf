@@ -231,6 +231,32 @@ async function fetchCareerPages(pdgaNumber, onProgress) {
   }
 }
 
+function previewName(html) {
+  const title = html.match(/<title>([^<]+)/i)?.[1] ?? "";
+  return title
+    .replace(/\s+\|\s+Professional Disc Golf Association\s*$/i, "")
+    .replace(/\s+#\d+\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export async function previewPdgaPlayer(pdgaNumber) {
+  try {
+    const [html] = await fetchPdgaPages([`https://www.pdga.com/player/${pdgaNumber}`]);
+    const name = previewName(html ?? "");
+    return {
+      pdgaNumber,
+      found: Boolean(name) && (html ?? "").includes(`#${pdgaNumber}`),
+      name,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("No PDGA player")) {
+      return { pdgaNumber, found: false, name: "" };
+    }
+    throw error;
+  }
+}
+
 export async function scrapePdgaPlayer(pdgaNumber, onProgress) {
   onProgress?.("Opening the PDGA player page…");
   const { currentHtml, previousHtml, historyHtml, extraHtml } = await fetchCareerPages(pdgaNumber, onProgress);

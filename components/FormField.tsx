@@ -1,12 +1,14 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 export default function FormField({
   label,
   value,
   onChange,
   onBlur,
   type = "text",
-  openHref,
+  trailing,
   readOnly = false,
   required = false,
 }: {
@@ -15,48 +17,27 @@ export default function FormField({
   onChange: (value: string) => void;
   onBlur?: () => void;
   type?: string;
-  openHref?: string;
+  trailing?: ReactNode;
   readOnly?: boolean;
   required?: boolean;
 }) {
-  const field = (
-    <input
-      type={type}
-      readOnly={readOnly}
-      required={required}
-      aria-label={openHref !== undefined ? label : undefined}
-      className={`rounded-lg border border-line bg-inset px-3 py-2 ${openHref !== undefined ? "w-full" : "mt-1 w-full"}`}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      onBlur={onBlur}
-    />
-  );
-
-  if (openHref === undefined) {
-    return (
-      <label className="block text-sm capitalize">
-        {label}
-        {field}
-      </label>
-    );
-  }
-
   return (
-    <div>
-      <p className="text-sm capitalize">{label}</p>
-      <div className="mt-1 flex items-center gap-2">
-        <div className="min-w-0 flex-1">{field}</div>
-        <button
-          type="button"
-          disabled={!openHref}
-          className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-forest disabled:cursor-not-allowed disabled:text-muted"
-          onClick={() => {
-            if (openHref) window.open(openHref, "_blank", "noopener,noreferrer");
-          }}
-        >
-          Open
-        </button>
-      </div>
-    </div>
+    <label className="block text-sm capitalize">
+      {label}
+      <span className="relative mt-1 block">
+        <input
+          type={type}
+          readOnly={readOnly}
+          required={required}
+          className={`w-full rounded-lg border border-line bg-inset px-3 py-2 ${trailing ? "pr-36" : ""}`}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
+        />
+        {trailing ? (
+          <span className="absolute inset-y-0 right-2 flex items-center">{trailing}</span>
+        ) : null}
+      </span>
+    </label>
   );
 }

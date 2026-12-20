@@ -13,7 +13,7 @@ function decode(value: string) {
     .replace(/&nbsp;/g, " ");
 }
 
-export async function curlText(url: string) {
+export async function curlText(url: string, userAgent?: string) {
   const { stdout } = await execFileAsync(
     "curl",
     [
@@ -21,7 +21,8 @@ export async function curlText(url: string) {
       "--max-time",
       "12",
       "-A",
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+      userAgent ||
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
       "-H",
       "Accept: text/html,application/xhtml+xml",
       "-H",

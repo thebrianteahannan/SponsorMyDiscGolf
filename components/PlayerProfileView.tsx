@@ -10,6 +10,7 @@ import SponsorRatingCard from "@/components/SponsorRatingCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
+import { filledPaymentMethods, paymentHandle, paymentHref, paymentLabel } from "@/lib/payments";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { getPlayerBySlug } from "@/lib/storage";
 import { EMPTY_SOCIALS } from "@/lib/types";
@@ -33,6 +34,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
   const socials = (Object.keys(EMPTY_SOCIALS) as Array<keyof typeof EMPTY_SOCIALS>)
     .map((network) => [network, player.socials[network]?.trim() ?? ""] as const)
     .filter(([, url]) => url);
+  const payments = filledPaymentMethods(player.paymentMethods);
   const score = sponsorScore(player);
 
   return (
@@ -113,6 +115,29 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
             ))}
           </div>
         </Section>
+        {payments.length ? (
+          <Section title="Send money">
+            <ul className="space-y-2">
+              {payments.map((method) => {
+                const value = player.paymentMethods?.[method] ?? "";
+                const href = paymentHref(method, value);
+                const handle = paymentHandle(method, value);
+                return (
+                  <li key={method} className="flex items-baseline justify-between gap-3">
+                    {href ? (
+                      <a href={href} className="font-semibold text-forest" target="_blank" rel="noreferrer">
+                        {paymentLabel(method)}
+                      </a>
+                    ) : (
+                      <span className="font-semibold">{paymentLabel(method)}</span>
+                    )}
+                    <span className="text-sm text-muted">{handle}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+        ) : null}
         <Section title="Socials">
           {socials.length ? (
             <ul className="space-y-2">

@@ -4,12 +4,14 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import DiscLoader from "@/components/DiscLoader";
 import FormField from "@/components/FormField";
+import PdgaNumberField from "@/components/PdgaNumberField";
 import PdgaResultSections, { addEmptyTournament, PdgaStatsCard } from "@/components/PdgaResultSections";
+import PaymentMethodsFields from "@/components/PaymentMethodsFields";
 import PhotoPreview from "@/components/PhotoPreview";
-import SocialDiscovery, { type SocialSuggestion } from "@/components/SocialDiscovery";
+import SocialDiscovery from "@/components/SocialDiscovery";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
-import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
+import { useProfileSocialSearch } from "@/components/useProfileSocialSearch";
 import {
   emailTaken,
   getCurrentUser,
@@ -19,19 +21,25 @@ import {
 } from "@/lib/storage";
 import {
   SPONSORSHIP_INTERESTS,
+  type PaymentMethod,
   type PlayerProfile,
   type SocialLinks,
   type SponsorshipInterest,
   type Tournament,
 } from "@/lib/types";
 import { interestLabel } from "@/lib/format";
-import { applyPdgaLookup, findPdgaSocials, importPdgaProfile } from "@/lib/importPdga";
+import { normalizePaymentMethods } from "@/lib/payments";
+import { applyPdgaLookup, importPdgaProfile } from "@/lib/importPdga";
+import { isPlausibleEmail } from "@/lib/publicEmail";
 import { blankProfile } from "@/lib/blankProfile";
 
 export default function ProfileForm({ existing }: { existing?: PlayerProfile }) {
   useBrowserStorage();
   const router = useRouter();
-  const [profile, setProfile] = useState<PlayerProfile>(existing ?? blankProfile());
+  const [profile, setProfile] = useState<PlayerProfile>(() => {
+    const base = existing ?? blankProfile();
+    return { ...base, paymentMethods: normalizePaymentMethods(base.paymentMethods) };
+  });
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -40,17 +48,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   const [pdgaMessage, setPdgaMessage] = useState("");
   const [loadingPdga, setLoadingPdga] = useState(false);
   const [pdgaLoaded, setPdgaLoaded] = useState(Boolean(existing));
-  const lastPdgaLookup = useRef(existing?.pdgaNumber ?? "");
+  const lastPdgaLookup = useRef(existing?.pdgaNumber?.replace(/\D/g, "") ?? "");
+  const currentPdgaNumber = useRef(existing?.pdgaNumber?.replace(/\D/g, "") ?? "");
   const lastFollowerLookup = useRef<Partial<Record<keyof SocialLinks, string>>>({});
-  const lastSocialSearch = useRef("");
-  const [searchingSocials, setSearchingSocials] = useState(false);
-  const [searchMessage, setSearchMessage] = useState("");
-  const [searchSource, setSearchSource] = useState("");
-  const [searchSeen, setSearchSeen] = useState<string[]>([]);
-  const [suggestions, setSuggestions] = useState<SocialSuggestion[]>([]);
-  const [askForAliases, setAskForAliases] = useState(false);
   const lookupFailed = !loadingPdga && Boolean(pdgaMessage) && !pdgaLoaded;
   const showDetails = Boolean(existing) || pdgaLoaded || lookupFailed;
+  const socialSearch = useProfileSocialSearch(profile, setProfile, existing);
 
   function update<K extends keyof PlayerProfile>(key: K, value: PlayerProfile[K]) {
     setProfile((current) => ({ ...current, [key]: value }));
@@ -76,73 +79,19 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       const data = await importPdgaProfile(
         pdgaNumber,
         setPdgaMessage,
-        () => lastPdgaLookup.current === pdgaNumber,
+        () => currentPdgaNumber.current === pdgaNumber,
       );
       if (!data) return;
       setProfile((current) => applyPdgaLookup({ ...current, pdgaNumber }, data, !existing));
       setPdgaLoaded(true);
-      void discoverSocials(data.name, data.hometown, pdgaNumber, [], !data.contactEmail?.trim());
+      if (data.contactEmail && isPlausibleEmail(data.contactEmail, data.name)) {
+        socialSearch.suggestEmail(data.contactEmail);
+      }
+      socialSearch.promptForSocials();
     } catch (error) {
       setPdgaMessage(error instanceof Error ? error.message : "Could not reach the PDGA scraper service.");
     } finally {
       setLoadingPdga(false);
-    }
-  }
-
-  function missingSocials(
-    socials: SocialLinks,
-    found: SocialSuggestion[],
-  ) {
-    return (["facebook", "instagram", "youtube"] as const).some(
-      (network) => !socials[network]?.trim() && !found.some((item) => item.network === network),
-    );
-  }
-
-  async function discoverSocials(
-    name: string,
-    hometown: string,
-    pdgaNumber: string,
-    aliases: string[] = [],
-    needEmail = !profile.contactEmail.trim(),
-  ) {
-    if (!name.trim()) return;
-    const token = `${pdgaNumber}:${name}:${aliases.join(",")}`;
-    lastSocialSearch.current = token;
-    setSearchingSocials(true);
-    setAskForAliases(false);
-    setSearchMessage("Searching for social accounts...");
-    setSearchSource("");
-    setSearchSeen([]);
-    if (!aliases.length) setSuggestions([]);
-    try {
-      const data = await findPdgaSocials({ name, hometown, pdgaNumber, aliases, needEmail }, (progress) => {
-        if (lastSocialSearch.current !== token) return;
-        setSearchMessage(progress.message);
-        setSearchSource(progress.source);
-        setSearchSeen((current) => (current.includes(progress.source) ? current : [...current, progress.source]));
-      });
-      if (lastSocialSearch.current !== token) return;
-      setProfile((current) => {
-        setSuggestions((existingSuggestions) => {
-          const incoming = (data.candidates ?? []).filter((item) => !current.socials[item.network]?.trim());
-          const next = aliases.length
-            ? [
-                ...existingSuggestions.filter((item) => !incoming.some((candidate) => candidate.network === item.network)),
-                ...incoming,
-              ]
-            : incoming;
-          setAskForAliases(missingSocials(current.socials, next));
-          return next;
-        });
-        if (current.contactEmail.trim() || !data.contactEmail) return current;
-        return { ...current, contactEmail: data.contactEmail };
-      });
-    } catch {
-      if (lastSocialSearch.current !== token) return;
-      if (!aliases.length) setSuggestions([]);
-      setAskForAliases(true);
-    } finally {
-      if (lastSocialSearch.current === token) setSearchingSocials(false);
     }
   }
 
@@ -190,10 +139,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
   useEffect(() => {
     const pdgaNumber = profile.pdgaNumber.replace(/\D/g, "");
+    currentPdgaNumber.current = pdgaNumber;
+    if (pdgaNumber !== lastPdgaLookup.current) setPdgaLoaded(false);
     if (pdgaNumber.length < 3) return;
     const timer = window.setTimeout(() => {
       void importFromPdga(pdgaNumber);
-    }, 700);
+    }, 2400);
     return () => window.clearTimeout(timer);
   }, [profile.pdgaNumber]);
 
@@ -208,12 +159,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     });
     return () => timers.forEach((timer) => timer && window.clearTimeout(timer));
   }, [profile.socials.instagram, profile.socials.youtube, profile.socials.tiktok, profile.socials.facebook]);
-
-  useEffect(() => {
-    if (!existing?.pdgaNumber || !existing.name) return;
-    if (existing.socials.facebook && existing.socials.instagram && existing.socials.youtube) return;
-    void discoverSocials(existing.name, existing.hometown, existing.pdgaNumber);
-  }, [existing]);
 
   function toggleInterest(interest: SponsorshipInterest) {
     setProfile((current) => {
@@ -268,6 +213,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       sponsorshipOther: profile.sponsorshipInterests.includes("other")
         ? (profile.sponsorshipOther ?? "").trim()
         : "",
+      paymentMethods: normalizePaymentMethods(profile.paymentMethods),
       isUserProfile: true,
     };
 
@@ -297,7 +243,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       </p>
 
       <div className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
-        <FormField label="PDGA number" value={profile.pdgaNumber} onChange={(value) => update("pdgaNumber", value)} onBlur={() => void importFromPdga(profile.pdgaNumber)} openHref={profile.pdgaNumber.replace(/\D/g, "") ? `https://www.pdga.com/player/${profile.pdgaNumber.replace(/\D/g, "")}` : ""} />
+        <PdgaNumberField
+          value={profile.pdgaNumber}
+          pdgaLoaded={pdgaLoaded}
+          onChange={(value) => update("pdgaNumber", value)}
+          onBlur={() => void importFromPdga(profile.pdgaNumber)}
+        />
         {loadingPdga ? (
           <DiscLoader message={pdgaMessage} />
         ) : pdgaMessage ? (
@@ -309,17 +260,8 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         )}
         {showDetails ? (
           <>
-            <div className="flex items-center justify-between rounded-xl bg-inset px-4 py-3">
-              <div>
-                <p className="text-sm text-muted">Sponsorability</p>
-                <p className="text-sm text-muted">Updates from rating, events, social reach, and profile details.</p>
-              </div>
-              <SponsorScoreBadge player={profile} size="lg" />
-            </div>
             <FormField label="Name" value={profile.name} onChange={(value) => update("name", value)} />
             <FormField label="Hometown" value={profile.hometown} onChange={(value) => update("hometown", value)} />
-            <FormField label="Photo URL" value={profile.photoUrl} onChange={() => undefined} readOnly />
-            <PhotoPreview key={profile.photoUrl} url={profile.photoUrl} name={profile.name} />
             <label className="block text-sm">
               Bio
               <textarea
@@ -334,12 +276,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       </div>
 
       {showDetails ? <PdgaStatsCard profile={profile} /> : null}
-
-      {showDetails ? (
-        <div className="mt-6">
-          <SponsorRatingCard player={profile} />
-        </div>
-      ) : null}
 
       {showDetails && pdgaLoaded ? (
         <PdgaResultSections
@@ -359,32 +295,39 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               followers={profile.socialFollowers ?? {}}
               lookingUp={lookingUpFollowers}
               name={profile.name}
-          searching={searchingSocials}
-          searchMessage={searchMessage}
-          searchSource={searchSource}
-          searchSeen={searchSeen}
-          needEmail={!profile.contactEmail.trim()}
-          suggestions={suggestions}
-              askForAliases={askForAliases}
-              onChange={(network, value) => {
-                update("socials", { ...profile.socials, [network]: value });
-                setSuggestions((current) => current.filter((item) => item.network !== network));
-              }}
-              onAccept={(suggestion) => {
-                update("socials", { ...profile.socials, [suggestion.network]: suggestion.url });
-                setSuggestions((current) => current.filter((item) => item.network !== suggestion.network));
-              }}
-              onReject={(network) => setSuggestions((current) => current.filter((item) => item.network !== network))}
-              onSearchAliases={(aliases) =>
-                void discoverSocials(
-              profile.name,
-              profile.hometown,
-              profile.pdgaNumber,
-              aliases,
-              !profile.contactEmail.trim(),
-            )
+              searching={socialSearch.searchingSocials}
+              searchMessage={socialSearch.searchMessage}
+              searchSource={socialSearch.searchSource}
+              searchSeen={socialSearch.searchSeen}
+              needEmail={!profile.contactEmail.trim()}
+              suggestions={socialSearch.suggestions}
+              askForAliases={socialSearch.askForAliases}
+              askForSocials={socialSearch.askForSocials}
+              selectedNetworks={socialSearch.selectedNetworks}
+              onToggleNetwork={socialSearch.toggleNetwork}
+              onSkipSocials={socialSearch.skipSocials}
+              onSearchSelected={() =>
+                void socialSearch.discoverSocials(
+                  profile.name,
+                  profile.hometown,
+                  profile.pdgaNumber,
+                  [],
+                  !profile.contactEmail.trim(),
+                )
               }
-              onSkipAliases={() => setAskForAliases(false)}
+              onChange={socialSearch.changeSocial}
+              onAccept={socialSearch.acceptSocial}
+              onReject={socialSearch.rejectSocial}
+              onSearchAliases={(aliases) =>
+                void socialSearch.discoverSocials(
+                  profile.name,
+                  profile.hometown,
+                  profile.pdgaNumber,
+                  aliases,
+                  !profile.contactEmail.trim(),
+                )
+              }
+              onSkipAliases={socialSearch.skipAliases}
             />
             <fieldset>
               <legend className="text-sm">Sponsorship interests</legend>
@@ -412,6 +355,22 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
             </fieldset>
           </section>
 
+          <div className="mt-6">
+            <SponsorRatingCard player={profile} />
+          </div>
+
+          {existing ? (
+            <PaymentMethodsFields
+              value={normalizePaymentMethods(profile.paymentMethods)}
+              onChange={(method: PaymentMethod, value: string) =>
+                update("paymentMethods", {
+                  ...normalizePaymentMethods(profile.paymentMethods),
+                  [method]: value,
+                })
+              }
+            />
+          ) : null}
+
           <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
             <h2 className="font-display text-2xl text-forest-dark">
               {existing ? "Contact email" : "Login"}
@@ -421,13 +380,41 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
                 ? "Required. Sponsors and your login use this email."
                 : "Required. This email and password are how you log back in to edit your profile."}
             </p>
+            <FormField label="Photo URL" value={profile.photoUrl} onChange={(value) => update("photoUrl", value)} />
+            <PhotoPreview key={profile.photoUrl} url={profile.photoUrl} name={profile.name} />
             <FormField
               label="Contact email, required"
               type="email"
               value={profile.contactEmail}
-              onChange={(value) => update("contactEmail", value)}
+              onChange={(value) => {
+                socialSearch.clearSuggestedEmail();
+                update("contactEmail", value);
+              }}
               required
             />
+            {socialSearch.suggestedEmail && !profile.contactEmail.trim() ? (
+              <div className="rounded-xl bg-inset px-3 py-2">
+                <p className="text-sm">
+                  Suggested email: <span className="font-semibold text-forest">{socialSearch.suggestedEmail}</span>
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+                    onClick={socialSearch.acceptSuggestedEmail}
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted"
+                    onClick={socialSearch.rejectSuggestedEmail}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {existing ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField

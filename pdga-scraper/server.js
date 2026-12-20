@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { scrapePdgaPlayer } from "./scrape.js";
+import { previewPdgaPlayer, scrapePdgaPlayer } from "./scrape.js";
 import { fetchPages } from "./fetchPage.js";
 
 const PORT = Number(process.env.PORT || 4310);
@@ -80,6 +80,24 @@ const server = createServer(async (req, res) => {
     } catch (error) {
       send(res, 502, {
         error: error instanceof Error ? error.message : "Could not fetch that page.",
+      });
+    }
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/preview") {
+    try {
+      const body = await readJson(req);
+      const pdgaNumber = String(body.pdgaNumber || "").replace(/\D/g, "");
+      if (!pdgaNumber) {
+        send(res, 400, { error: "Enter a PDGA number." });
+        return;
+      }
+      const preview = await enqueue(() => previewPdgaPlayer(pdgaNumber));
+      send(res, 200, preview);
+    } catch (error) {
+      send(res, 502, {
+        error: error instanceof Error ? error.message : "Could not check that PDGA number.",
       });
     }
     return;

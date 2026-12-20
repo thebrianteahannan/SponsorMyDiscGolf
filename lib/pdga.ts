@@ -33,6 +33,23 @@ async function scraperFetch(path: string, init?: RequestInit) {
   }
 }
 
+export async function previewPdgaPlayer(pdgaNumber: string) {
+  const response = await scraperFetch("/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pdgaNumber }),
+  });
+  const data = (await response.json()) as { pdgaNumber?: string; found?: boolean; name?: string; error?: string };
+  if (!response.ok) {
+    throw new Error(data.error ?? "Could not check that PDGA number.");
+  }
+  return {
+    pdgaNumber: data.pdgaNumber ?? pdgaNumber,
+    found: Boolean(data.found),
+    name: data.name ?? "",
+  };
+}
+
 export async function startPdgaJob(pdgaNumber: string) {
   const response = await scraperFetch("/jobs", {
     method: "POST",

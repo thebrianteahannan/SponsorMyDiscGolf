@@ -7,6 +7,7 @@ export async function POST(request: Request) {
     pdgaNumber?: string;
     aliases?: string[];
     needEmail?: boolean;
+    networks?: Array<"facebook" | "instagram" | "youtube" | "tiktok">;
   };
 
   const name = body.name?.trim() ?? "";
@@ -26,6 +27,11 @@ export async function POST(request: Request) {
             pdgaNumber: body.pdgaNumber?.trim() ?? "",
             aliases: Array.isArray(body.aliases) ? body.aliases.map((alias) => String(alias)) : [],
             needEmail: body.needEmail !== false,
+            networks: Array.isArray(body.networks)
+              ? body.networks.filter((network) =>
+                  network === "facebook" || network === "instagram" || network === "youtube" || network === "tiktok",
+                )
+              : undefined,
           },
           (progress: SocialSearchProgress) => send({ type: "progress", ...progress }),
         );

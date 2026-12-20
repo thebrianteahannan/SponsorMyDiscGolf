@@ -30,7 +30,7 @@ export function applyPdgaLookup(
     pdgaNumber: current.pdgaNumber.replace(/\D/g, "") || current.pdgaNumber,
     name: keep(current.name, data.name),
     hometown: keep(current.hometown, data.hometown),
-    contactEmail: keep(current.contactEmail, data.contactEmail),
+    contactEmail: current.contactEmail,
     photoUrl: overwriteFilled ? data.photoUrl || "" : keep(current.photoUrl, data.photoUrl),
     bio: keep(current.bio, data.bio),
     rating: data.rating || current.rating,
@@ -104,8 +104,20 @@ export async function findPdgaSocials(
     pdgaNumber: string;
     aliases?: string[];
     needEmail?: boolean;
+    networks?: Array<"facebook" | "instagram" | "youtube" | "tiktok">;
   },
-  onProgress?: (progress: { source: string; message: string }) => void,
+  onProgress?: (progress: {
+    source: string;
+    message: string;
+    candidate?: {
+      network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
+      url: string;
+      followers: number;
+      photoUrl: string;
+      reason: string;
+    };
+    contactEmail?: string;
+  }) => void,
 ) {
   const response = await fetch("/api/find-socials", {
     method: "POST",
@@ -144,12 +156,24 @@ export async function findPdgaSocials(
         source?: string;
         message?: string;
         error?: string;
+        candidate?: {
+          network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
+          url: string;
+          followers: number;
+          photoUrl: string;
+          reason: string;
+        };
         candidates?: typeof result extends { candidates?: infer C } ? C : never;
         photoUrl?: string;
         contactEmail?: string;
       };
       if (event.type === "progress" && event.message) {
-        onProgress?.({ source: event.source ?? "web", message: event.message });
+        onProgress?.({
+          source: event.source ?? "web",
+          message: event.message,
+          candidate: event.candidate,
+          contactEmail: event.contactEmail,
+        });
       }
       if (event.type === "error") {
         throw new Error(event.error ?? "Could not search for social profiles right now.");

@@ -1,0 +1,17 @@
+services:
+  web:
+    build: .
+    ports:
+      - "3001:3000"
+    environment:
+      PDGA_SCRAPER_URL: http://pdga-scraper:4310
+    depends_on:
+      - pdga-scraper
+    restart: unless-stopped
+
+  pdga-scraper:
+    build: ./pdga-scraper
+    ports:
+      - "4310:4310"
+    shm_size: "1gb"
+    restart: unless-stopped

@@ -1,0 +1,77 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useBrowserStorage } from "@/components/useBrowserStorage";
+import { loginUser } from "@/lib/storage";
+
+export default function LoginForm() {
+  useBrowserStorage();
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+
+    if (!email || !password) {
+      setError("Email and password are required.");
+      return;
+    }
+
+    setPending(true);
+    try {
+      await loginUser(email, password);
+      router.push("/profile");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not log in.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mx-auto max-w-md px-4 py-10 sm:px-6">
+      <h1 className="font-display text-4xl text-forest-dark">Log in</h1>
+      <p className="mt-2 text-muted">
+        Use the email and password from when you created your profile.
+      </p>
+      <div className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
+        <label className="block text-sm">
+          Email
+          <input
+            name="email"
+            type="email"
+            className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
+          />
+        </label>
+        <label className="block text-sm">
+          Password
+          <input
+            name="password"
+            type="password"
+            className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
+          />
+        </label>
+        {error ? <p className="text-sm text-[#ff8f8f]">{error}</p> : null}
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-full bg-neon px-5 py-2 font-sport text-sm font-bold uppercase tracking-[0.12em] text-desk hover:bg-[#6bff92]"
+        >
+          {pending ? "Logging in…" : "Log in"}
+        </button>
+      </div>
+      <p className="mt-4 text-sm text-muted">
+        New here?{" "}
+        <Link href="/profile" className="font-semibold text-forest">
+          Create a profile
+        </Link>
+      </p>
+    </form>
+  );
+}

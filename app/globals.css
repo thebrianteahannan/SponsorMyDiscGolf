@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+:root {
+  --desk: #07090e;
+  --inset: #10151f;
+  --card: #0c101a;
+  --ink: #f4f1ea;
+  --cream: #f4f1ea;
+  --cream-dark: #10151f;
+  --forest: #3dff6e;
+  --forest-dark: #f4f1ea;
+  --moss: #3dff6e;
+  --charcoal: #f4f1ea;
+  --muted: #a7b0c0;
+  --gold: #c6a36a;
+  --line: rgba(215, 222, 234, 0.18);
+  --neon: #3dff6e;
+}
+
+@theme inline {
+  --color-desk: var(--desk);
+  --color-inset: var(--inset);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
+  --color-cream-dark: var(--cream-dark);
+  --color-forest: var(--forest);
+  --color-forest-dark: var(--forest-dark);
+  --color-moss: var(--moss);
+  --color-charcoal: var(--charcoal);
+  --color-muted: var(--muted);
+  --color-gold: var(--gold);
+  --color-line: var(--line);
+  --color-neon: var(--neon);
+  --font-sans: var(--font-outfit);
+  --font-display: var(--font-oswald);
+  --font-sport: var(--font-rajdhani);
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-outfit), Outfit, sans-serif;
+}
+
+body::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(215, 222, 234, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 255, 110, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, #000 40%, transparent 82%);
+}
+
+body::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(900px 480px at 8% -10%, rgba(61, 255, 110, 0.12), transparent 55%),
+    radial-gradient(820px 460px at 96% 0%, rgba(22, 42, 78, 0.45), transparent 52%);
+}
+
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-oswald), Oswald, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.font-sport {
+  font-family: var(--font-rajdhani), Rajdhani, sans-serif;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+select,
+textarea {
+  background: var(--inset);
+  color: var(--ink);
+}

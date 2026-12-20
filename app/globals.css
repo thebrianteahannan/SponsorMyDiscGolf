@@ -95,7 +95,6 @@ select,
 textarea,
 button {
   font: inherit;
-  color: inherit;
 }
 
 input,

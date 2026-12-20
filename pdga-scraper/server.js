@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { scrapePdgaPlayer } from "./scrape.js";
+import { fetchPages } from "./fetchPage.js";
 
 const PORT = Number(process.env.PORT || 4310);
 const jobs = new Map();
@@ -21,8 +22,17 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
+function enqueue(task) {
+  const next = queue.then(task, task);
+  queue = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+
 function runJob(job) {
-  queue = queue.then(async () => {
+  enqueue(async () => {
     job.status = "running";
     job.message = "Scraping the PDGA site…";
     try {
@@ -44,6 +54,34 @@ const server = createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/health") {
     send(res, 200, { ok: true });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/fetch") {
+    try {
+      const body = await readJson(req);
+      const urls = (Array.isArray(body.urls) ? body.urls : [body.url])
+        .map((value) => String(value || "").trim())
+        .filter((value) => /^https?:\/\//i.test(value))
+        .slice(0, 8);
+      if (!urls.length) {
+        send(res, 400, { error: "Enter a URL to fetch." });
+        return;
+      }
+      const pages = await enqueue(() =>
+        Promise.race([
+          fetchPages(urls),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Social page fetch timed out.")), 45000),
+          ),
+        ]),
+      );
+      send(res, 200, { pages });
+    } catch (error) {
+      send(res, 502, {
+        error: error instanceof Error ? error.message : "Could not fetch that page.",
+      });
+    }
     return;
   }
 

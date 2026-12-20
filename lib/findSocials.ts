@@ -13,7 +13,7 @@ function decode(value: string) {
     .replace(/&nbsp;/g, " ");
 }
 
-async function curlText(url: string) {
+export async function curlText(url: string) {
   const { stdout } = await execFileAsync(
     "curl",
     [
@@ -39,43 +39,74 @@ async function curlText(url: string) {
   return stdout;
 }
 
-function nameParts(name: string) {
+export function nameParts(name: string) {
   return name
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((part) => part.length >= 2);
 }
 
-type VetContext = {
+export function nameTokens(name: string) {
+  return name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+export type VetContext = {
   name: string;
   hometown: string;
   pdgaNumber: string;
+  aliases?: string[];
 };
 
-function handleCandidates(name: string, keywords: string) {
-  const parts = nameParts(name);
-  const joined = parts.join("");
-  const handles = [
-    joined,
-    parts.join("."),
-    parts.join("_"),
-    joined ? `${joined}dg` : "",
-    joined ? `${joined}_dg` : "",
-    joined ? `${joined}discgolf` : "",
-    ...keywords
-      .toLowerCase()
-      .split(/[^a-z0-9._]+/)
-      .filter((token) => token.length >= 3),
-  ];
-  return [...new Set(handles.filter((handle) => handle.length >= 3))];
+function pushHandle(handles: string[], value: string) {
+  const handle = value.replace(/[^a-z0-9._]/g, "");
+  if (handle.length >= 3) handles.push(handle);
 }
 
-function canonicalHandles(name: string) {
-  const parts = nameParts(name);
-  return new Set([parts.join(""), parts.join("."), parts.join("_")].filter((handle) => handle.length >= 3));
+export function handleCandidates(name: string, keywords: string) {
+  const tokens = nameTokens(name);
+  const parts = tokens.filter((part) => part.length >= 2);
+  const first = parts[0] ?? "";
+  const last = parts.at(-1) ?? "";
+  const middle = tokens.length >= 3 ? tokens.slice(1, -1) : [];
+  const middleJoined = middle.join("");
+  const middleInitials = middle.map((part) => part[0]).join("");
+  const firstInitial = first[0] ?? "";
+  const handles: string[] = [];
+
+  pushHandle(handles, parts.join(""));
+  pushHandle(handles, parts.join("."));
+  pushHandle(handles, parts.join("_"));
+  if (first && last && first !== last) {
+    pushHandle(handles, `${firstInitial}${last}`);
+    pushHandle(handles, `${firstInitial}.${last}`);
+    pushHandle(handles, `${firstInitial}_${last}`);
+  }
+  if (first && last && middleJoined) {
+    pushHandle(handles, `${first}${middleJoined}${last}`);
+    pushHandle(handles, `${first}.${middleJoined}.${last}`);
+    pushHandle(handles, `${first}_${middleJoined}_${last}`);
+    pushHandle(handles, `${first}${middleInitials}${last}`);
+    pushHandle(handles, `${firstInitial}${middleInitials}${last}`);
+    pushHandle(handles, `${firstInitial}.${middleInitials}.${last}`);
+    pushHandle(handles, `${firstInitial}${middleInitials}_${last}`);
+  }
+  pushHandle(handles, parts.join("") ? `${parts.join("")}dg` : "");
+  pushHandle(handles, parts.join("") ? `${parts.join("")}_dg` : "");
+  pushHandle(handles, parts.join("") ? `${parts.join("")}discgolf` : "");
+  for (const token of keywords.toLowerCase().split(/[^a-z0-9._]+/).filter((item) => item.length >= 3)) {
+    pushHandle(handles, token);
+  }
+  return [...new Set(handles)];
 }
 
-function pageText(html: string) {
+export function canonicalHandles(name: string) {
+  return new Set(handleCandidates(name, "").filter((handle) => !/(dg|discgolf)$/.test(handle)));
+}
+
+export function pageText(html: string) {
   const title = decode(html.match(/<title>([^<]+)/)?.[1] ?? "");
   const og = decode(html.match(/property="og:title" content="([^"]+)"/)?.[1] ?? "");
   const description = decode(html.match(/property="og:description" content="([^"]+)"/)?.[1] ?? "");
@@ -86,16 +117,31 @@ function pageText(html: string) {
   return `${title} ${og} ${description} ${biography} ${signature} ${nickname} ${uniqueId}`.toLowerCase();
 }
 
-function identityText(html: string) {
+export function identityText(html: string) {
   const title = decode(html.match(/<title>([^<]+)/)?.[1] ?? "");
   const og = decode(html.match(/property="og:title" content="([^"]+)"/)?.[1] ?? "");
   const nickname = html.match(/"nickname":"([^"]+)"/)?.[1] ?? "";
   return `${title} ${og} ${nickname}`.toLowerCase();
 }
 
-function hasFullName(text: string, name: string) {
+export function hasFullName(text: string, name: string) {
   const parts = nameParts(name);
   return parts.length > 0 && parts.every((part) => text.includes(part));
+}
+
+export function namesCompatible(text: string, name: string) {
+  if (hasFullName(text, name)) return true;
+  const tokens = nameTokens(name);
+  const parts = tokens.filter((part) => part.length >= 2);
+  if (parts.length < 2) return false;
+  const first = parts[0];
+  const last = parts.at(-1) ?? "";
+  if (!text.includes(last)) return false;
+  const middleInitials = tokens.length >= 3 ? tokens.slice(1, -1).map((part) => part[0]).join("") : "";
+  const initials = `${first[0] ?? ""}${middleInitials}`;
+  if (initials.length < 2) return false;
+  const compact = text.replace(/[^a-z0-9]+/g, " ");
+  return new RegExp(`\\b${initials}\\b`).test(compact) || text.replace(/[^a-z0-9]+/g, "").includes(`${initials}${last}`);
 }
 
 function hometownTokens(hometown: string) {
@@ -105,7 +151,7 @@ function hometownTokens(hometown: string) {
     .filter((part) => part.length >= 3 && !["the", "and"].includes(part));
 }
 
-function corroborates(html: string, context: VetContext) {
+export function corroborates(html: string, context: VetContext) {
   const hay = pageText(html);
   if (/disc\s*golf|discgolf|\bpdga\b/.test(hay)) return true;
   if (context.pdgaNumber && hay.includes(context.pdgaNumber)) return true;
@@ -113,7 +159,7 @@ function corroborates(html: string, context: VetContext) {
   return towns.length > 0 && towns.every((token) => hay.includes(token));
 }
 
-function vetProfile(html: string, handle: string, context: VetContext, requireEvidence: boolean) {
+export function vetProfile(html: string, handle: string, context: VetContext, requireEvidence: boolean) {
   if (!hasFullName(identityText(html), context.name)) return false;
   if (corroborates(html, context)) return true;
   if (requireEvidence) return false;
@@ -128,7 +174,7 @@ function matchScore(html: string, handle: string, context: VetContext) {
   return score;
 }
 
-function profileUrl(network: keyof SocialLinks, handle: string) {
+export function profileUrl(network: keyof SocialLinks, handle: string) {
   if (network === "instagram") return `https://www.instagram.com/${handle}/`;
   if (network === "tiktok") return `https://www.tiktok.com/@${handle}`;
   if (network === "youtube") return `https://www.youtube.com/@${handle}`;
@@ -173,7 +219,7 @@ function usablePhoto(url: string) {
   return photoUrl;
 }
 
-function parseSocialPhoto(html: string) {
+export function parseSocialPhoto(html: string) {
   const og = usablePhoto(html.match(/property="og:image" content="([^"]+)"/)?.[1] ?? "");
   if (og) return og;
   const tiktok = usablePhoto(
@@ -185,7 +231,7 @@ function parseSocialPhoto(html: string) {
   );
 }
 
-function parseFollowers(network: keyof SocialLinks, html: string) {
+export function parseFollowers(network: keyof SocialLinks, html: string) {
   if (network === "instagram") {
     const json = html.match(/"follower_count":(\d+)/);
     if (json) return Number(json[1]);

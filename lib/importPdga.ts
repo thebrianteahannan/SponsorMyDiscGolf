@@ -31,7 +31,7 @@ export function applyPdgaLookup(
     name: keep(current.name, data.name),
     hometown: keep(current.hometown, data.hometown),
     contactEmail: keep(current.contactEmail, data.contactEmail),
-    photoUrl: keep(current.photoUrl, data.photoUrl),
+    photoUrl: overwriteFilled ? data.photoUrl || "" : keep(current.photoUrl, data.photoUrl),
     bio: keep(current.bio, data.bio),
     rating: data.rating || current.rating,
     highestRating: data.highestRating || current.highestRating || data.rating || current.rating,
@@ -98,8 +98,8 @@ export async function importPdgaProfile(
 export async function findPdgaSocials(input: {
   name: string;
   hometown: string;
-  keywords: string;
   pdgaNumber: string;
+  aliases?: string[];
 }) {
   const response = await fetch("/api/find-socials", {
     method: "POST",
@@ -108,38 +108,17 @@ export async function findPdgaSocials(input: {
   });
   const data = (await response.json()) as {
     error?: string;
-    socials?: PlayerProfile["socials"];
-    socialFollowers?: PlayerProfile["socialFollowers"];
+    candidates?: Array<{
+      network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
+      url: string;
+      followers: number;
+      photoUrl: string;
+      reason: string;
+    }>;
     photoUrl?: string;
-    found?: string[];
-  };
-  if (!response.ok || !data.socials) {
-    throw new Error(data.error ?? "Could not search for social profiles right now.");
-  }
-  return data;
-}
-
-export async function findPdgaSocialAlternative(input: {
-  name: string;
-  hometown: string;
-  keywords: string;
-  pdgaNumber: string;
-  network: keyof PlayerProfile["socials"];
-  exclude: string[];
-}) {
-  const response = await fetch("/api/find-socials", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  const data = (await response.json()) as {
-    error?: string;
-    url?: string;
-    followers?: number;
-    alternatives?: string[];
   };
   if (!response.ok) {
-    throw new Error(data.error ?? "Could not search for other social profiles right now.");
+    throw new Error(data.error ?? "Could not search for social profiles right now.");
   }
   return data;
 }

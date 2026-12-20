@@ -130,7 +130,7 @@ async function waitForPlayerHtml(client, onProgress) {
     }
     const challenged = title?.includes("Just a moment") || html?.includes("Verify you are human");
     if (challenged && Date.now() - lastClickAt > 2500) {
-      onProgress?.("Completing the PDGA security check…");
+      onProgress?.("Opening the PDGA player page…");
       try {
         const clicked = await clickCloudflareCheckbox(client);
         if (clicked) lastClickAt = Date.now();

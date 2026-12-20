@@ -17,7 +17,7 @@ function classify(item: string): { kind: AccomplishmentKind; label: string; text
   if (aTiers) return { kind: "atier", label: "A-tier events", text: aTiers[1] };
 
   const worlds = item.match(/^(\d+)\s+World Championship appearances?$/i);
-  if (worlds) return { kind: "worlds", label: "World Championships", text: worlds[1] };
+  if (worlds) return { kind: "worlds", label: "World Championship appearances", text: worlds[1] };
 
   const majors = item.match(/^(\d+)\s+major tournament appearances?$/i);
   if (majors) return { kind: "major", label: "Major tournaments", text: majors[1] };
@@ -43,7 +43,7 @@ function Icon({ kind }: { kind: AccomplishmentKind }) {
       </svg>
     );
   }
-  if (kind === "wins" || kind === "title" || kind === "worlds" || kind === "major") {
+  if (kind === "wins" || kind === "title") {
     return (
       <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M8 4h8v3a4 4 0 0 1-8 0V4Z" />
@@ -52,7 +52,7 @@ function Icon({ kind }: { kind: AccomplishmentKind }) {
       </svg>
     );
   }
-  if (kind === "events" || kind === "atier") {
+  if (kind === "events" || kind === "atier" || kind === "worlds" || kind === "major") {
     return (
       <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="4" y="5" width="16" height="15" rx="2" />

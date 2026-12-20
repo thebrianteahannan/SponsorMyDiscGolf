@@ -1,0 +1,142 @@
+"use client";
+
+import { useState } from "react";
+import SocialField from "@/components/SocialField";
+import { EMPTY_SOCIALS, type SocialLinks } from "@/lib/types";
+
+export type SocialSuggestion = {
+  network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
+  url: string;
+  followers: number;
+  photoUrl: string;
+  reason: string;
+};
+
+export default function SocialDiscovery({
+  socials,
+  followers,
+  lookingUp,
+  name,
+  searching,
+  suggestions,
+  askForAliases,
+  onChange,
+  onAccept,
+  onReject,
+  onSearchAliases,
+  onSkipAliases,
+}: {
+  socials: SocialLinks;
+  followers: Partial<Record<keyof SocialLinks, number>>;
+  lookingUp: Partial<Record<keyof SocialLinks, boolean>>;
+  name: string;
+  searching: boolean;
+  suggestions: SocialSuggestion[];
+  askForAliases: boolean;
+  onChange: (network: keyof SocialLinks, value: string) => void;
+  onAccept: (suggestion: SocialSuggestion) => void;
+  onReject: (network: SocialSuggestion["network"]) => void;
+  onSearchAliases: (aliases: string[]) => void;
+  onSkipAliases: () => void;
+}) {
+  const [aliasText, setAliasText] = useState("");
+
+  function submitAliases() {
+    const aliases = aliasText
+      .split(/[,;\n]+/)
+      .map((alias) => alias.trim())
+      .filter(Boolean);
+    if (!aliases.length) return;
+    onSearchAliases(aliases);
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        {searching
+          ? "Looking for Facebook, Instagram, and YouTube…"
+          : "Add your social accounts. Suggested matches need to be accepted before they are saved."}
+      </p>
+      {askForAliases && !searching ? (
+        <div className="space-y-2 rounded-xl bg-inset px-3 py-3">
+          <p className="text-sm">
+            We could not find every account from your name. Enter any nicknames, aliases, or usernames
+            we should search, separated by commas.
+          </p>
+          <input
+            className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm"
+            value={aliasText}
+            onChange={(event) => setAliasText(event.target.value)}
+            placeholder="bnubbz, bthannan"
+            aria-label="Nicknames, aliases, or usernames"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+              onClick={submitAliases}
+            >
+              Search these
+            </button>
+            <button
+              type="button"
+              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted"
+              onClick={onSkipAliases}
+            >
+              Skip
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {(Object.keys(EMPTY_SOCIALS) as Array<keyof typeof EMPTY_SOCIALS>).map((network) => {
+        const suggestion = suggestions.find((item) => item.network === network && item.url !== socials[network]);
+        return (
+          <div key={network} className="space-y-2">
+            <SocialField
+              network={network}
+              value={socials[network]}
+              followers={network === "website" ? 0 : followers[network] ?? 0}
+              lookingUp={Boolean(lookingUp[network])}
+              name={name}
+              onChange={(value) => onChange(network, value)}
+            />
+            {suggestion ? (
+              <div className="rounded-xl bg-inset px-3 py-2">
+                <p className="text-sm">
+                  Suggested {network}:{" "}
+                  <a href={suggestion.url} className="font-semibold text-forest" target="_blank" rel="noreferrer">
+                    {suggestion.url}
+                  </a>
+                </p>
+                <p className="text-xs text-muted">{suggestion.reason}</p>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+                    onClick={() => onAccept(suggestion)}
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-muted"
+                    onClick={() => onReject(network)}
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+                    onClick={() => window.open(suggestion.url, "_blank", "noopener,noreferrer")}
+                  >
+                    Open
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

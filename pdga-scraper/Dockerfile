@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY package.json server.js scrape.js parse.js ./
+COPY package.json server.js scrape.js parse.js fetchPage.js ./
 
 ENV PORT=4310
 ENV CHROME_PATH=/usr/bin/chromium

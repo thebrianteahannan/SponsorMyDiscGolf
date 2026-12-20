@@ -12,6 +12,12 @@ export function interestLabel(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+export function formatFollowers(value: number) {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(value);
+}
+
 export function youtubeId(url: string) {
   try {
     const parsed = new URL(url);

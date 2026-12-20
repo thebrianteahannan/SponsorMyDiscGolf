@@ -116,9 +116,10 @@ function parseBestDivision(html, classification) {
   return mapDivision("", classification);
 }
 
-function buildAccomplishments({ rating, careerEvents, careerWins, careerEarnings, past }) {
+function buildAccomplishments({ rating, highestRating, careerEvents, careerWins, careerEarnings, past }) {
   const items = [];
   if (rating) items.push(`Current PDGA rating ${rating}`);
+  if (highestRating) items.push(`Career-high PDGA rating ${highestRating}`);
   if (careerWins) items.push(`${careerWins} career PDGA wins`);
   if (careerEvents) items.push(`${careerEvents} career PDGA events`);
   if (careerEarnings && careerEarnings !== "$0.00" && careerEarnings !== "$0") {
@@ -149,6 +150,24 @@ function buildBio({ name, hometown, classification, rating, careerEvents, career
 function parseRating(html) {
   const match = html.match(/Current Rating:<\/strong>\s*(\d+)/i);
   return match ? Number(match[1]) : 0;
+}
+
+function parseRatingHistory(html) {
+  return [
+    ...html.matchAll(
+      /<td class="date"[^>]*>([\s\S]*?)<\/td>\s*<td class="player-rating">(\d+)<\/td>\s*<td class="round">(\d+)<\/td>/gi,
+    ),
+  ]
+    .map((match) => ({
+      date: parseResultDate(decode(match[1])),
+      rating: Number(match[2]),
+      roundsUsed: Number(match[3]),
+    }))
+    .filter((item) => item.date && item.rating);
+}
+
+function highestFromHistory(rating, history) {
+  return Math.max(rating || 0, ...history.map((item) => item.rating), 0);
 }
 
 
@@ -236,7 +255,7 @@ function uniquePast(events) {
   });
 }
 
-export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml) {
+export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml = "") {
   if (!currentHtml.includes(`#${pdgaNumber}`) && !parseName(currentHtml)) {
     throw new Error("No PDGA player found for that number.");
   }
@@ -250,6 +269,8 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml) {
   const name = parseName(currentHtml);
   const hometown = parseHometown(currentHtml);
   const rating = parseRating(currentHtml);
+  const ratingHistory = parseRatingHistory(historyHtml);
+  const highestRating = highestFromHistory(rating, ratingHistory);
   const classification = parseTextField(currentHtml, "classification");
   const careerEvents = parseNumberField(currentHtml, "career-events");
   const careerWins = parseNumberField(currentHtml, "career-wins");
@@ -278,12 +299,15 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml) {
       tournamentsPlayedThisYear,
     }),
     rating,
+    highestRating,
+    ratingHistory,
     division: parseBestDivision(currentHtml, classification),
     tournamentsPlayedThisYear,
     upcomingTournaments: upcoming.map(({ name, date, location }) => ({ name, date, location })),
     pastTournaments,
     accomplishments: buildAccomplishments({
       rating,
+      highestRating,
       careerEvents,
       careerWins,
       careerEarnings,

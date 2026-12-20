@@ -1,5 +1,6 @@
 import { hashPassword } from "@/lib/auth";
 import { SEED_PLAYERS } from "@/lib/seed";
+import { sponsorScore } from "@/lib/sponsorScore";
 import type {
   ContactInquiry,
   PlayerFilters,
@@ -7,7 +8,7 @@ import type {
   UserAccount,
 } from "@/lib/types";
 
-const PLAYERS_KEY = "smdg-players-v2";
+const PLAYERS_KEY = "smdg-players-v3";
 const USERS_KEY = "smdg-users";
 const SESSION_KEY = "smdg-session";
 const INQUIRIES_KEY = "smdg-inquiries";
@@ -167,7 +168,7 @@ export function filterPlayers(players: PlayerProfile[], filters: PlayerFilters) 
       }
       return true;
     })
-    .sort((a, b) => b.rating - a.rating);
+    .sort((a, b) => sponsorScore(b).total - sponsorScore(a).total || b.rating - a.rating);
 }
 
 export function saveInquiry(inquiry: ContactInquiry) {

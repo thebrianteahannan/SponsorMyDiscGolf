@@ -1,4 +1,4 @@
-import type { Division, PastTournament, PlayerProfile, Tournament } from "@/lib/types";
+import type { Division, PastTournament, PlayerProfile, RatingHistoryEntry, Tournament } from "@/lib/types";
 
 export type PdgaLookup = {
   error?: string;
@@ -7,6 +7,8 @@ export type PdgaLookup = {
   photoUrl?: string;
   bio?: string;
   rating: number;
+  highestRating?: number;
+  ratingHistory?: RatingHistoryEntry[];
   division: Division | "";
   tournamentsPlayedThisYear: number;
   upcomingTournaments: Tournament[];
@@ -30,6 +32,8 @@ export function applyPdgaLookup(
     photoUrl: keep(current.photoUrl, data.photoUrl),
     bio: keep(current.bio, data.bio),
     rating: data.rating || current.rating,
+    highestRating: data.highestRating || current.highestRating || data.rating || current.rating,
+    ratingHistory: data.ratingHistory?.length ? data.ratingHistory : current.ratingHistory,
     division: data.division || current.division,
     tournamentsPlayedThisYear: data.tournamentsPlayedThisYear,
     upcomingTournaments: data.upcomingTournaments.length
@@ -59,7 +63,7 @@ export async function importPdgaProfile(
     throw new Error(startData.error ?? "Could not start the PDGA scrape.");
   }
 
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let attempt = 0; attempt < 90; attempt += 1) {
     await new Promise((resolve) => window.setTimeout(resolve, 1000));
     if (!isCurrent()) return null;
 
@@ -80,7 +84,7 @@ export async function importPdgaProfile(
     if (job.status === "done" && job.result) {
       const data = job.result;
       onMessage(
-        `PDGA lookup finished. Filled ${data.name || "player"}, rating ${data.rating || "n/a"}, ${data.upcomingTournaments.length} upcoming, and ${data.pastTournaments.length} past tournaments.`,
+        `PDGA lookup finished. Filled ${data.name || "player"}, rating ${data.rating || "n/a"}, career high ${data.highestRating || data.rating || "n/a"}, ${data.upcomingTournaments.length} upcoming, and ${data.pastTournaments.length} past tournaments.`,
       );
       return data;
     }
@@ -103,10 +107,36 @@ export async function findPdgaSocials(input: {
   const data = (await response.json()) as {
     error?: string;
     socials?: PlayerProfile["socials"];
+    socialFollowers?: PlayerProfile["socialFollowers"];
     found?: string[];
   };
   if (!response.ok || !data.socials) {
     throw new Error(data.error ?? "Could not search for social profiles right now.");
+  }
+  return data;
+}
+
+export async function findPdgaSocialAlternative(input: {
+  name: string;
+  hometown: string;
+  keywords: string;
+  pdgaNumber: string;
+  network: keyof PlayerProfile["socials"];
+  exclude: string[];
+}) {
+  const response = await fetch("/api/find-socials", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = (await response.json()) as {
+    error?: string;
+    url?: string;
+    followers?: number;
+    alternatives?: string[];
+  };
+  if (!response.ok) {
+    throw new Error(data.error ?? "Could not search for other social profiles right now.");
   }
   return data;
 }

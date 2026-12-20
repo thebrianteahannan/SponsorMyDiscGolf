@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import PlayerCard from "@/components/PlayerCard";
+import { sponsorScore } from "@/lib/sponsorScore";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, interestLabel } from "@/lib/format";
 import { getFeaturedPlayers } from "@/lib/storage";
@@ -18,7 +19,7 @@ const sponsorTypes = [
 export default function HomeContent() {
   useBrowserStorage();
   const featured = getFeaturedPlayers();
-  const spotlight = featured.find((player) => player.rating >= 970) ?? featured[0];
+  const spotlight = [...featured].sort((a, b) => sponsorScore(b).total - sponsorScore(a).total)[0];
 
   return (
     <>
@@ -80,12 +81,18 @@ export default function HomeContent() {
                   <p className="text-sm text-muted">{spotlight.hometown}</p>
                 </div>
               </div>
-              <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                <div className="rounded-xl border border-line bg-inset p-3">
+                  <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
+                    Sponsor
+                  </p>
+                  <p className="font-sport text-3xl font-bold text-neon">{sponsorScore(spotlight).total}</p>
+                </div>
                 <div className="rounded-xl border border-line bg-inset p-3">
                   <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
                     Rating
                   </p>
-                  <p className="font-sport text-3xl font-bold text-neon">{spotlight.rating}</p>
+                  <p className="font-sport text-3xl font-bold text-ink">{spotlight.rating}</p>
                 </div>
                 <div className="rounded-xl border border-line bg-inset p-3">
                   <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">

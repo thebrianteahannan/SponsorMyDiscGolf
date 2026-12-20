@@ -1,4 +1,9 @@
-import { findSocialLinks } from "@/lib/findSocials";
+import { findSocialAlternative, findSocialLinks } from "@/lib/findSocials";
+import { EMPTY_SOCIALS, type SocialLinks } from "@/lib/types";
+
+function isSocialNetwork(value: string): value is keyof SocialLinks {
+  return value in EMPTY_SOCIALS;
+}
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
@@ -6,6 +11,8 @@ export async function POST(request: Request) {
     hometown?: string;
     keywords?: string;
     pdgaNumber?: string;
+    network?: string;
+    exclude?: string[];
   };
 
   const name = body.name?.trim() ?? "";
@@ -18,6 +25,21 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (body.network) {
+      if (!isSocialNetwork(body.network)) {
+        return Response.json({ error: "Unknown social network." }, { status: 400 });
+      }
+      const result = await findSocialAlternative({
+        name,
+        hometown: body.hometown?.trim() ?? "",
+        keywords,
+        pdgaNumber: body.pdgaNumber?.trim() ?? "",
+        network: body.network,
+        exclude: Array.isArray(body.exclude) ? body.exclude : [],
+      });
+      return Response.json(result);
+    }
+
     const result = await findSocialLinks({
       name,
       hometown: body.hometown?.trim() ?? "",

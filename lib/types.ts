@@ -32,12 +32,25 @@ export type PastTournament = Tournament & {
   tier?: string;
 };
 
+export type RatingHistoryEntry = {
+  date: string;
+  rating: number;
+  roundsUsed?: number;
+};
+
 export type SocialLinks = {
   instagram: string;
   youtube: string;
   tiktok: string;
   facebook: string;
   website: string;
+};
+
+export type SocialFollowers = {
+  instagram: number;
+  youtube: number;
+  tiktok: number;
+  facebook: number;
 };
 
 export type PlayerProfile = {
@@ -49,6 +62,8 @@ export type PlayerProfile = {
   bio: string;
   pdgaNumber: string;
   rating: number;
+  highestRating?: number;
+  ratingHistory?: RatingHistoryEntry[];
   division: Division;
   tournamentsPlayedThisYear: number;
   upcomingTournaments: Tournament[];
@@ -56,6 +71,7 @@ export type PlayerProfile = {
   accomplishments: string[];
   videoUrls: string[];
   socials: SocialLinks;
+  socialFollowers?: SocialFollowers;
   sponsorshipInterests: SponsorshipInterest[];
   contactEmail: string;
   featured: boolean;
@@ -96,6 +112,13 @@ export const EMPTY_SOCIALS: SocialLinks = {
   tiktok: "",
   facebook: "",
   website: "",
+};
+
+export const EMPTY_FOLLOWERS: SocialFollowers = {
+  instagram: 0,
+  youtube: 0,
+  tiktok: 0,
+  facebook: 0,
 };
 
 export const EMPTY_FILTERS: PlayerFilters = {

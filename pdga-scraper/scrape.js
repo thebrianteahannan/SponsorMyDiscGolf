@@ -180,13 +180,14 @@ async function fetchPdgaPages(urls, onProgress) {
 export async function scrapePdgaPlayer(pdgaNumber, onProgress) {
   const year = new Date().getFullYear();
   onProgress?.("Opening the PDGA player page…");
-  const [currentHtml, previousHtml] = await fetchPdgaPages(
+  const [currentHtml, previousHtml, historyHtml] = await fetchPdgaPages(
     [
       `https://www.pdga.com/player/${pdgaNumber}`,
       `https://www.pdga.com/player/${pdgaNumber}/stats/${year - 1}`,
+      `https://www.pdga.com/player/${pdgaNumber}/history`,
     ],
     onProgress,
   );
-  onProgress?.("Reading rating and tournament history…");
-  return parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml);
+  onProgress?.("Reading rating, ratings history, and tournament history…");
+  return parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml);
 }

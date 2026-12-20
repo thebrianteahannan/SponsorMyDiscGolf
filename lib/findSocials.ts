@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { SocialLinks } from "@/lib/types";
+import { EMPTY_FOLLOWERS, type SocialFollowers, type SocialLinks } from "@/lib/types";
 
 const execFileAsync = promisify(execFile);
 
@@ -46,6 +46,12 @@ function nameParts(name: string) {
     .filter((part) => part.length >= 2);
 }
 
+type VetContext = {
+  name: string;
+  hometown: string;
+  pdgaNumber: string;
+};
+
 function handleCandidates(name: string, keywords: string) {
   const parts = nameParts(name);
   const joined = parts.join("");
@@ -53,62 +59,177 @@ function handleCandidates(name: string, keywords: string) {
     joined,
     parts.join("."),
     parts.join("_"),
-    parts.length > 1 ? `${parts[0]}${parts[parts.length - 1]}` : "",
+    joined ? `${joined}dg` : "",
+    joined ? `${joined}_dg` : "",
+    joined ? `${joined}discgolf` : "",
     ...keywords
       .toLowerCase()
       .split(/[^a-z0-9._]+/)
-      .filter((token) => token.length >= 3 && token !== "brian" && token !== "hannan"),
+      .filter((token) => token.length >= 3),
   ];
   return [...new Set(handles.filter((handle) => handle.length >= 3))];
+}
+
+function canonicalHandles(name: string) {
+  const parts = nameParts(name);
+  return new Set([parts.join(""), parts.join("."), parts.join("_")].filter((handle) => handle.length >= 3));
 }
 
 function pageText(html: string) {
   const title = decode(html.match(/<title>([^<]+)/)?.[1] ?? "");
   const og = decode(html.match(/property="og:title" content="([^"]+)"/)?.[1] ?? "");
+  const description = decode(html.match(/property="og:description" content="([^"]+)"/)?.[1] ?? "");
+  const biography = decode(html.match(/"biography":"([^"]*)"/)?.[1] ?? "");
+  const signature = decode(html.match(/"signature":"([^"]*)"/)?.[1] ?? "");
   const nickname = html.match(/"nickname":"([^"]+)"/)?.[1] ?? "";
   const uniqueId = html.match(/"uniqueId":"([^"]+)"/)?.[1] ?? "";
-  return `${title} ${og} ${nickname} ${uniqueId}`.toLowerCase();
+  return `${title} ${og} ${description} ${biography} ${signature} ${nickname} ${uniqueId}`.toLowerCase();
 }
 
-function matchesPerson(html: string, name: string, handle: string) {
-  const hay = pageText(html);
+function identityText(html: string) {
+  const title = decode(html.match(/<title>([^<]+)/)?.[1] ?? "");
+  const og = decode(html.match(/property="og:title" content="([^"]+)"/)?.[1] ?? "");
+  const nickname = html.match(/"nickname":"([^"]+)"/)?.[1] ?? "";
+  return `${title} ${og} ${nickname}`.toLowerCase();
+}
+
+function hasFullName(text: string, name: string) {
   const parts = nameParts(name);
-  const last = parts[parts.length - 1] ?? "";
-  if (name && hay.includes(name.toLowerCase())) return true;
-  if (last && hay.includes(last) && hay.includes(handle.toLowerCase())) return true;
-  return false;
+  return parts.length > 0 && parts.every((part) => text.includes(part));
 }
 
-async function probeHandle(network: keyof SocialLinks, handle: string, name: string) {
-  const urls: Record<string, string> = {
-    instagram: `https://www.instagram.com/${handle}/`,
-    tiktok: `https://www.tiktok.com/@${handle}`,
-    youtube: `https://www.youtube.com/@${handle}`,
-    facebook: `https://www.facebook.com/${handle}`,
-    website: "",
-  };
-  const url = urls[network];
-  if (!url) return "";
+function hometownTokens(hometown: string) {
+  return hometown
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((part) => part.length >= 3 && !["the", "and"].includes(part));
+}
+
+function corroborates(html: string, context: VetContext) {
+  const hay = pageText(html);
+  if (/disc\s*golf|discgolf|\bpdga\b/.test(hay)) return true;
+  if (context.pdgaNumber && hay.includes(context.pdgaNumber)) return true;
+  const towns = hometownTokens(context.hometown);
+  return towns.length > 0 && towns.every((token) => hay.includes(token));
+}
+
+function vetProfile(html: string, handle: string, context: VetContext, requireEvidence: boolean) {
+  if (!hasFullName(identityText(html), context.name)) return false;
+  if (corroborates(html, context)) return true;
+  if (requireEvidence) return false;
+  return canonicalHandles(context.name).has(handle.toLowerCase());
+}
+
+function matchScore(html: string, handle: string, context: VetContext) {
+  let score = 0;
+  if (corroborates(html, context)) score += 10;
+  if (handle.toLowerCase() === nameParts(context.name).join("")) score += 5;
+  if (canonicalHandles(context.name).has(handle.toLowerCase())) score += 3;
+  return score;
+}
+
+function profileUrl(network: keyof SocialLinks, handle: string) {
+  if (network === "instagram") return `https://www.instagram.com/${handle}/`;
+  if (network === "tiktok") return `https://www.tiktok.com/@${handle}`;
+  if (network === "youtube") return `https://www.youtube.com/@${handle}`;
+  if (network === "facebook") return `https://www.facebook.com/${handle}`;
+  return "";
+}
+
+export function normalizeSocialUrl(url: string) {
+  try {
+    const parsed = new URL(url.trim());
+    parsed.hash = "";
+    parsed.search = "";
+    return parsed.toString().replace(/\/$/, "").toLowerCase();
+  } catch {
+    return url.trim().replace(/\/$/, "").toLowerCase();
+  }
+}
+
+function parseCount(raw: string) {
+  const match = raw.replace(/,/g, "").trim().match(/^([\d.]+)\s*([KMB])?$/i);
+  if (!match) return 0;
+  const value = Number(match[1]);
+  const unit = (match[2] || "").toUpperCase();
+  if (unit === "K") return Math.round(value * 1_000);
+  if (unit === "M") return Math.round(value * 1_000_000);
+  if (unit === "B") return Math.round(value * 1_000_000_000);
+  return Math.round(value);
+}
+
+function parseFollowers(network: keyof SocialLinks, html: string) {
+  if (network === "instagram") {
+    const json = html.match(/"follower_count":(\d+)/);
+    if (json) return Number(json[1]);
+    return parseCount(html.match(/([\d,.]+)\s+Followers/i)?.[1] ?? "");
+  }
+  if (network === "tiktok") {
+    return Number(html.match(/"followerCount":"?(\d+)"?/)?.[1] ?? 0);
+  }
+  if (network === "youtube") {
+    const header = html.match(/@[^"'<]+?\s*[•·]\s*([\d,.]+[KMB]?)\s+subscribers/i);
+    return parseCount(header?.[1] ?? html.match(/([\d,.]+[KMB]?)\s+subscribers/i)?.[1] ?? "");
+  }
+  if (network === "facebook") {
+    return parseCount(html.match(/([\d,.]+[KMB]?)\s+(?:followers|likes)/i)?.[1] ?? "");
+  }
+  return 0;
+}
+
+async function probeHandle(
+  network: keyof SocialLinks,
+  handle: string,
+  context: VetContext,
+  requireEvidence = false,
+) {
+  const url = profileUrl(network, handle);
+  if (!url) return null;
   try {
     const html = await curlText(url);
-    if (!html || html.length < 500) return "";
-    if (!matchesPerson(html, name, handle)) return "";
-    if (network === "instagram") return `https://www.instagram.com/${handle}/`;
-    if (network === "tiktok") return `https://www.tiktok.com/@${handle}`;
-    if (network === "youtube") return `https://www.youtube.com/@${handle}`;
-    if (network === "facebook") return `https://www.facebook.com/${handle}`;
+    if (!html || html.length < 500) return null;
+    if (!vetProfile(html, handle, context, requireEvidence)) return null;
+    return { url, followers: parseFollowers(network, html), score: matchScore(html, handle, context) };
   } catch {
-    return "";
+    return null;
   }
-  return "";
 }
 
-async function findNetwork(network: keyof SocialLinks, handles: string[], name: string) {
-  for (const handle of handles) {
-    const url = await probeHandle(network, handle, name);
-    if (url) return url;
+async function vetUrl(network: keyof SocialLinks, url: string, context: VetContext, requireEvidence: boolean) {
+  try {
+    const html = await curlText(url);
+    if (!html || html.length < 500) return null;
+    const handle = url.split("/").filter(Boolean).at(-1)?.replace(/^@/, "") ?? "";
+    if (!vetProfile(html, handle, context, requireEvidence)) return null;
+    return { url, followers: parseFollowers(network, html), score: matchScore(html, handle, context) };
+  } catch {
+    return null;
   }
-  return "";
+}
+
+async function followersForUrl(network: keyof SocialLinks, url: string) {
+  if (!url || network === "website") return 0;
+  try {
+    return parseFollowers(network, await curlText(url));
+  } catch {
+    return 0;
+  }
+}
+
+async function findNetworkMatches(
+  network: keyof SocialLinks,
+  handles: string[],
+  context: VetContext,
+  requireEvidence = false,
+) {
+  const matches: Array<{ url: string; followers: number; score: number }> = [];
+  for (const handle of handles) {
+    const found = await probeHandle(network, handle, context, requireEvidence);
+    if (found && !matches.some((item) => normalizeSocialUrl(item.url) === normalizeSocialUrl(found.url))) {
+      matches.push(found);
+    }
+  }
+  return matches.sort((a, b) => b.score - a.score);
 }
 
 function parseYoutubeSearch(html: string) {
@@ -121,20 +242,35 @@ function parseYoutubeSearch(html: string) {
   return hits;
 }
 
-async function searchYoutube(name: string, keywords: string) {
+async function searchYoutubeMatches(context: VetContext, keywords: string, requireEvidence: boolean) {
   try {
     const html = await curlText(
-      `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} ${keywords} disc golf`.trim())}`,
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(`${context.name} ${keywords} disc golf`.trim())}`,
     );
-    const last = nameParts(name).at(-1) ?? "";
-    const hit = parseYoutubeSearch(html).find((item) => {
-      const hay = `${item.title} ${item.url}`.toLowerCase();
-      return hay.includes(name.toLowerCase()) || (last && hay.includes(last));
-    });
-    return hit?.url ?? "";
+    const hits = parseYoutubeSearch(html).filter((item) =>
+      hasFullName(`${item.title} ${item.url}`.toLowerCase(), context.name),
+    );
+    const vetted = [];
+    for (const hit of hits) {
+      const found = await vetUrl("youtube", hit.url, context, requireEvidence);
+      if (found) vetted.push(found);
+    }
+    return vetted.sort((a, b) => b.score - a.score);
   } catch {
-    return "";
+    return [];
   }
+}
+
+function uniqueUrls(urls: string[]) {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const url of urls) {
+    const key = normalizeSocialUrl(url);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(url);
+  }
+  return unique;
 }
 
 export async function findSocialLinks(input: {
@@ -142,32 +278,100 @@ export async function findSocialLinks(input: {
   hometown?: string;
   keywords?: string;
   pdgaNumber?: string;
-}): Promise<{ socials: SocialLinks; found: string[] }> {
+}): Promise<{
+  socials: SocialLinks;
+  socialFollowers: SocialFollowers;
+  found: string[];
+  alternatives: Record<keyof SocialLinks, string[]>;
+}> {
   const name = input.name.trim();
   const keywords = input.keywords?.trim() ?? "";
-  const handles = handleCandidates(name || keywords, keywords);
+  const context: VetContext = {
+    name: name || keywords,
+    hometown: input.hometown?.trim() ?? "",
+    pdgaNumber: input.pdgaNumber?.replace(/\D/g, "") ?? "",
+  };
+  const handles = handleCandidates(context.name, keywords);
+
+  const [instagram, tiktok, youtubeHandle, facebook, youtubeSearch] = await Promise.all([
+    findNetworkMatches("instagram", handles, context),
+    findNetworkMatches("tiktok", handles, context),
+    findNetworkMatches("youtube", handles, context),
+    findNetworkMatches("facebook", handles, context),
+    searchYoutubeMatches(context, keywords, false),
+  ]);
+
+  const youtubeMatches = [...youtubeHandle, ...youtubeSearch].sort((a, b) => b.score - a.score);
+  const youtubeUrls = uniqueUrls(youtubeMatches.map((item) => item.url));
+  const alternatives: Record<keyof SocialLinks, string[]> = {
+    instagram: instagram.map((item) => item.url),
+    youtube: youtubeUrls,
+    tiktok: tiktok.map((item) => item.url),
+    facebook: facebook.map((item) => item.url),
+    website: [],
+  };
 
   const socials: SocialLinks = {
-    instagram: "",
-    youtube: "",
-    tiktok: "",
-    facebook: "",
+    instagram: alternatives.instagram[0] ?? "",
+    youtube: alternatives.youtube[0] ?? "",
+    tiktok: alternatives.tiktok[0] ?? "",
+    facebook: alternatives.facebook[0] ?? "",
     website: "",
   };
 
-  const [instagram, tiktok, youtubeHandle, facebook, youtubeSearch] = await Promise.all([
-    findNetwork("instagram", handles, name || keywords),
-    findNetwork("tiktok", handles, name || keywords),
-    findNetwork("youtube", handles, name || keywords),
-    findNetwork("facebook", handles, name || keywords),
-    searchYoutube(name || keywords, keywords),
-  ]);
+  const youtubeFollowers =
+    youtubeMatches.find((item) => normalizeSocialUrl(item.url) === normalizeSocialUrl(socials.youtube))
+      ?.followers ?? (socials.youtube ? await followersForUrl("youtube", socials.youtube) : 0);
 
-  socials.instagram = instagram;
-  socials.tiktok = tiktok;
-  socials.facebook = facebook;
-  socials.youtube = youtubeHandle || youtubeSearch;
+  const socialFollowers: SocialFollowers = {
+    ...EMPTY_FOLLOWERS,
+    instagram: instagram[0]?.followers ?? 0,
+    youtube: youtubeFollowers,
+    tiktok: tiktok[0]?.followers ?? 0,
+    facebook: facebook[0]?.followers ?? 0,
+  };
 
   const found = (Object.keys(socials) as Array<keyof SocialLinks>).filter((key) => socials[key]);
-  return { socials, found };
+  return { socials, socialFollowers, found, alternatives };
+}
+
+export async function findSocialAlternative(input: {
+  name: string;
+  hometown?: string;
+  keywords?: string;
+  pdgaNumber?: string;
+  network: keyof SocialLinks;
+  exclude?: string[];
+}): Promise<{ url: string; followers: number; alternatives: string[] }> {
+  const name = input.name.trim();
+  const keywords = input.keywords?.trim() ?? "";
+  const context: VetContext = {
+    name: name || keywords,
+    hometown: input.hometown?.trim() ?? "",
+    pdgaNumber: input.pdgaNumber?.replace(/\D/g, "") ?? "",
+  };
+  const handles = handleCandidates(context.name, keywords);
+  const exclude = input.exclude ?? [];
+
+  let matches: Array<{ url: string; followers: number; score: number }> = [];
+  if (input.network === "youtube") {
+    const [handlesFound, searchFound] = await Promise.all([
+      findNetworkMatches("youtube", handles, context, true),
+      searchYoutubeMatches(context, keywords, true),
+    ]);
+    matches = [...handlesFound, ...searchFound].sort((a, b) => b.score - a.score);
+  } else if (input.network !== "website") {
+    matches = await findNetworkMatches(input.network, handles, context, true);
+  }
+
+  const skipped = new Set(exclude.map(normalizeSocialUrl).filter(Boolean));
+  const alternatives = matches.filter((item) => !skipped.has(normalizeSocialUrl(item.url)));
+  const chosen = alternatives[0];
+  const followers =
+    chosen?.followers || (chosen?.url ? await followersForUrl(input.network, chosen.url) : 0);
+  return {
+    url: chosen?.url ?? "",
+    followers,
+    alternatives: alternatives.map((item) => item.url),
+  };
 }

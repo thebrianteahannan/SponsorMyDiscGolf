@@ -20,8 +20,8 @@ export default function PlayerDirectory() {
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <h1 className="font-display text-4xl text-forest-dark">Discover players</h1>
       <p className="mt-2 max-w-2xl text-muted">
-        Filter by rating, division, hometown, and tournament volume to find golfers
-        who fit a sponsorship.
+        Sorted by sponsor rating, using skill, tournament volume, social reach, and
+        marketability. Filter by rating, division, hometown, and events.
       </p>
 
       <form className="mt-6 grid gap-3 rounded-2xl border border-line bg-card p-4 md:grid-cols-5">

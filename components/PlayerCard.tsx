@@ -1,5 +1,6 @@
 import Link from "next/link";
 import PlayerAvatar from "@/components/PlayerAvatar";
+import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import type { PlayerProfile } from "@/lib/types";
 
 export default function PlayerCard({ player }: { player: PlayerProfile }) {
@@ -17,9 +18,9 @@ export default function PlayerCard({ player }: { player: PlayerProfile }) {
               <p className="text-sm text-muted">{player.hometown}</p>
             </div>
             <div className="text-right">
-              <p className="font-sport text-3xl font-bold text-neon">{player.rating}</p>
-              <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
-                {player.division}
+              <SponsorScoreBadge player={player} />
+              <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-muted">
+                {player.rating} · {player.division}
               </p>
             </div>
           </div>

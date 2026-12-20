@@ -9,6 +9,8 @@ export type PdgaJob = {
     name: string;
     hometown: string;
     rating: number;
+    highestRating?: number;
+    ratingHistory?: Array<{ date: string; rating: number; roundsUsed?: number }>;
     division: string;
     tournamentsPlayedThisYear: number;
     upcomingTournaments: Array<{ name: string; date: string; location: string }>;

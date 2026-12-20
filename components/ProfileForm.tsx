@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import FormField from "@/components/FormField";
 import PastTournamentList from "@/components/PastTournamentList";
+import RatingHistoryList from "@/components/RatingHistoryList";
+import SocialField from "@/components/SocialField";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import {
   emailTaken,
@@ -14,41 +16,19 @@ import {
 } from "@/lib/storage";
 import {
   DIVISIONS,
+  EMPTY_FOLLOWERS,
   EMPTY_SOCIALS,
   SPONSORSHIP_INTERESTS,
   type Division,
   type PlayerProfile,
+  type SocialLinks,
   type SponsorshipInterest,
   type Tournament,
 } from "@/lib/types";
 import { interestLabel } from "@/lib/format";
-import { applyPdgaLookup, findPdgaSocials, importPdgaProfile } from "@/lib/importPdga";
-
-const emptyTournament = (): Tournament => ({ name: "", date: "", location: "" });
-
-function blankProfile(): PlayerProfile {
-  return {
-    id: "user-profile",
-    slug: "",
-    name: "",
-    photoUrl: "",
-    hometown: "",
-    bio: "",
-    pdgaNumber: "",
-    rating: 850,
-    division: "MA1",
-    tournamentsPlayedThisYear: 0,
-    upcomingTournaments: [emptyTournament()],
-    pastTournaments: [],
-    accomplishments: [],
-    videoUrls: [],
-    socials: { ...EMPTY_SOCIALS },
-    sponsorshipInterests: [],
-    contactEmail: "",
-    featured: false,
-    isUserProfile: true,
-  };
-}
+import { sponsorScore } from "@/lib/sponsorScore";
+import { applyPdgaLookup, findPdgaSocialAlternative, findPdgaSocials, importPdgaProfile } from "@/lib/importPdga";
+import { blankProfile, emptyTournament } from "@/lib/blankProfile";
 
 export default function ProfileForm({ existing }: { existing?: PlayerProfile }) {
   useBrowserStorage();
@@ -60,14 +40,16 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   const [videosText, setVideosText] = useState((existing?.videoUrls ?? []).join("\n"));
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [keywords, setKeywords] = useState("");
   const [error, setError] = useState("");
   const [findMessage, setFindMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [finding, setFinding] = useState(false);
+  const [searchingNetwork, setSearchingNetwork] = useState<keyof SocialLinks | "">("");
   const [pdgaMessage, setPdgaMessage] = useState("");
   const [loadingPdga, setLoadingPdga] = useState(false);
   const lastPdgaLookup = useRef(existing?.pdgaNumber ?? "");
+  const lastSocialLookup = useRef("");
+  const skippedSocials = useRef<Partial<Record<keyof SocialLinks, string[]>>>({});
 
   function update<K extends keyof PlayerProfile>(key: K, value: PlayerProfile[K]) {
     setProfile((current) => ({ ...current, [key]: value }));
@@ -99,9 +81,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       if (!existing || !(existing.accomplishments ?? []).length) {
         setAccomplishmentsText((data.accomplishments ?? []).join("\n"));
       }
-      if (data.name) {
-        void fillSocialsFromPdga(data.name, data.hometown, pdgaNumber);
-      }
     } catch (error) {
       setPdgaMessage(error instanceof Error ? error.message : "Could not reach the PDGA scraper service.");
     } finally {
@@ -109,11 +88,23 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     }
   }
 
-  async function fillSocialsFromPdga(name: string, hometown: string, pdgaNumber: string) {
+  async function searchSocials() {
+    const name = profile.name.trim();
+    if (!name) return;
+
+    const lookupKey = `${name}|${profile.hometown.trim()}|${profile.pdgaNumber.trim()}`;
+    if (lookupKey === lastSocialLookup.current) return;
+    lastSocialLookup.current = lookupKey;
+
     setFinding(true);
     setFindMessage("Looking for social profiles…");
     try {
-      const data = await findPdgaSocials({ name, hometown, keywords, pdgaNumber });
+      const data = await findPdgaSocials({
+        name,
+        hometown: profile.hometown,
+        keywords: "",
+        pdgaNumber: profile.pdgaNumber,
+      });
       setProfile((current) => ({
         ...current,
         socials: {
@@ -123,16 +114,64 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           facebook: current.socials.facebook || data.socials?.facebook || "",
           website: current.socials.website || data.socials?.website || "",
         },
+        socialFollowers: {
+          instagram: current.socialFollowers?.instagram || data.socialFollowers?.instagram || 0,
+          youtube: current.socialFollowers?.youtube || data.socialFollowers?.youtube || 0,
+          tiktok: current.socialFollowers?.tiktok || data.socialFollowers?.tiktok || 0,
+          facebook: current.socialFollowers?.facebook || data.socialFollowers?.facebook || 0,
+        },
       }));
       setFindMessage(
         data.found?.length
-          ? `Found ${data.found.join(", ")} from internet search. Check the links before saving.`
+          ? `Found ${data.found.join(", ")}. Check the links before saving.`
           : "No matching public profiles found. You can add socials yourself.",
       );
     } catch (error) {
       setFindMessage(error instanceof Error ? error.message : "Could not search for social profiles right now.");
     } finally {
       setFinding(false);
+    }
+  }
+
+  async function searchOtherSocial(network: keyof SocialLinks) {
+    const name = profile.name.trim();
+    if (!name) {
+      setFindMessage("Enter your name before searching for other options.");
+      return;
+    }
+
+    const current = profile.socials[network].trim();
+    const exclude = [...(skippedSocials.current[network] ?? []), current].filter(Boolean);
+    skippedSocials.current[network] = exclude;
+
+    setSearchingNetwork(network);
+    setFindMessage(`Looking for other ${network} options…`);
+    try {
+      const data = await findPdgaSocialAlternative({
+        name,
+        hometown: profile.hometown,
+        keywords: "",
+        pdgaNumber: profile.pdgaNumber,
+        network,
+        exclude,
+      });
+      if (data.url) {
+        setProfile((currentProfile) => ({
+          ...currentProfile,
+          socials: { ...currentProfile.socials, [network]: data.url ?? "" },
+          socialFollowers: {
+            ...(currentProfile.socialFollowers ?? EMPTY_FOLLOWERS),
+            ...(network === "website" ? {} : { [network]: data.followers ?? 0 }),
+          },
+        }));
+        setFindMessage(`Updated ${network} to another match. Check the link before saving.`);
+      } else {
+        setFindMessage(`No other verified ${network} matches found. You can paste a different link yourself.`);
+      }
+    } catch (error) {
+      setFindMessage(error instanceof Error ? error.message : "Could not search for other social profiles right now.");
+    } finally {
+      setSearchingNetwork("");
     }
   }
 
@@ -145,6 +184,14 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     return () => window.clearTimeout(timer);
   }, [profile.pdgaNumber]);
 
+  useEffect(() => {
+    if (!profile.name.trim()) return;
+    const timer = window.setTimeout(() => {
+      void searchSocials();
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [profile.name, profile.hometown, profile.pdgaNumber]);
+
   function toggleInterest(interest: SponsorshipInterest) {
     setProfile((current) => {
       const selected = current.sponsorshipInterests.includes(interest)
@@ -152,59 +199,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         : [...current.sponsorshipInterests, interest];
       return { ...current, sponsorshipInterests: selected };
     });
-  }
-
-  async function handleFindSocials() {
-    if (!profile.name.trim() && !keywords.trim()) {
-      setFindMessage("Enter your name or a nickname before searching.");
-      return;
-    }
-
-    setFinding(true);
-    setFindMessage("");
-    try {
-      const response = await fetch("/api/find-socials", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: profile.name,
-          hometown: profile.hometown,
-          keywords,
-          pdgaNumber: profile.pdgaNumber,
-        }),
-      });
-      const data = (await response.json()) as {
-        error?: string;
-        socials?: PlayerProfile["socials"];
-        found?: string[];
-      };
-      if (!response.ok || !data.socials) {
-        setFindMessage(data.error ?? "Could not search for social profiles right now.");
-        return;
-      }
-
-      setProfile((current) => ({
-        ...current,
-        socials: {
-          instagram: data.socials?.instagram || current.socials.instagram,
-          youtube: data.socials?.youtube || current.socials.youtube,
-          tiktok: data.socials?.tiktok || current.socials.tiktok,
-          facebook: data.socials?.facebook || current.socials.facebook,
-          website: data.socials?.website || current.socials.website,
-        },
-      }));
-
-      if (!data.found?.length) {
-        setFindMessage("No matching public profiles found. Try a nickname, handle, or PDGA number.");
-        return;
-      }
-
-      setFindMessage(`Found ${data.found.join(", ")} from internet search. Check the links before saving.`);
-    } catch {
-      setFindMessage("Could not search for social profiles right now.");
-    } finally {
-      setFinding(false);
-    }
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -313,6 +307,15 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
             value={String(profile.rating)}
             onChange={(value) => update("rating", Number(value) || 0)}
           />
+          <FormField
+            label="Highest rating"
+            type="number"
+            value={String(profile.highestRating ?? "")}
+            onChange={(value) => update("highestRating", Number(value) || 0)}
+          />
+          <p className="text-sm text-muted sm:col-span-2">
+            Sponsor rating {sponsorScore(profile).total} · {sponsorScore(profile).label}. This uses rating, events, social reach, and profile details.
+          </p>
           <label className="block text-sm">
             Division
             <select
@@ -405,6 +408,14 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         />
       </section>
 
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5">
+        <h2 className="font-display text-2xl text-forest-dark">Ratings history</h2>
+        <RatingHistoryList
+          entries={profile.ratingHistory ?? []}
+          emptyLabel="PDGA ratings history will show up here after a PDGA lookup."
+        />
+      </section>
+
       <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
         <label className="block text-sm">
           Accomplishments, one per line
@@ -424,37 +435,22 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
             onChange={(event) => setVideosText(event.target.value)}
           />
         </label>
-        <div className="rounded-xl border border-line bg-inset p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="block flex-1 text-sm">
-              Nickname or keywords, optional
-              <input
-                className="mt-1 w-full rounded-lg border border-line bg-card px-3 py-2"
-                value={keywords}
-                onChange={(event) => setKeywords(event.target.value)}
-                placeholder="Handle, nickname, or team name"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={handleFindSocials}
-              disabled={finding}
-              className="rounded-full border border-neon px-4 py-2 font-sport text-sm font-bold uppercase tracking-[0.12em] text-neon hover:bg-neon/10"
-            >
-              {finding ? "Finding…" : "Find socials"}
-            </button>
-          </div>
-          {findMessage ? <p className="mt-3 text-sm text-muted">{findMessage}</p> : null}
-        </div>
+        <p className="text-sm text-muted">
+          {finding
+            ? "Looking for social profiles…"
+            : findMessage || "Social accounts are searched automatically from your name or PDGA profile."}
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {(Object.keys(EMPTY_SOCIALS) as Array<keyof typeof EMPTY_SOCIALS>).map((network) => (
-            <FormField
+            <SocialField
               key={network}
               label={network}
               value={profile.socials[network]}
               onChange={(value) =>
                 update("socials", { ...profile.socials, [network]: value })
               }
+              onSearchOther={() => void searchOtherSocial(network)}
+              searching={searchingNetwork === network}
             />
           ))}
         </div>

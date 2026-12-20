@@ -40,6 +40,7 @@ export function useProfileSocialSearch(
     pdgaNumber: string,
     aliases: string[] = [],
     needEmail = !profile.contactEmail.trim(),
+    keepExisting = false,
   ) {
     if (!name.trim()) return;
     const networks = selectedNetworksRef.current;
@@ -52,7 +53,7 @@ export function useProfileSocialSearch(
     setSearchMessage("Searching for social accounts...");
     setSearchSource("");
     setSearchSeen([]);
-    if (!aliases.length) {
+    if (!keepExisting) {
       setSuggestions([]);
       setSuggestedEmail("");
       rejectedEmail.current = false;
@@ -71,7 +72,7 @@ export function useProfileSocialSearch(
       setProfile((current) => {
         const existingUrl = current.socials[candidate.network]?.trim() ?? "";
         const autoUrl = autoFilledSocials.current[candidate.network] ?? "";
-        const canFill = aliases.length ? !existingUrl : !existingUrl || existingUrl === autoUrl;
+        const canFill = keepExisting ? !existingUrl : !existingUrl || existingUrl === autoUrl;
         if (canFill) autoFilledSocials.current[candidate.network] = candidate.url;
         return {
           ...current,
@@ -107,13 +108,13 @@ export function useProfileSocialSearch(
             (item) => current.socials[item.network] === item.url || !current.socials[item.network]?.trim(),
           );
           setAskForAliases(missingSocials(current.socials, next, networks));
-          return aliases.length ? existingSuggestions : next;
+          return keepExisting ? existingSuggestions : next;
         });
         return current;
       });
     } catch {
       if (lastSocialSearch.current !== token) return;
-      if (!aliases.length) setSuggestions([]);
+      if (!keepExisting) setSuggestions([]);
       setAskForAliases(true);
     } finally {
       if (lastSocialSearch.current === token) setSearchingSocials(false);

@@ -306,12 +306,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               selectedNetworks={socialSearch.selectedNetworks}
               onToggleNetwork={socialSearch.toggleNetwork}
               onSkipSocials={socialSearch.skipSocials}
-              onSearchSelected={() =>
+              onSearchSelected={(aliases) =>
                 void socialSearch.discoverSocials(
                   profile.name,
                   profile.hometown,
                   profile.pdgaNumber,
-                  [],
+                  aliases,
                   !profile.contactEmail.trim(),
                 )
               }
@@ -325,6 +325,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
                   profile.pdgaNumber,
                   aliases,
                   !profile.contactEmail.trim(),
+                  true,
                 )
               }
               onSkipAliases={socialSearch.skipAliases}

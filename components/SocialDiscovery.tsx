@@ -55,13 +55,17 @@ export default function SocialDiscovery({
   onSearchAliases: (aliases: string[]) => void;
   onSkipAliases: () => void;
   onToggleNetwork: (network: "facebook" | "instagram" | "youtube" | "tiktok") => void;
-  onSearchSelected: () => void;
+  onSearchSelected: (aliases: string[]) => void;
   onSkipSocials: () => void;
 }) {
   const [aliasFields, setAliasFields] = useState([""]);
 
+  function enteredAliases() {
+    return aliasFields.map((alias) => alias.trim()).filter(Boolean);
+  }
+
   function submitAliases() {
-    const aliases = aliasFields.map((alias) => alias.trim()).filter(Boolean);
+    const aliases = enteredAliases();
     if (!aliases.length) return;
     onSearchAliases(aliases);
   }
@@ -99,12 +103,36 @@ export default function SocialDiscovery({
               );
             })}
           </div>
+          <div className="space-y-2">
+            <p className="text-sm text-muted">Nicknames, aliases, or usernames</p>
+            {aliasFields.map((alias, index) => (
+              <input
+                key={index}
+                className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm"
+                value={alias}
+                onChange={(event) =>
+                  setAliasFields((current) =>
+                    current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)),
+                  )
+                }
+                placeholder={index === 0 ? "e.g. Ace" : "e.g. another nickname"}
+                aria-label={`Nickname, alias, or username ${index + 1}`}
+              />
+            ))}
+            <button
+              type="button"
+              className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+              onClick={() => setAliasFields((current) => [...current, ""])}
+            >
+              Add another
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={!selectedNetworks.length}
               className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:opacity-40"
-              onClick={onSearchSelected}
+              onClick={() => onSearchSelected(enteredAliases())}
             >
               Search selected
             </button>

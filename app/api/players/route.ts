@@ -12,6 +12,11 @@ export async function GET(request: Request) {
   const pdgaNumber = url.searchParams.get("pdgaNumber")?.replace(/\D/g, "") ?? "";
   const admin = isAdminPdga(url.searchParams.get("adminPdga"));
 
+  if (slug && url.searchParams.get("taken") === "1") {
+    const player = await getBacklogBySlug(slug);
+    return Response.json({ taken: Boolean(player) });
+  }
+
   if (slug) {
     const player = await getBacklogBySlug(slug);
     if (!player || (!player.hasProfile && !admin)) {

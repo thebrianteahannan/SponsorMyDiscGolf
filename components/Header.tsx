@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { isAdminPdga } from "@/lib/admin";
-import { getCurrentUser, logoutUser } from "@/lib/storage";
+import { getCurrentUser, logoutUser, refreshCurrentUser } from "@/lib/storage";
+import type { UserAccount } from "@/lib/types";
 
 const links = [
   { href: "/players", label: "Discover" },
@@ -17,8 +18,13 @@ export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const user = getCurrentUser();
+  const [user, setUser] = useState<UserAccount | null>(null);
   const admin = isAdminPdga(user?.profile.pdgaNumber);
+
+  useEffect(() => {
+    setUser(getCurrentUser());
+    void refreshCurrentUser().then(setUser);
+  }, [pathname]);
 
   useLayoutEffect(() => {
     return () => setOpen(false);

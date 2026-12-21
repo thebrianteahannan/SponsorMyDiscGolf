@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import PlayerCard from "@/components/PlayerCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
-import { filterPlayers, getCurrentUser } from "@/lib/storage";
-import { publishPublicProfile } from "@/lib/publishProfile";
+import { filterPlayers } from "@/lib/storage";
 import { DIVISIONS, EMPTY_FILTERS, type PlayerFilters, type PlayerProfile } from "@/lib/types";
 
 export default function PlayerDirectory() {
@@ -14,18 +13,12 @@ export default function PlayerDirectory() {
   const results = useMemo(() => filterPlayers(players, filters), [players, filters]);
 
   useEffect(() => {
-    const current = getCurrentUser();
-    const publish = current?.profile.pdgaNumber
-      ? publishPublicProfile(current.profile).catch(() => undefined)
-      : Promise.resolve();
-    void publish.then(() =>
-      fetch("/api/players")
-        .then(async (response) => {
-          const data = (await response.json()) as { players?: PlayerProfile[] };
-          setPlayers(data.players ?? []);
-        })
-        .catch(() => setPlayers([])),
-    );
+    void fetch("/api/players")
+      .then(async (response) => {
+        const data = (await response.json()) as { players?: PlayerProfile[] };
+        setPlayers(data.players ?? []);
+      })
+      .catch(() => setPlayers([]));
   }, []);
 
   function update<K extends keyof PlayerFilters>(key: K, value: PlayerFilters[K]) {

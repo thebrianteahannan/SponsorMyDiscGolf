@@ -1,8 +1,14 @@
 services:
   web:
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
     ports:
       - "3001:3000"
+    env_file:
+      - .env.local
     environment:
       PDGA_SCRAPER_URL: http://pdga-scraper:4310
       PLAYER_BACKLOG_PATH: /app/data/players.json

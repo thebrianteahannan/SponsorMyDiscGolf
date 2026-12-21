@@ -1,5 +1,3 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import {
   EMPTY_FOLLOWERS,
   EMPTY_SOCIALS,
@@ -9,6 +7,8 @@ import {
   type SocialLinks,
 } from "@/lib/types";
 import type { PdgaLookup } from "@/lib/importPdga";
+import { backlogToRow, rowToBacklog, type PlayerRow } from "@/lib/playerMap";
+import { supabaseRest } from "@/lib/supabaseRest";
 
 export type BacklogPlayer = PdgaLookup & {
   pdgaNumber: string;
@@ -21,14 +21,8 @@ export type BacklogPlayer = PdgaLookup & {
   socialsSearched?: boolean;
   sponsorshipInterests?: PlayerProfile["sponsorshipInterests"];
   featured?: boolean;
+  userId?: string;
 };
-
-type BacklogFile = {
-  players: Record<string, BacklogPlayer>;
-};
-
-const backlogPath = process.env.PLAYER_BACKLOG_PATH || join(process.cwd(), "data", "players.json");
-let writeQueue = Promise.resolve();
 
 function slugify(name: string) {
   return name
@@ -38,45 +32,40 @@ function slugify(name: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-async function readBacklog(): Promise<BacklogFile> {
-  try {
-    const raw = await readFile(backlogPath, "utf8");
-    const data = JSON.parse(raw) as BacklogFile;
-    return { players: data.players ?? {} };
-  } catch {
-    return { players: {} };
-  }
-}
-
-async function writeBacklog(data: BacklogFile) {
-  await mkdir(dirname(backlogPath), { recursive: true });
-  await writeFile(backlogPath, JSON.stringify(data, null, 2));
-}
-
-function enqueueWrite(task: () => Promise<void>) {
-  const next = writeQueue.then(task, task);
-  writeQueue = next.then(
-    () => undefined,
-    () => undefined,
+async function readRow(column: "pdga_number" | "slug", value: string) {
+  const rows = await supabaseRest<PlayerRow[]>(
+    `/rest/v1/players?${column}=eq.${encodeURIComponent(value)}&select=*`,
   );
-  return next;
+  return rows[0] ?? null;
+}
+
+async function writePlayer(player: BacklogPlayer, userId?: string | null) {
+  const row = backlogToRow(player, userId ?? player.userId ?? null);
+  await supabaseRest("/rest/v1/players?on_conflict=pdga_number", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(row),
+  });
+  return player;
 }
 
 export async function getBacklogPlayer(pdgaNumber: string) {
   const number = pdgaNumber.replace(/\D/g, "");
   if (!number) return null;
-  const data = await readBacklog();
-  return data.players[number] ?? null;
+  const row = await readRow("pdga_number", number);
+  return row ? rowToBacklog(row) : null;
 }
 
 export async function getBacklogBySlug(slug: string) {
-  const data = await readBacklog();
-  return Object.values(data.players).find((player) => player.slug === slug) ?? null;
+  const row = await readRow("slug", slug);
+  return row ? rowToBacklog(row) : null;
 }
 
 export async function listBacklogPlayers() {
-  const data = await readBacklog();
-  return Object.values(data.players).filter((player) => player.name && (player.complete || player.rating));
+  const data = await supabaseRest<PlayerRow[]>("/rest/v1/players?select=*&limit=2000");
+  return (data ?? [])
+    .map(rowToBacklog)
+    .filter((player) => player.name && (player.complete || player.rating));
 }
 
 export async function listPublicPlayers() {
@@ -90,47 +79,42 @@ export async function saveBacklogPlayer(
 ) {
   const number = pdgaNumber.replace(/\D/g, "");
   if (!number) return null;
-
-  let saved: BacklogPlayer | null = null;
-  await enqueueWrite(async () => {
-    const data = await readBacklog();
-    const current = data.players[number];
-    const name = incoming.name?.trim() || current?.name || "";
-    saved = {
-      pdgaNumber: number,
-      slug: current?.slug || `${slugify(name) || "player"}-${number}`,
-      name,
-      hometown: incoming.hometown ?? current?.hometown ?? "",
-      contactEmail: incoming.contactEmail ?? current?.contactEmail,
-      photoUrl: incoming.photoUrl ?? current?.photoUrl,
-      bio: incoming.bio ?? current?.bio,
-      rating: incoming.rating ?? current?.rating ?? 0,
-      highestRating: incoming.highestRating ?? current?.highestRating,
-      ratingHistory: incoming.ratingHistory ?? current?.ratingHistory,
-      division: incoming.division || current?.division || "",
-      tournamentsPlayedThisYear: incoming.tournamentsPlayedThisYear ?? current?.tournamentsPlayedThisYear ?? 0,
-      upcomingTournaments: incoming.upcomingTournaments ?? current?.upcomingTournaments ?? [],
-      pastTournaments: incoming.pastTournaments ?? current?.pastTournaments ?? [],
-      accomplishments: incoming.accomplishments ?? current?.accomplishments,
-      complete: complete || Boolean(current?.complete),
-      hasProfile: current?.hasProfile,
-      socials: current?.socials,
-      socialFollowers: current?.socialFollowers,
-      socialsSearched: current?.socialsSearched,
-      sponsorshipInterests: current?.sponsorshipInterests,
-      featured: current?.featured,
-      updatedAt: new Date().toISOString(),
-    };
-    data.players[number] = saved;
-    await writeBacklog(data);
-  });
+  const current = await getBacklogPlayer(number);
+  const name = incoming.name?.trim() || current?.name || "";
+  const saved: BacklogPlayer = {
+    pdgaNumber: number,
+    slug: current?.slug || `${slugify(name) || "player"}-${number}`,
+    name,
+    hometown: incoming.hometown ?? current?.hometown ?? "",
+    contactEmail: incoming.contactEmail ?? current?.contactEmail,
+    photoUrl: incoming.photoUrl ?? current?.photoUrl,
+    bio: incoming.bio ?? current?.bio,
+    rating: incoming.rating ?? current?.rating ?? 0,
+    highestRating: incoming.highestRating ?? current?.highestRating,
+    ratingHistory: incoming.ratingHistory ?? current?.ratingHistory,
+    division: incoming.division || current?.division || "",
+    tournamentsPlayedThisYear: incoming.tournamentsPlayedThisYear ?? current?.tournamentsPlayedThisYear ?? 0,
+    upcomingTournaments: incoming.upcomingTournaments ?? current?.upcomingTournaments ?? [],
+    pastTournaments: incoming.pastTournaments ?? current?.pastTournaments ?? [],
+    accomplishments: incoming.accomplishments ?? current?.accomplishments,
+    complete: complete || Boolean(current?.complete),
+    hasProfile: current?.hasProfile,
+    socials: current?.socials,
+    socialFollowers: current?.socialFollowers,
+    socialsSearched: current?.socialsSearched,
+    sponsorshipInterests: current?.sponsorshipInterests,
+    featured: current?.featured,
+    userId: current?.userId,
+    updatedAt: new Date().toISOString(),
+  };
+  await writePlayer(saved, current?.userId);
   return saved;
 }
 
 export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
   const division = (player.division || "MA1") as Division;
   return {
-    id: `pdga-${player.pdgaNumber}`,
+    id: player.userId || `pdga-${player.pdgaNumber}`,
     slug: player.slug,
     name: player.name,
     photoUrl: player.photoUrl ?? "",
@@ -155,34 +139,30 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
   };
 }
 
-export async function publishProfile(profile: PlayerProfile) {
+export async function publishProfile(profile: PlayerProfile, userId?: string) {
   const number = profile.pdgaNumber.replace(/\D/g, "");
   if (!number) return null;
   await saveBacklogPlayer(number, profile, Boolean(profile.ratingHistory?.length || profile.pastTournaments?.length));
-  let saved: BacklogPlayer | null = null;
-  await enqueueWrite(async () => {
-    const data = await readBacklog();
-    const current = data.players[number];
-    if (!current) return;
-    saved = {
-      ...current,
-      slug: profile.slug || current.slug,
-      name: profile.name || current.name,
-      hometown: profile.hometown || current.hometown,
-      bio: profile.bio || current.bio,
-      photoUrl: profile.photoUrl || current.photoUrl,
-      contactEmail: profile.contactEmail,
-      socials: profile.socials,
-      socialFollowers: profile.socialFollowers,
-      sponsorshipInterests: profile.sponsorshipInterests,
-      featured: profile.featured,
-      hasProfile: true,
-      updatedAt: new Date().toISOString(),
-    };
-    data.players[number] = saved;
-    await writeBacklog(data);
-  });
-  return saved ?? (await getBacklogPlayer(number));
+  const current = await getBacklogPlayer(number);
+  if (!current) return null;
+  const saved: BacklogPlayer = {
+    ...current,
+    slug: profile.slug || current.slug,
+    name: profile.name || current.name,
+    hometown: profile.hometown || current.hometown,
+    bio: profile.bio || current.bio,
+    photoUrl: profile.photoUrl || current.photoUrl,
+    contactEmail: profile.contactEmail,
+    socials: profile.socials,
+    socialFollowers: profile.socialFollowers,
+    sponsorshipInterests: profile.sponsorshipInterests,
+    featured: profile.featured,
+    hasProfile: true,
+    userId: userId || current.userId,
+    updatedAt: new Date().toISOString(),
+  };
+  await writePlayer(saved, saved.userId);
+  return saved;
 }
 
 export async function savePlayerSocials(
@@ -190,22 +170,20 @@ export async function savePlayerSocials(
   socials: SocialLinks,
   socialFollowers?: SocialFollowers,
 ) {
-  const number = pdgaNumber.replace(/\D/g, "");
-  if (!number) return null;
-  let saved: BacklogPlayer | null = null;
-  await enqueueWrite(async () => {
-    const data = await readBacklog();
-    const current = data.players[number];
-    if (!current) return;
-    saved = {
-      ...current,
-      socials: { ...EMPTY_SOCIALS, ...socials },
-      socialFollowers: { ...EMPTY_FOLLOWERS, ...(socialFollowers ?? current.socialFollowers ?? {}) },
-      socialsSearched: true,
-      updatedAt: new Date().toISOString(),
-    };
-    data.players[number] = saved;
-    await writeBacklog(data);
-  });
+  const current = await getBacklogPlayer(pdgaNumber);
+  if (!current) return null;
+  const saved: BacklogPlayer = {
+    ...current,
+    socials: { ...EMPTY_SOCIALS, ...socials },
+    socialFollowers: { ...EMPTY_FOLLOWERS, ...(socialFollowers ?? current.socialFollowers ?? {}) },
+    socialsSearched: true,
+    updatedAt: new Date().toISOString(),
+  };
+  await writePlayer(saved, current.userId);
   return saved;
+}
+
+export async function findProfileEmailByPdga(pdgaNumber: string) {
+  const player = await getBacklogPlayer(pdgaNumber);
+  return player?.hasProfile ? player.contactEmail ?? null : null;
 }

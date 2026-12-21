@@ -9,7 +9,7 @@ export default function ContactForm({ player }: { player: PlayerProfile }) {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") ?? "").trim();
@@ -21,7 +21,8 @@ export default function ContactForm({ player }: { player: PlayerProfile }) {
       return;
     }
 
-    saveInquiry({
+    try {
+      await saveInquiry({
       id: crypto.randomUUID(),
       playerId: player.id,
       playerSlug: player.slug,
@@ -34,9 +35,12 @@ export default function ContactForm({ player }: { player: PlayerProfile }) {
         | (typeof SPONSORSHIP_INTERESTS)[number],
       message,
       createdAt: new Date().toISOString(),
-    });
-    setError("");
-    setSent(true);
+      });
+      setError("");
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send that message.");
+    }
   }
 
   if (sent) {

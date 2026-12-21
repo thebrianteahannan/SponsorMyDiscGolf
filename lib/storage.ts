@@ -1,76 +1,57 @@
-import { hashPassword } from "@/lib/auth";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { normalizePaymentMethods } from "@/lib/payments";
-import type {
-  ContactInquiry,
-  PlayerFilters,
-  PlayerProfile,
-  UserAccount,
-} from "@/lib/types";
+import type { ContactInquiry, PlayerFilters, PlayerProfile, UserAccount } from "@/lib/types";
 
-const PLAYERS_KEY = "smdg-players-v4";
-const USERS_KEY = "smdg-users";
-const SESSION_KEY = "smdg-session";
-const INQUIRIES_KEY = "smdg-inquiries";
+const SESSION_KEY = "smdg-supabase-session";
+const USER_KEY = "smdg-supabase-user";
 
-function readJson<T>(key: string, fallback: T): T {
+function readJson<T>(key: string): T | null {
   const raw = window.localStorage.getItem(key);
-  if (!raw) return fallback;
+  if (!raw) return null;
   try {
     return JSON.parse(raw) as T;
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-function writeJson(key: string, value: unknown) {
-  window.localStorage.setItem(key, JSON.stringify(value));
+function saveSession(user: UserAccount, accessToken: string) {
+  window.localStorage.setItem(SESSION_KEY, accessToken);
+  window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export function getAccessToken() {
+  return window.localStorage.getItem(SESSION_KEY) ?? "";
 }
 
 export function ensureSeeded() {
-  window.localStorage.removeItem(PLAYERS_KEY);
-  window.localStorage.removeItem("smdg-players");
-  window.localStorage.removeItem("smdg-players-v2");
-  window.localStorage.removeItem("smdg-players-v3");
-}
-
-function withPaymentMethods(profile: PlayerProfile): PlayerProfile {
-  return { ...profile, paymentMethods: normalizePaymentMethods(profile.paymentMethods) };
-}
-
-export function getUsers(): UserAccount[] {
-  ensureSeeded();
-  return readJson<UserAccount[]>(USERS_KEY, []).map((user) => ({
-    ...user,
-    profile: withPaymentMethods(user.profile),
-  }));
-}
-
-function saveUsers(users: UserAccount[]) {
-  writeJson(USERS_KEY, users);
+  window.localStorage.removeItem("smdg-players-v4");
+  window.localStorage.removeItem("smdg-users");
+  window.localStorage.removeItem("smdg-session");
 }
 
 export function getCurrentUser(): UserAccount | null {
-  const sessionId = window.localStorage.getItem(SESSION_KEY);
-  if (!sessionId) return null;
-  return getUsers().find((user) => user.id === sessionId) ?? null;
+  ensureSeeded();
+  const user = readJson<UserAccount>(USER_KEY);
+  if (!user) return null;
+  return { ...user, profile: { ...user.profile, paymentMethods: normalizePaymentMethods(user.profile.paymentMethods) } };
+}
+
+export async function refreshCurrentUser() {
+  const token = getAccessToken();
+  if (!token) return null;
+  const response = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+  const data = (await response.json()) as { user?: UserAccount | null };
+  if (!data.user) {
+    logoutUser();
+    return null;
+  }
+  saveSession(data.user, token);
+  return data.user;
 }
 
 export function getUserProfile(): PlayerProfile | null {
   return getCurrentUser()?.profile ?? null;
-}
-
-export function getPlayers(): PlayerProfile[] {
-  ensureSeeded();
-  return getUsers().map((user) => user.profile);
-}
-
-export function getPlayerBySlug(slug: string): PlayerProfile | null {
-  return getPlayers().find((player) => player.slug === slug) ?? null;
-}
-
-export function getFeaturedPlayers(): PlayerProfile[] {
-  return getPlayers().filter((player) => player.featured);
 }
 
 export function slugify(name: string) {
@@ -81,84 +62,68 @@ export function slugify(name: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-export function uniqueSlug(name: string, currentSlug?: string) {
+export async function uniqueSlug(name: string, currentSlug?: string) {
   const base = slugify(name) || "player";
-  const taken = new Set(
-    getPlayers()
-      .filter((player) => player.slug !== currentSlug)
-      .map((player) => player.slug),
-  );
-  if (!taken.has(base)) return base;
-  let index = 2;
-  while (taken.has(`${base}-${index}`)) index += 1;
-  return `${base}-${index}`;
+  if (currentSlug) return currentSlug;
+  const response = await fetch(`/api/players?slug=${encodeURIComponent(base)}&taken=1`);
+  const data = (await response.json()) as { taken?: boolean };
+  if (!data.taken) return base;
+  return `${base}-${Date.now().toString().slice(-4)}`;
 }
 
-export function emailTaken(email: string, currentUserId?: string) {
+export async function emailTaken(email: string) {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return false;
-  return getUsers().some(
-    (user) => user.email === normalized && user.id !== currentUserId,
-  );
+  const response = await fetch(`/api/auth/email?email=${encodeURIComponent(normalized)}`);
+  const data = (await response.json()) as { taken?: boolean };
+  return Boolean(data.taken);
 }
 
 export async function registerUser(email: string, password: string, profile: PlayerProfile) {
-  const normalized = email.trim().toLowerCase();
-  const loginId = normalized || profile.pdgaNumber.replace(/\D/g, "");
-  if (!loginId) {
-    throw new Error("Add a contact email or PDGA number so you can log in later.");
+  const response = await fetch("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, profile }),
+  });
+  const data = (await response.json()) as { user?: UserAccount; session?: { access_token?: string }; error?: string };
+  if (!response.ok || !data.user || !data.session?.access_token) {
+    throw new Error(data.error ?? "Could not create that account.");
   }
-  if (emailTaken(loginId)) {
-    throw new Error("An account with that email already exists. Log in instead.");
-  }
-
-  const user: UserAccount = {
-    id: crypto.randomUUID(),
-    email: loginId,
-    passwordHash: await hashPassword(password),
-    profile: { ...profile, contactEmail: normalized, isUserProfile: true },
-  };
-  user.profile.id = user.id;
-  saveUsers([user, ...getUsers()]);
-  window.localStorage.setItem(SESSION_KEY, user.id);
-  return user;
+  saveSession(data.user, data.session.access_token);
+  return data.user;
 }
 
 export async function loginUser(email: string, password: string) {
-  const normalized = email.trim().toLowerCase();
-  const passwordHash = await hashPassword(password);
-  const user = getUsers().find(
-    (account) =>
-      account.passwordHash === passwordHash &&
-      (account.email === normalized || account.profile.pdgaNumber === normalized),
-  );
-  if (!user) {
-    throw new Error("Email or password is incorrect.");
+  const response = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ login: email, password }),
+  });
+  const data = (await response.json()) as { user?: UserAccount; session?: { access_token?: string }; error?: string };
+  if (!response.ok || !data.user || !data.session?.access_token) {
+    throw new Error(data.error ?? "Email or password is incorrect.");
   }
-  window.localStorage.setItem(SESSION_KEY, user.id);
-  return user;
+  saveSession(data.user, data.session.access_token);
+  return data.user;
 }
 
 export function logoutUser() {
   window.localStorage.removeItem(SESSION_KEY);
+  window.localStorage.removeItem(USER_KEY);
 }
 
-export function saveUserProfile(profile: PlayerProfile) {
+export async function saveUserProfile(profile: PlayerProfile) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Log in to save your profile.");
+  const response = await fetch("/api/profiles", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ profile }),
+  });
+  const data = (await response.json()) as { error?: string; profile?: PlayerProfile };
+  if (!response.ok) throw new Error(data.error ?? "Could not save your profile.");
   const current = getCurrentUser();
-  if (!current) {
-    throw new Error("Log in to save your profile.");
-  }
-
-  const users = getUsers().map((user) =>
-    user.id === current.id
-      ? {
-          ...user,
-          email: profile.contactEmail.trim().toLowerCase() || user.email,
-          profile: { ...profile, id: current.id, isUserProfile: true },
-        }
-      : user,
-  );
-  saveUsers(users);
+  if (current) saveSession({ ...current, profile: data.profile ?? profile }, token);
 }
 
 export function filterPlayers(players: PlayerProfile[], filters: PlayerFilters) {
@@ -182,15 +147,20 @@ export function filterPlayers(players: PlayerProfile[], filters: PlayerFilters) 
     .sort((a, b) => sponsorScore(b).total - sponsorScore(a).total || b.rating - a.rating);
 }
 
-export function saveInquiry(inquiry: ContactInquiry) {
-  const existing = readJson<ContactInquiry[]>(INQUIRIES_KEY, []);
-  writeJson(INQUIRIES_KEY, [inquiry, ...existing]);
+export async function saveInquiry(inquiry: ContactInquiry) {
+  const response = await fetch("/api/inquiries", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(inquiry),
+  });
+  const data = (await response.json()) as { error?: string };
+  if (!response.ok) throw new Error(data.error ?? "Could not send that message.");
 }
 
-export function getInquiries(): ContactInquiry[] {
-  return readJson<ContactInquiry[]>(INQUIRIES_KEY, []);
-}
-
-export function getInquiriesForPlayer(playerId: string) {
-  return getInquiries().filter((inquiry) => inquiry.playerId === playerId);
+export async function getInquiriesForPlayer() {
+  const token = getAccessToken();
+  if (!token) return [];
+  const response = await fetch("/api/inquiries", { headers: { Authorization: `Bearer ${token}` } });
+  const data = (await response.json()) as { inquiries?: ContactInquiry[] };
+  return data.inquiries ?? [];
 }

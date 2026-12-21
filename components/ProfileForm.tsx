@@ -14,7 +14,6 @@ import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { useProfileSocialSearch } from "@/components/useProfileSocialSearch";
 import {
   emailTaken,
-  getCurrentUser,
   registerUser,
   saveUserProfile,
   uniqueSlug,
@@ -30,7 +29,6 @@ import {
 import { interestLabel } from "@/lib/format";
 import { normalizePaymentMethods } from "@/lib/payments";
 import { applyPdgaLookup, importPdgaProfile } from "@/lib/importPdga";
-import { publishPublicProfile } from "@/lib/publishProfile";
 import { isPlausibleEmail } from "@/lib/publicEmail";
 import { blankProfile } from "@/lib/blankProfile";
 
@@ -192,13 +190,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       }
     }
 
-    const currentUser = getCurrentUser();
-    if (emailTaken(profile.contactEmail, currentUser?.id)) {
+    if (!existing && (await emailTaken(profile.contactEmail))) {
       setError("An account with that email already exists.");
       return;
     }
 
-    const slug = uniqueSlug(profile.name, existing?.slug);
+    const slug = await uniqueSlug(profile.name, existing?.slug);
     const nextProfile: PlayerProfile = {
       ...profile,
       id: existing?.id ?? "",
@@ -221,11 +218,10 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     setPending(true);
     try {
       if (existing) {
-        saveUserProfile(nextProfile);
+        await saveUserProfile(nextProfile);
       } else {
         await registerUser(nextProfile.contactEmail, password, nextProfile);
       }
-      await publishPublicProfile(nextProfile);
       router.push(`/players/${slug}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your profile.");

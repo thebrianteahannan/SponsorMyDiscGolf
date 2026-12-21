@@ -5,9 +5,10 @@ import Link from "next/link";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import PlayerCard from "@/components/PlayerCard";
 import { sponsorScore } from "@/lib/sponsorScore";
+import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, interestLabel } from "@/lib/format";
-import { getFeaturedPlayers } from "@/lib/storage";
+import type { PlayerProfile } from "@/lib/types";
 
 const sponsorTypes = [
   ["Discs", "Premium plastic and tour-series runs."],
@@ -18,8 +19,17 @@ const sponsorTypes = [
 
 export default function HomeContent() {
   useBrowserStorage();
-  const featured = getFeaturedPlayers();
+  const [featured, setFeatured] = useState<PlayerProfile[]>([]);
   const spotlight = [...featured].sort((a, b) => sponsorScore(b).total - sponsorScore(a).total)[0];
+
+  useEffect(() => {
+    void fetch("/api/players")
+      .then(async (response) => {
+        const data = (await response.json()) as { players?: PlayerProfile[] };
+        setFeatured((data.players ?? []).filter((player) => player.featured));
+      })
+      .catch(() => setFeatured([]));
+  }, []);
 
   return (
     <>

@@ -5,15 +5,21 @@ import { useEffect, useState } from "react";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
-import { getCurrentUser, getInquiriesForPlayer } from "@/lib/storage";
-import type { UserAccount } from "@/lib/types";
+import { getCurrentUser, getInquiriesForPlayer, refreshCurrentUser } from "@/lib/storage";
+import type { ContactInquiry, UserAccount } from "@/lib/types";
 
 export default function ProfileDashboard() {
   useBrowserStorage();
   const [user, setUser] = useState<UserAccount | null>(() => getCurrentUser());
+  const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
 
   useEffect(() => {
-    const sync = () => setUser(getCurrentUser());
+    const sync = () => {
+      void refreshCurrentUser().then((next) => {
+        setUser(next ?? getCurrentUser());
+        if (next ?? getCurrentUser()) void getInquiriesForPlayer().then(setInquiries);
+      });
+    };
     sync();
     window.addEventListener("pageshow", sync);
     window.addEventListener("focus", sync);
@@ -44,7 +50,7 @@ export default function ProfileDashboard() {
 
   return (
     <div>
-      <MessageInbox inquiries={getInquiriesForPlayer(user.id)} />
+      <MessageInbox inquiries={inquiries} />
       <ProfileForm key={user.id} existing={user.profile} />
     </div>
   );

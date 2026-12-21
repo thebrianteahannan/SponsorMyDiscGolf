@@ -5,7 +5,7 @@ import Link from "next/link";
 import PlayerCard from "@/components/PlayerCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { isAdminPdga } from "@/lib/admin";
-import { filterPlayers, getCurrentUser } from "@/lib/storage";
+import { filterPlayers, getCurrentUser, refreshCurrentUser } from "@/lib/storage";
 import { EMPTY_FILTERS, EMPTY_SOCIALS, type PlayerFilters, type PlayerProfile, type SocialLinks } from "@/lib/types";
 
 type EnrichStatus = {
@@ -18,8 +18,12 @@ type EnrichStatus = {
 
 export default function AdminPlayers() {
   useBrowserStorage();
-  const user = getCurrentUser();
+  const [user, setUser] = useState(() => getCurrentUser());
   const adminPdga = user?.profile.pdgaNumber ?? "";
+
+  useEffect(() => {
+    void refreshCurrentUser().then(setUser);
+  }, []);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [enrich, setEnrich] = useState<EnrichStatus>({});

@@ -14,21 +14,16 @@ import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
 import { filledPaymentMethods, paymentHandle, paymentHref, paymentLabel } from "@/lib/payments";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { isAdminPdga } from "@/lib/admin";
-import { getCurrentUser, getPlayerBySlug } from "@/lib/storage";
+import { getCurrentUser } from "@/lib/storage";
 import { EMPTY_SOCIALS, type PlayerProfile } from "@/lib/types";
 
 export default function PlayerProfileView({ slug }: { slug: string }) {
   useBrowserStorage();
-  const localPlayer = getPlayerBySlug(slug);
   const [backlogPlayer, setBacklogPlayer] = useState<PlayerProfile | null>(null);
-  const [loadingBacklog, setLoadingBacklog] = useState(!localPlayer);
-  const player = localPlayer ?? backlogPlayer;
+  const [loadingBacklog, setLoadingBacklog] = useState(true);
+  const player = backlogPlayer;
 
   useEffect(() => {
-    if (localPlayer) {
-      setLoadingBacklog(false);
-      return;
-    }
     const controller = new AbortController();
     setLoadingBacklog(true);
     const adminPdga = getCurrentUser()?.profile.pdgaNumber ?? "";
@@ -49,7 +44,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
         if (!controller.signal.aborted) setLoadingBacklog(false);
       });
     return () => controller.abort();
-  }, [localPlayer, slug]);
+  }, [slug]);
 
   if (loadingBacklog) {
     return (

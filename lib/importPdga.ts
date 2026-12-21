@@ -173,7 +173,13 @@ export async function findPdgaSocials(
           photoUrl: string;
           reason: string;
         };
-        candidates?: typeof result extends { candidates?: infer C } ? C : never;
+        candidates?: Array<{
+          network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
+          url: string;
+          followers: number;
+          photoUrl: string;
+          reason: string;
+        }>;
         photoUrl?: string;
         contactEmail?: string;
       };

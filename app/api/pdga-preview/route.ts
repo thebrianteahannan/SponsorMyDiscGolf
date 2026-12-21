@@ -1,4 +1,5 @@
 import { previewPdgaPlayer } from "@/lib/pdga";
+import { getBacklogPlayer, saveBacklogPlayer } from "@/lib/playerBacklog";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { pdgaNumber?: string };
@@ -8,7 +9,15 @@ export async function POST(request: Request) {
   }
 
   try {
+    const cached = await getBacklogPlayer(pdgaNumber);
+    if (cached?.name) {
+      return Response.json({ pdgaNumber, found: true, name: cached.name, cached: true });
+    }
+
     const preview = await previewPdgaPlayer(pdgaNumber);
+    if (preview.found && preview.name) {
+      await saveBacklogPlayer(pdgaNumber, { name: preview.name }, false);
+    }
     return Response.json(preview);
   } catch (error) {
     return Response.json(

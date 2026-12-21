@@ -1,14 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { getCurrentUser, getInquiriesForPlayer } from "@/lib/storage";
+import type { UserAccount } from "@/lib/types";
 
 export default function ProfileDashboard() {
   useBrowserStorage();
-  const user = getCurrentUser();
+  const [user, setUser] = useState<UserAccount | null>(() => getCurrentUser());
+
+  useEffect(() => {
+    const sync = () => setUser(getCurrentUser());
+    sync();
+    window.addEventListener("pageshow", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
 
   if (!user) {
     return (
@@ -22,7 +37,7 @@ export default function ProfileDashboard() {
             to edit it and read your messages.
           </p>
         </div>
-        <ProfileForm />
+        <ProfileForm key="new-profile" />
       </div>
     );
   }
@@ -30,7 +45,7 @@ export default function ProfileDashboard() {
   return (
     <div>
       <MessageInbox inquiries={getInquiriesForPlayer(user.id)} />
-      <ProfileForm existing={user.profile} />
+      <ProfileForm key={user.id} existing={user.profile} />
     </div>
   );
 }

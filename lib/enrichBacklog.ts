@@ -1,0 +1,118 @@
+import { getPdgaJob, startPdgaJob } from "@/lib/pdga";
+import { listBacklogPlayers, saveBacklogPlayer, savePlayerSocials } from "@/lib/playerBacklog";
+import { findSocialCandidates } from "@/lib/socialDiscovery";
+import { EMPTY_FOLLOWERS, EMPTY_SOCIALS, type SocialFollowers, type SocialLinks } from "@/lib/types";
+import type { PdgaLookup } from "@/lib/importPdga";
+
+type EnrichStatus = {
+  running: boolean;
+  current: string;
+  done: number;
+  total: number;
+  message: string;
+};
+
+const status: EnrichStatus = {
+  running: false,
+  current: "",
+  done: 0,
+  total: 0,
+  message: "",
+};
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function scrapePlayer(pdgaNumber: string) {
+  const job = await startPdgaJob(pdgaNumber);
+  for (let attempt = 0; attempt < 180; attempt += 1) {
+    await sleep(1000);
+    const current = await getPdgaJob(job.id);
+    if (current.status === "error") {
+      throw new Error(current.error ?? "PDGA scrape failed.");
+    }
+    if (current.status === "done" && current.result) {
+      await saveBacklogPlayer(pdgaNumber, current.result as PdgaLookup, true);
+      return;
+    }
+  }
+  throw new Error("The PDGA scrape is taking longer than expected.");
+}
+
+async function searchSocials(pdgaNumber: string, name: string, hometown: string) {
+  const result = await findSocialCandidates({
+    name,
+    hometown,
+    pdgaNumber,
+    needEmail: false,
+    networks: ["facebook", "instagram", "youtube", "tiktok"],
+  });
+  const socials: SocialLinks = { ...EMPTY_SOCIALS };
+  const followers: SocialFollowers = { ...EMPTY_FOLLOWERS };
+  for (const candidate of result.candidates) {
+    if (candidate.network === "website") {
+      socials.website = candidate.url;
+      continue;
+    }
+    socials[candidate.network] = candidate.url;
+    followers[candidate.network] = candidate.followers || 0;
+  }
+  await savePlayerSocials(pdgaNumber, socials, followers);
+  if (result.photoUrl) {
+    await saveBacklogPlayer(pdgaNumber, { photoUrl: result.photoUrl }, false);
+  }
+}
+
+export function getEnrichStatus() {
+  return { ...status };
+}
+
+export async function enrichOnePlayer(pdgaNumber: string, force = false) {
+  const players = await listBacklogPlayers();
+  const player = players.find((item) => item.pdgaNumber === pdgaNumber.replace(/\D/g, ""));
+  if (!player) throw new Error("That player is not in the backlog.");
+
+  status.current = `${player.name} #${player.pdgaNumber}`;
+  status.message = "Updating PDGA data…";
+  if (force || !player.ratingHistory?.length) {
+    await scrapePlayer(player.pdgaNumber);
+  }
+
+  const latest = (await listBacklogPlayers()).find((item) => item.pdgaNumber === player.pdgaNumber) ?? player;
+  if (force || !latest.socialsSearched) {
+    status.message = "Searching for social accounts…";
+    await searchSocials(latest.pdgaNumber, latest.name, latest.hometown);
+  }
+}
+
+export async function startBacklogEnrichment(force = false) {
+  if (status.running) return getEnrichStatus();
+  status.running = true;
+  status.done = 0;
+  status.message = "Starting backlog update…";
+
+  void (async () => {
+    try {
+      const players = await listBacklogPlayers();
+      const pending = players.filter(
+        (player) => force || !player.ratingHistory?.length || !player.socialsSearched,
+      );
+      status.total = pending.length;
+      for (const player of pending) {
+        try {
+          await enrichOnePlayer(player.pdgaNumber, force);
+        } catch (error) {
+          status.message = error instanceof Error ? error.message : "Could not update that player.";
+        }
+        status.done += 1;
+      }
+      status.message = "Backlog update finished.";
+    } finally {
+      status.running = false;
+      status.current = "";
+    }
+  })();
+
+  return getEnrichStatus();
+}

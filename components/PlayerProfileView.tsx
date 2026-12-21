@@ -8,16 +8,56 @@ import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
+import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
 import { filledPaymentMethods, paymentHandle, paymentHref, paymentLabel } from "@/lib/payments";
 import { sponsorScore } from "@/lib/sponsorScore";
-import { getPlayerBySlug } from "@/lib/storage";
-import { EMPTY_SOCIALS } from "@/lib/types";
+import { isAdminPdga } from "@/lib/admin";
+import { getCurrentUser, getPlayerBySlug } from "@/lib/storage";
+import { EMPTY_SOCIALS, type PlayerProfile } from "@/lib/types";
 
 export default function PlayerProfileView({ slug }: { slug: string }) {
   useBrowserStorage();
-  const player = getPlayerBySlug(slug);
+  const localPlayer = getPlayerBySlug(slug);
+  const [backlogPlayer, setBacklogPlayer] = useState<PlayerProfile | null>(null);
+  const [loadingBacklog, setLoadingBacklog] = useState(!localPlayer);
+  const player = localPlayer ?? backlogPlayer;
+
+  useEffect(() => {
+    if (localPlayer) {
+      setLoadingBacklog(false);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingBacklog(true);
+    const adminPdga = getCurrentUser()?.profile.pdgaNumber ?? "";
+    const adminQuery = isAdminPdga(adminPdga) ? `&adminPdga=${encodeURIComponent(adminPdga)}` : "";
+    void fetch(`/api/players?slug=${encodeURIComponent(slug)}${adminQuery}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          setBacklogPlayer(null);
+          return;
+        }
+        const data = (await response.json()) as { player?: PlayerProfile };
+        setBacklogPlayer(data.player ?? null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBacklogPlayer(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingBacklog(false);
+      });
+    return () => controller.abort();
+  }, [localPlayer, slug]);
+
+  if (loadingBacklog) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <p className="text-muted">Loading player…</p>
+      </div>
+    );
+  }
 
   if (!player) {
     return (
@@ -47,6 +87,11 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
               <p className="text-sm uppercase tracking-wide text-gold">{player.division}</p>
               <h1 className="font-display text-4xl text-forest-dark">{player.name}</h1>
               <p className="text-muted">{player.hometown}</p>
+              {player.hasProfile === false ? (
+                <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
+                  No profile created
+                </p>
+              ) : null}
             </div>
             <SponsorScoreBadge player={player} size="lg" />
           </div>

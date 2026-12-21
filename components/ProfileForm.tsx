@@ -30,6 +30,7 @@ import {
 import { interestLabel } from "@/lib/format";
 import { normalizePaymentMethods } from "@/lib/payments";
 import { applyPdgaLookup, importPdgaProfile } from "@/lib/importPdga";
+import { publishPublicProfile } from "@/lib/publishProfile";
 import { isPlausibleEmail } from "@/lib/publicEmail";
 import { blankProfile } from "@/lib/blankProfile";
 
@@ -224,6 +225,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       } else {
         await registerUser(nextProfile.contactEmail, password, nextProfile);
       }
+      await publishPublicProfile(nextProfile);
       router.push(`/players/${slug}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your profile.");

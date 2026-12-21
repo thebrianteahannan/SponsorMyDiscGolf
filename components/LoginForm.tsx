@@ -2,13 +2,11 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { loginUser } from "@/lib/storage";
 
 export default function LoginForm() {
   useBrowserStorage();
-  const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -26,7 +24,7 @@ export default function LoginForm() {
     setPending(true);
     try {
       await loginUser(email, password);
-      router.push("/profile");
+      window.location.assign("/profile");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not log in.");
     } finally {

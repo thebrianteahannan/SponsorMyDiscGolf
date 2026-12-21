@@ -1,5 +1,4 @@
 import { hashPassword } from "@/lib/auth";
-import { SEED_PLAYERS } from "@/lib/seed";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { normalizePaymentMethods } from "@/lib/payments";
 import type {
@@ -29,10 +28,10 @@ function writeJson(key: string, value: unknown) {
 }
 
 export function ensureSeeded() {
-  const existing = window.localStorage.getItem(PLAYERS_KEY);
-  if (!existing) {
-    writeJson(PLAYERS_KEY, SEED_PLAYERS);
-  }
+  window.localStorage.removeItem(PLAYERS_KEY);
+  window.localStorage.removeItem("smdg-players");
+  window.localStorage.removeItem("smdg-players-v2");
+  window.localStorage.removeItem("smdg-players-v3");
 }
 
 function withPaymentMethods(profile: PlayerProfile): PlayerProfile {
@@ -63,10 +62,7 @@ export function getUserProfile(): PlayerProfile | null {
 
 export function getPlayers(): PlayerProfile[] {
   ensureSeeded();
-  const seeded = readJson<PlayerProfile[]>(PLAYERS_KEY, SEED_PLAYERS).map(withPaymentMethods);
-  const userProfiles = getUsers().map((user) => user.profile);
-  const userSlugs = new Set(userProfiles.map((profile) => profile.slug));
-  return [...userProfiles, ...seeded.filter((player) => !userSlugs.has(player.slug))];
+  return getUsers().map((user) => user.profile);
 }
 
 export function getPlayerBySlug(slug: string): PlayerProfile | null {
@@ -173,7 +169,7 @@ export function filterPlayers(players: PlayerProfile[], filters: PlayerFilters) 
 
   return players
     .filter((player) => {
-      const haystack = `${player.name} ${player.hometown} ${player.bio}`.toLowerCase();
+      const haystack = `${player.name} ${player.hometown} ${player.bio} ${player.pdgaNumber}`.toLowerCase();
       if (query && !haystack.includes(query)) return false;
       if (filters.division && player.division !== filters.division) return false;
       if (location && !player.hometown.toLowerCase().includes(location)) return false;

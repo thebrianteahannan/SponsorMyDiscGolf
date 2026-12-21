@@ -5,6 +5,9 @@ services:
       - "3001:3000"
     environment:
       PDGA_SCRAPER_URL: http://pdga-scraper:4310
+      PLAYER_BACKLOG_PATH: /app/data/players.json
+    volumes:
+      - player-backlog:/app/data
     depends_on:
       - pdga-scraper
     restart: unless-stopped
@@ -16,3 +19,6 @@ services:
     shm_size: "1gb"
     init: true
     restart: unless-stopped
+
+volumes:
+  player-backlog:

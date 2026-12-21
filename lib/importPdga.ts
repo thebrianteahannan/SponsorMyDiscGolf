@@ -60,7 +60,17 @@ export async function importPdgaProfile(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ pdgaNumber }),
   });
-  const startData = (await startResponse.json()) as { id?: string; error?: string };
+  const startData = (await startResponse.json()) as {
+    id?: string;
+    error?: string;
+    status?: string;
+    message?: string;
+    result?: PdgaLookup;
+  };
+  if (startResponse.ok && startData.status === "done" && startData.result) {
+    onMessage(startData.message || "Loaded saved PDGA profile.");
+    return startData.result;
+  }
   if (!startResponse.ok || !startData.id) {
     throw new Error(startData.error ?? "Could not start the PDGA scrape.");
   }

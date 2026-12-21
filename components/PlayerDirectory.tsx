@@ -1,16 +1,32 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PlayerCard from "@/components/PlayerCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
-import { filterPlayers, getPlayers } from "@/lib/storage";
-import { DIVISIONS, EMPTY_FILTERS, type PlayerFilters } from "@/lib/types";
+import { filterPlayers, getCurrentUser } from "@/lib/storage";
+import { publishPublicProfile } from "@/lib/publishProfile";
+import { DIVISIONS, EMPTY_FILTERS, type PlayerFilters, type PlayerProfile } from "@/lib/types";
 
 export default function PlayerDirectory() {
   useBrowserStorage();
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
-  const players = getPlayers();
+  const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const results = useMemo(() => filterPlayers(players, filters), [players, filters]);
+
+  useEffect(() => {
+    const current = getCurrentUser();
+    const publish = current?.profile.pdgaNumber
+      ? publishPublicProfile(current.profile).catch(() => undefined)
+      : Promise.resolve();
+    void publish.then(() =>
+      fetch("/api/players")
+        .then(async (response) => {
+          const data = (await response.json()) as { players?: PlayerProfile[] };
+          setPlayers(data.players ?? []);
+        })
+        .catch(() => setPlayers([])),
+    );
+  }, []);
 
   function update<K extends keyof PlayerFilters>(key: K, value: PlayerFilters[K]) {
     setFilters((current) => ({ ...current, [key]: value }));

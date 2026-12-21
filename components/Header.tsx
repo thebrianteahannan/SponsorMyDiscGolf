@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
+import { isAdminPdga } from "@/lib/admin";
 import { getCurrentUser, logoutUser } from "@/lib/storage";
 
 const links = [
@@ -17,6 +18,7 @@ export default function Header() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const user = getCurrentUser();
+  const admin = isAdminPdga(user?.profile.pdgaNumber);
 
   useLayoutEffect(() => {
     return () => setOpen(false);
@@ -53,6 +55,16 @@ export default function Header() {
               {link.label}
             </Link>
           ))}
+          {admin ? (
+            <Link
+              href="/admin"
+              className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
+                pathname === "/admin" ? "text-neon" : "text-muted hover:text-neon"
+              }`}
+            >
+              Admin
+            </Link>
+          ) : null}
           {user ? (
             <>
               <Link
@@ -115,6 +127,15 @@ export default function Header() {
                 {link.label}
               </Link>
             ))}
+            {admin ? (
+              <Link
+                href="/admin"
+                className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
+                onClick={() => setOpen(false)}
+              >
+                Admin
+              </Link>
+            ) : null}
             {user ? (
               <>
                 <Link

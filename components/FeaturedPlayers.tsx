@@ -20,6 +20,11 @@ export default function FeaturedPlayers() {
           <PlayerCard key={player.slug} player={player} />
         ))}
       </div>
+      {players.length === 0 ? (
+        <p className="mt-8 rounded-2xl border border-line bg-card p-6 text-muted">
+          No featured players yet.
+        </p>
+      ) : null}
     </div>
   );
 }

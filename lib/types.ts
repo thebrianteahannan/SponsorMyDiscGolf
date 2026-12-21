@@ -83,6 +83,7 @@ export type PlayerProfile = {
   contactEmail: string;
   featured: boolean;
   isUserProfile?: boolean;
+  hasProfile?: boolean;
 };
 
 export type ContactInquiry = {

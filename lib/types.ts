@@ -110,6 +110,8 @@ export type PlayerFilters = {
   query: string;
   division: string;
   location: string;
+  city: string;
+  state: string;
   minRating: string;
   minTournaments: string;
 };
@@ -140,6 +142,8 @@ export const EMPTY_FILTERS: PlayerFilters = {
   query: "",
   division: "",
   location: "",
+  city: "",
+  state: "",
   minRating: "",
   minTournaments: "",
 };

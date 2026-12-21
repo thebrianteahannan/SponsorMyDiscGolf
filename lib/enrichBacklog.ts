@@ -24,6 +24,10 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function needsPdgaHistory(player: { ratingHistory?: unknown[]; pastTournaments?: unknown[] }) {
+  return !player.ratingHistory?.length || !player.pastTournaments?.length;
+}
+
 async function scrapePlayer(pdgaNumber: string) {
   const job = await startPdgaJob(pdgaNumber);
   for (let attempt = 0; attempt < 180; attempt += 1) {
@@ -102,7 +106,7 @@ export async function enrichOnePlayer(pdgaNumber: string, force = false) {
 
   status.current = `${player.name} #${player.pdgaNumber}`;
   status.message = "Updating PDGA data…";
-  if (force || !player.ratingHistory?.length) {
+  if (force || needsPdgaHistory(player)) {
     await scrapePlayer(player.pdgaNumber);
   }
 
@@ -122,13 +126,24 @@ export async function startBacklogEnrichment(force = false) {
   void (async () => {
     try {
       const players = await listBacklogPlayers();
-      const pending = players.filter(
-        (player) => force || !player.ratingHistory?.length || !player.socialsSearched,
-      );
-      status.total = pending.length;
-      for (const player of pending) {
+      const missingHistory = players.filter((player) => force || needsPdgaHistory(player));
+      const missingSocials = players.filter((player) => force || !player.socialsSearched);
+      status.total = missingHistory.length + missingSocials.length;
+      for (const player of missingHistory) {
         try {
-          await enrichOnePlayer(player.pdgaNumber, force);
+          status.current = `${player.name} #${player.pdgaNumber}`;
+          status.message = "Updating PDGA data…";
+          await scrapePlayer(player.pdgaNumber);
+        } catch (error) {
+          status.message = error instanceof Error ? error.message : "Could not update that player.";
+        }
+        status.done += 1;
+      }
+      for (const player of missingSocials) {
+        try {
+          status.current = `${player.name} #${player.pdgaNumber}`;
+          status.message = "Searching for social accounts…";
+          await searchAndSaveSocials(player.pdgaNumber, player.name, player.hometown);
         } catch (error) {
           status.message = error instanceof Error ? error.message : "Could not update that player.";
         }

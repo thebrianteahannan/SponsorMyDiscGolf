@@ -3,7 +3,7 @@ import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import type { PlayerProfile } from "@/lib/types";
 
-export default function PlayerCard({ player }: { player: PlayerProfile }) {
+export default function PlayerCard({ player, rank }: { player: PlayerProfile; rank?: number }) {
   return (
     <Link
       href={`/players/${player.slug}`}
@@ -14,6 +14,9 @@ export default function PlayerCard({ player }: { player: PlayerProfile }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <div>
+              {rank ? (
+                <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">#{rank}</p>
+              ) : null}
               <h3 className="font-display text-xl text-ink">{player.name}</h3>
               <p className="text-sm text-muted">{player.hometown}</p>
               {player.hasProfile === false ? (

@@ -5,7 +5,7 @@ import Link from "next/link";
 import PlayerCard from "@/components/PlayerCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { isAdminPdga } from "@/lib/admin";
-import { filterPlayers, getCurrentUser, refreshCurrentUser } from "@/lib/storage";
+import { filterPlayers, getCurrentUser, hometownParts, refreshCurrentUser } from "@/lib/storage";
 import { EMPTY_FILTERS, EMPTY_SOCIALS, type PlayerFilters, type PlayerProfile, type SocialLinks } from "@/lib/types";
 
 type EnrichStatus = {
@@ -30,7 +30,25 @@ export default function AdminPlayers() {
   const [selected, setSelected] = useState<PlayerProfile | null>(null);
   const [socials, setSocials] = useState<SocialLinks>({ ...EMPTY_SOCIALS });
   const [message, setMessage] = useState("");
+  const ranked = useMemo(() => filterPlayers(players, { ...filters, query: "" }), [players, filters]);
+  const ranks = useMemo(() => {
+    const next = new Map<string, number>();
+    ranked.forEach((player, index) => next.set(player.slug, index + 1));
+    return next;
+  }, [ranked]);
   const results = useMemo(() => filterPlayers(players, filters), [players, filters]);
+  const states = useMemo(
+    () => [...new Set(players.map((player) => hometownParts(player.hometown).state).filter(Boolean))].sort(),
+    [players],
+  );
+  const cities = useMemo(() => {
+    const matching = filters.state
+      ? players.filter((player) => hometownParts(player.hometown).state === filters.state)
+      : players;
+    return [...new Set(matching.map((player) => hometownParts(player.hometown).city).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b),
+    );
+  }, [players, filters.state]);
 
   async function loadPlayers() {
     const response = await fetch(`/api/admin/players?adminPdga=${encodeURIComponent(adminPdga)}`);
@@ -121,6 +139,73 @@ export default function AdminPlayers() {
           placeholder="Name, hometown, PDGA number, or bio"
         />
       </label>
+      <label className="mt-3 flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={filters.minTournaments === "1"}
+          onChange={(event) =>
+            setFilters((current) => ({ ...current, minTournaments: event.target.checked ? "1" : "" }))
+          }
+        />
+        Played a tournament this year
+      </label>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          State
+          <select
+            className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
+            value={filters.state}
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, state: event.target.value, city: "" }))
+            }
+          >
+            <option value="">All states</option>
+            {states.map((state) => (
+              <option key={state} value={state}>
+                {state}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          City
+          <select
+            className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
+            value={filters.city}
+            onChange={(event) => setFilters((current) => ({ ...current, city: event.target.value }))}
+          >
+            <option value="">All cities</option>
+            {cities.map((city) => (
+              <option key={city} value={city}>
+                {city}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(["MPO", "MA1", "FPO", "FA1"] as const).map((division) => {
+          const selectedDivision = filters.division === division;
+          return (
+            <button
+              key={division}
+              type="button"
+              aria-pressed={selectedDivision}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
+                selectedDivision ? "border-neon text-neon" : "border-line text-muted"
+              }`}
+              onClick={() =>
+                setFilters((current) => ({
+                  ...current,
+                  division: current.division === division ? "" : division,
+                }))
+              }
+            >
+              {division}
+            </button>
+          );
+        })}
+      </div>
 
       {selected ? (
         <section className="mt-6 rounded-2xl border border-line bg-card p-5">
@@ -173,7 +258,7 @@ export default function AdminPlayers() {
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {results.map((player) => (
           <div key={player.slug} className="space-y-2">
-            <PlayerCard player={player} />
+            <PlayerCard player={player} rank={ranks.get(player.slug)} />
             <button
               type="button"
               className="rounded-full border border-line px-3 py-1 text-xs font-semibold"

@@ -98,7 +98,11 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label="Rating" value={String(player.rating)} />
             <Stat label="Highest" value={String(player.highestRating || player.rating)} />
-            <Stat label="PDGA #" value={player.pdgaNumber || "—"} />
+            <Stat
+              label="PDGA #"
+              value={player.pdgaNumber || "—"}
+              href={player.pdgaNumber ? `https://www.pdga.com/player/${player.pdgaNumber}` : undefined}
+            />
             <Stat label="Events this year" value={String(player.tournamentsPlayedThisYear)} />
             <Stat label="Upcoming" value={String(player.upcomingTournaments.length)} />
             <Stat label="Followers" value={score.followers ? formatFollowers(score.followers) : "—"} />
@@ -234,11 +238,22 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, href }: { label: string; value: string; href?: string }) {
   return (
     <div className="rounded-xl bg-inset px-3 py-3">
       <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      <p className="font-sport text-3xl font-bold text-neon">{value}</p>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className="font-sport text-3xl font-bold text-neon hover:underline"
+        >
+          {value}
+        </a>
+      ) : (
+        <p className="font-sport text-3xl font-bold text-neon">{value}</p>
+      )}
     </div>
   );
 }

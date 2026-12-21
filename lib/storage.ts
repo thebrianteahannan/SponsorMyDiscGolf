@@ -126,18 +126,37 @@ export async function saveUserProfile(profile: PlayerProfile) {
   if (current) saveSession({ ...current, profile: data.profile ?? profile }, token);
 }
 
+export function hometownParts(hometown: string) {
+  const trimmed = hometown.trim();
+  if (!trimmed) return { city: "", state: "" };
+  const parts = trimmed.split(",").map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 1) {
+    return /^(fl|florida)$/i.test(parts[0]) ? { city: "", state: "FL" } : { city: parts[0], state: "" };
+  }
+  const stateRaw = parts[parts.length - 1] ?? "";
+  return {
+    city: parts.slice(0, -1).join(", "),
+    state: /^(fl|florida)$/i.test(stateRaw) ? "FL" : stateRaw.toUpperCase(),
+  };
+}
+
 export function filterPlayers(players: PlayerProfile[], filters: PlayerFilters) {
   const query = filters.query.trim().toLowerCase();
   const location = filters.location.trim().toLowerCase();
+  const city = filters.city.trim().toLowerCase();
+  const state = filters.state.trim().toUpperCase();
   const minRating = Number(filters.minRating);
   const minTournaments = Number(filters.minTournaments);
 
   return players
     .filter((player) => {
       const haystack = `${player.name} ${player.hometown} ${player.bio} ${player.pdgaNumber}`.toLowerCase();
+      const place = hometownParts(player.hometown);
       if (query && !haystack.includes(query)) return false;
       if (filters.division && player.division !== filters.division) return false;
       if (location && !player.hometown.toLowerCase().includes(location)) return false;
+      if (city && place.city.toLowerCase() !== city) return false;
+      if (state && place.state !== state) return false;
       if (filters.minRating && player.rating < minRating) return false;
       if (filters.minTournaments && player.tournamentsPlayedThisYear < minTournaments) {
         return false;

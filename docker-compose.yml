@@ -27,5 +27,17 @@ services:
     init: true
     restart: unless-stopped
 
+  social-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.social-worker
+    env_file:
+      - .env.local
+    environment:
+      SOCIAL_WORKER_PDGA: "90265"
+    depends_on:
+      - pdga-scraper
+    restart: unless-stopped
+
 volumes:
   player-backlog:

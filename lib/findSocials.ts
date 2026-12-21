@@ -236,19 +236,19 @@ export function parseFollowers(network: keyof SocialLinks, html: string) {
   if (network === "instagram") {
     const json =
       html.match(/\\?"followers?_count\\?":(\d+)/) ?? html.match(/\\?"edge_followed_by\\?":\{\\?"count\\?":(\d+)/);
-    if (json) return Number(json[1]);
-    return parseCount(html.match(/([\d,.]+)\s+Followers/i)?.[1] ?? "");
+    return json ? Number(json[1]) : parseCount(html.match(/([\d,.]+)\s+Followers/i)?.[1] ?? "");
   }
-  if (network === "tiktok") {
-    return Number(html.match(/"followerCount":"?(\d+)"?/)?.[1] ?? 0);
-  }
+  if (network === "tiktok") return Number(html.match(/"followerCount":"?(\d+)"?/)?.[1] ?? 0);
   if (network === "youtube") {
-    const header = html.match(/@[^"'<]+?\s*[•·]\s*([\d,.]+[KMB]?)\s+subscribers/i);
-    return parseCount(header?.[1] ?? html.match(/([\d,.]+[KMB]?)\s+subscribers/i)?.[1] ?? "");
+    const start = Math.max(html.indexOf('"pageHeaderViewModel":{'), html.indexOf('"c4TabbedHeaderRenderer":{'));
+    const labeled = (start >= 0 ? html.slice(start, start + 8000) : "").match(
+      /(?:accessibilityLabel|simpleText)":"([\d,.]+)\s*(million|thousand|billion|[KMB])?\s+subscribers/i,
+    );
+    if (!labeled) return 0;
+    const unit = { thousand: "K", million: "M", billion: "B" }[labeled[2]?.toLowerCase() ?? ""] ?? labeled[2] ?? "";
+    return parseCount(`${labeled[1]}${unit}`);
   }
-  if (network === "facebook") {
-    return parseCount(html.match(/([\d,.]+[KMB]?)\s+(?:followers|likes)/i)?.[1] ?? "");
-  }
+  if (network === "facebook") return parseCount(html.match(/([\d,.]+[KMB]?)\s+(?:followers|likes)/i)?.[1] ?? "");
   return 0;
 }
 

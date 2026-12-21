@@ -214,5 +214,32 @@ export function useProfileSocialSearch(
       setSuggestions((current) => current.filter((item) => item.network !== network));
     },
     skipAliases: () => setAskForAliases(false),
+    offerSavedSocials: (saved: PlayerProfile) => {
+      const networks = ["facebook", "instagram", "youtube", "tiktok"] as const;
+      const next = networks.flatMap((network) => {
+        const raw = saved.socials[network]?.trim() ?? "";
+        if (!raw) return [];
+        let url = raw;
+        try {
+          const parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+          parsed.pathname = parsed.pathname.toLowerCase();
+          url = parsed.toString().replace(/\/$/, "");
+        } catch {
+          url = raw.toLowerCase();
+        }
+        return [
+          {
+            network,
+            url,
+            followers: saved.socialFollowers?.[network] ?? 0,
+            photoUrl: "",
+            reason: "Loaded from the saved profile",
+          },
+        ];
+      });
+      setSuggestions(next);
+      setAskForSocials(false);
+      setAskForAliases(false);
+    },
   };
 }

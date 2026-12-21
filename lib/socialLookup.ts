@@ -3,6 +3,7 @@ import type { SocialLinks } from "@/lib/types";
 
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+const FACEBOOK_CRAWLER_UA = "facebookexternalhit/1.1";
 
 function handleFromUrl(url: string) {
   try {
@@ -23,6 +24,20 @@ export async function fetchSocialProfileHtml(network: keyof SocialLinks, url: st
   const href = hrefFor(url);
   if (!href || network === "website") return "";
   if (network === "facebook") {
+    try {
+      const html = await curlText(href, FACEBOOK_CRAWLER_UA);
+      if (html && parseFollowers(network, html)) return html;
+    } catch {
+      // Fall through to the public page plugin if the crawler fetch is blocked.
+    }
+    try {
+      const plugin = await curlText(
+        `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(href)}`,
+      );
+      if (plugin && parseFollowers(network, plugin)) return plugin;
+    } catch {
+      // Fall through to the mobile profile fetch.
+    }
     try {
       const html = await curlText(href, IPHONE_UA);
       if (html && parseFollowers(network, html)) return html;

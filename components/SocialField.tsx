@@ -26,13 +26,17 @@ function socialHref(value: string) {
   return `https://${trimmed}`;
 }
 
+function lowerHandle(value: string) {
+  return value.replace(/^@/, "").toLowerCase();
+}
+
 function fieldValue(network: keyof SocialLinks, value: string) {
   const trimmed = value.trim();
   if (!trimmed) return "";
-  if (network === "facebook") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?facebook\.com\//i, "").replace(/\/$/, "");
-  if (network === "instagram") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, "").replace(/\/$/, "");
-  if (network === "youtube") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?youtube\.com\//i, "").replace(/\/$/, "");
-  if (network === "tiktok") return trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?tiktok\.com\/@?/i, "").replace(/\/$/, "");
+  if (network === "facebook") return lowerHandle(trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?facebook\.com\//i, "").replace(/\/$/, ""));
+  if (network === "instagram") return lowerHandle(trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, "").replace(/\/$/, ""));
+  if (network === "youtube") return lowerHandle(trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?youtube\.com\/(?:@)?/i, "").replace(/\/$/, ""));
+  if (network === "tiktok") return lowerHandle(trimmed.replace(/^(?:https?:\/\/)?(?:www\.)?tiktok\.com\/@?/i, "").replace(/\/$/, ""));
   return trimmed.replace(/^https?:\/\//i, "");
 }
 
@@ -40,11 +44,17 @@ function storedValue(network: keyof SocialLinks, typed: string) {
   const trimmed = typed.trim();
   if (!trimmed) return "";
   if (/^https?:\/\//i.test(trimmed) || /^(?:www\.)?(?:facebook|instagram|youtube|tiktok)\.com\//i.test(trimmed)) {
-    return socialHref(trimmed);
+    try {
+      const parsed = new URL(socialHref(trimmed));
+      if (network !== "website") parsed.pathname = parsed.pathname.toLowerCase();
+      return parsed.toString().replace(/\/$/, "");
+    } catch {
+      return socialHref(trimmed);
+    }
   }
-  if (network === "tiktok") return `${SOCIAL_BASE.tiktok}${trimmed.replace(/^@/, "")}`;
+  if (network === "tiktok") return `${SOCIAL_BASE.tiktok}${lowerHandle(trimmed)}`;
   if (network === "website") return `${SOCIAL_BASE.website}${trimmed.replace(/^\/+/, "")}`;
-  return `${SOCIAL_BASE[network]}${trimmed.replace(/^\/+/, "")}`;
+  return `${SOCIAL_BASE[network]}${lowerHandle(trimmed.replace(/^\/+/, ""))}`;
 }
 
 function findHref(network: keyof SocialLinks, name: string) {
@@ -139,6 +149,10 @@ export default function SocialField({
             className="min-w-0 flex-1 bg-transparent px-3 py-2"
             value={fieldValue(network, value)}
             onChange={(event) => onChange(storedValue(network, event.target.value))}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
           />
         </div>
         <button

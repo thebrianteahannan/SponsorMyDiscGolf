@@ -1,5 +1,5 @@
 import { getPdgaJob, startPdgaJob } from "@/lib/pdga";
-import { listBacklogPlayers, saveBacklogPlayer, savePlayerSocials } from "@/lib/playerBacklog";
+import { getBacklogPlayer, listBacklogPlayers, saveBacklogPlayer, savePlayerSocials } from "@/lib/playerBacklog";
 import { findSocialCandidates } from "@/lib/socialDiscovery";
 import { EMPTY_FOLLOWERS, EMPTY_SOCIALS, type SocialFollowers, type SocialLinks } from "@/lib/types";
 import type { PdgaLookup } from "@/lib/importPdga";
@@ -40,7 +40,30 @@ async function scrapePlayer(pdgaNumber: string) {
   throw new Error("The PDGA scrape is taking longer than expected.");
 }
 
-async function searchSocials(pdgaNumber: string, name: string, hometown: string) {
+function mergeSavedSocials(
+  current: { socials?: SocialLinks; socialFollowers?: SocialFollowers },
+  found: SocialLinks,
+  foundFollowers: SocialFollowers,
+) {
+  const socials: SocialLinks = { ...EMPTY_SOCIALS, ...found };
+  const followers: SocialFollowers = { ...EMPTY_FOLLOWERS, ...foundFollowers };
+  for (const network of Object.keys(EMPTY_SOCIALS) as Array<keyof SocialLinks>) {
+    const saved = current.socials?.[network]?.trim() ?? "";
+    if (!saved) continue;
+    socials[network] = saved;
+    if (network !== "website") {
+      followers[network] = current.socialFollowers?.[network] ?? followers[network] ?? 0;
+    }
+  }
+  return { socials, followers };
+}
+
+export async function searchAndSaveSocials(
+  pdgaNumber: string,
+  name: string,
+  hometown: string,
+  keepExisting = false,
+) {
   const result = await findSocialCandidates({
     name,
     hometown,
@@ -58,10 +81,14 @@ async function searchSocials(pdgaNumber: string, name: string, hometown: string)
     socials[candidate.network] = candidate.url;
     followers[candidate.network] = candidate.followers || 0;
   }
-  await savePlayerSocials(pdgaNumber, socials, followers);
-  if (result.photoUrl) {
+
+  const current = keepExisting ? await getBacklogPlayer(pdgaNumber) : null;
+  const merged = keepExisting && current ? mergeSavedSocials(current, socials, followers) : { socials, followers };
+  await savePlayerSocials(pdgaNumber, merged.socials, merged.followers);
+  if (result.photoUrl && !(keepExisting && current?.photoUrl)) {
     await saveBacklogPlayer(pdgaNumber, { photoUrl: result.photoUrl }, false);
   }
+  return merged;
 }
 
 export function getEnrichStatus() {
@@ -82,7 +109,7 @@ export async function enrichOnePlayer(pdgaNumber: string, force = false) {
   const latest = (await listBacklogPlayers()).find((item) => item.pdgaNumber === player.pdgaNumber) ?? player;
   if (force || !latest.socialsSearched) {
     status.message = "Searching for social accounts…";
-    await searchSocials(latest.pdgaNumber, latest.name, latest.hometown);
+    await searchAndSaveSocials(latest.pdgaNumber, latest.name, latest.hometown);
   }
 }
 

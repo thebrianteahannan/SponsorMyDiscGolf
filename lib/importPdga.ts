@@ -1,4 +1,12 @@
-import type { Division, PastTournament, PlayerProfile, RatingHistoryEntry, Tournament } from "@/lib/types";
+import type {
+  Division,
+  PastTournament,
+  PlayerProfile,
+  RatingHistoryEntry,
+  SocialFollowers,
+  SocialLinks,
+  Tournament,
+} from "@/lib/types";
 
 export type PdgaLookup = {
   error?: string;
@@ -15,7 +23,32 @@ export type PdgaLookup = {
   upcomingTournaments: Tournament[];
   pastTournaments: PastTournament[];
   accomplishments?: string[];
+  socials?: SocialLinks;
+  socialFollowers?: SocialFollowers;
+  socialsSearched?: boolean;
 };
+
+function lowerSocialUrl(url: string) {
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    parsed.pathname = parsed.pathname.toLowerCase();
+    return parsed.toString().replace(/\/$/, "");
+  } catch {
+    return trimmed.toLowerCase();
+  }
+}
+
+function lowerSocials(socials: SocialLinks): SocialLinks {
+  return {
+    facebook: lowerSocialUrl(socials.facebook ?? ""),
+    instagram: lowerSocialUrl(socials.instagram ?? ""),
+    youtube: lowerSocialUrl(socials.youtube ?? ""),
+    tiktok: lowerSocialUrl(socials.tiktok ?? ""),
+    website: socials.website ?? "",
+  };
+}
 
 export function applyPdgaLookup(
   current: PlayerProfile,
@@ -46,6 +79,23 @@ export function applyPdgaLookup(
       overwriteFilled || !current.accomplishments.length
         ? data.accomplishments ?? current.accomplishments
         : current.accomplishments,
+    socials:
+      overwriteFilled && data.socials
+        ? lowerSocials(data.socials)
+        : data.socials
+          ? {
+              ...current.socials,
+              ...Object.fromEntries(
+                Object.entries(lowerSocials(data.socials)).filter(([, url]) => Boolean(url?.trim())),
+              ),
+            }
+          : current.socials,
+    socialFollowers:
+      overwriteFilled && data.socialFollowers
+        ? { ...data.socialFollowers }
+        : data.socialFollowers
+          ? { ...(current.socialFollowers ?? data.socialFollowers), ...data.socialFollowers }
+          : current.socialFollowers,
   };
 }
 

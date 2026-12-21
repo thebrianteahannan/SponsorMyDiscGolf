@@ -60,13 +60,12 @@ function profileHtmlUsable(html: string, url = "") {
   return true;
 }
 
-const IPHONE_UA =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+const FACEBOOK_CRAWLER_UA = "facebookexternalhit/1.1";
 
 async function fetchHtml(url: string, allowScraper = false) {
   let html = "";
   try {
-    html = await curlText(url, /facebook\.com/i.test(url) ? IPHONE_UA : undefined);
+    html = await curlText(url, /facebook\.com/i.test(url) ? FACEBOOK_CRAWLER_UA : undefined);
   } catch {
     html = "";
   }

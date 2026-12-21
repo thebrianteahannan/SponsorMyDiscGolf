@@ -80,6 +80,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
     lastPdgaLookup.current = pdgaNumber;
     setLoadingPdga(true);
+    const started = Date.now();
     if (!existing) setProfile((current) => ({ ...current, photoUrl: "" }));
     try {
       const data = await importPdgaProfile(
@@ -88,12 +89,28 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         () => currentPdgaNumber.current === pdgaNumber,
       );
       if (!data) return;
+      const wait = 1800 - (Date.now() - started);
+      if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait));
       setProfile((current) => applyPdgaLookup({ ...current, pdgaNumber }, data, !existing));
+      if (!existing) {
+        socialSearch.offerSavedSocials({
+          ...profile,
+          pdgaNumber,
+          socials: {
+            facebook: data.socials?.facebook ?? "",
+            instagram: data.socials?.instagram ?? "",
+            youtube: data.socials?.youtube ?? "",
+            tiktok: data.socials?.tiktok ?? "",
+            website: data.socials?.website ?? "",
+          },
+          socialFollowers: data.socialFollowers,
+        });
+      }
       setPdgaLoaded(true);
       if (data.contactEmail && isPlausibleEmail(data.contactEmail, data.name)) {
         socialSearch.suggestEmail(data.contactEmail);
       }
-      socialSearch.promptForSocials();
+      if (existing) socialSearch.promptForSocials();
     } catch (error) {
       setPdgaMessage(error instanceof Error ? error.message : "Could not reach the PDGA scraper service.");
     } finally {

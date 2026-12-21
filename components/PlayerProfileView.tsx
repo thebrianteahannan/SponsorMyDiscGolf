@@ -8,6 +8,7 @@ import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
+import AdminProfileSocials from "@/components/AdminProfileSocials";
 import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
@@ -21,13 +22,16 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
   useBrowserStorage();
   const [backlogPlayer, setBacklogPlayer] = useState<PlayerProfile | null>(null);
   const [loadingBacklog, setLoadingBacklog] = useState(true);
+  const [adminPdga, setAdminPdga] = useState("");
   const player = backlogPlayer;
 
   useEffect(() => {
     const controller = new AbortController();
     setLoadingBacklog(true);
-    const adminPdga = getCurrentUser()?.profile.pdgaNumber ?? "";
-    const adminQuery = isAdminPdga(adminPdga) ? `&adminPdga=${encodeURIComponent(adminPdga)}` : "";
+    const currentAdminPdga = getCurrentUser()?.profile.pdgaNumber ?? "";
+    const viewingAsAdmin = isAdminPdga(currentAdminPdga);
+    setAdminPdga(viewingAsAdmin ? currentAdminPdga : "");
+    const adminQuery = viewingAsAdmin ? `&adminPdga=${encodeURIComponent(currentAdminPdga)}` : "";
     void fetch(`/api/players?slug=${encodeURIComponent(slug)}${adminQuery}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) {
@@ -183,7 +187,17 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           </Section>
         ) : null}
         <Section title="Socials">
-          {socials.length ? (
+          {adminPdga ? (
+            <AdminProfileSocials
+              player={player}
+              adminPdga={adminPdga}
+              onSaved={(nextSocials, nextFollowers) =>
+                setBacklogPlayer((current) =>
+                  current ? { ...current, socials: nextSocials, socialFollowers: nextFollowers } : current,
+                )
+              }
+            />
+          ) : socials.length ? (
             <ul className="space-y-2">
               {socials.map(([network, url]) => {
                 const followers = network === "website" ? 0 : player.socialFollowers?.[network] ?? 0;

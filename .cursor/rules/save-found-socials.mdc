@@ -1,0 +1,13 @@
+---
+description: Save confirmed player socials to the backlog whenever they are found
+alwaysApply: true
+---
+
+# Save found socials
+
+When the user asks to find a player's social accounts, look them up and save the confirmed accounts to that player's backlog record in Supabase.
+
+- Save only accounts that clearly belong to that player.
+- Include follower counts when they can be read.
+- Leave unconfirmed or fan accounts unsaved.
+- Keep any already saved socials unless a confirmed replacement is found.

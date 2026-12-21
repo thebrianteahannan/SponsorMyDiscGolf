@@ -36,3 +36,21 @@ alter table public.inquiries enable row level security;
 
 grant select, insert, update, delete on public.players to service_role;
 grant select, insert, update, delete on public.inquiries to service_role;
+
+create table if not exists public.scraper_jobs (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null,
+  payload jsonb not null default '{}'::jsonb,
+  status text not null default 'queued',
+  message text not null default '',
+  result jsonb,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists scraper_jobs_status_created_idx on public.scraper_jobs (status, created_at);
+
+alter table public.scraper_jobs enable row level security;
+
+grant select, insert, update, delete on public.scraper_jobs to service_role;

@@ -1,151 +1,137 @@
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
 import { previewPdgaPlayer, scrapePdgaPlayer } from "./scrape.js";
 import { fetchPages } from "./fetchPage.js";
 
 const PORT = Number(process.env.PORT || 4310);
-const jobs = new Map();
-let queue = Promise.resolve();
 
-function send(res, status, body) {
-  res.writeHead(status, {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-  });
-  res.end(JSON.stringify(body));
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function readJson(req) {
-  const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  if (!chunks.length) return {};
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+function supabaseConfig() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Supabase is not configured.");
+  return { url: url.replace(/\/$/, ""), key };
 }
 
-function enqueue(task) {
-  const next = queue.then(task, task);
-  queue = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
-
-function runJob(job) {
-  enqueue(async () => {
-    job.status = "running";
-    job.message = "Scraping the PDGA site…";
-    try {
-      job.result = await scrapePdgaPlayer(job.pdgaNumber, (message) => {
-        job.message = message;
-      });
-      job.status = "done";
-      job.message = "PDGA scrape finished.";
-    } catch (error) {
-      job.status = "error";
-      job.error = error instanceof Error ? error.message : "PDGA scrape failed.";
-      job.message = job.error;
-    }
-  });
-}
-
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
-
-  if (req.method === "GET" && url.pathname === "/health") {
-    send(res, 200, { ok: true });
-    return;
+async function supabaseRest(path, init = {}) {
+  const { url, key } = supabaseConfig();
+  const headers = new Headers(init.headers);
+  headers.set("apikey", key);
+  headers.set("Authorization", `Bearer ${key}`);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${url}${path}`, { ...init, headers });
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!response.ok) {
+    const message = data && typeof data === "object" && data.message ? String(data.message) : text;
+    throw new Error(message || `Supabase request failed (${response.status}).`);
   }
+  return data;
+}
 
-  if (req.method === "POST" && url.pathname === "/fetch") {
-    try {
-      const body = await readJson(req);
-      const urls = (Array.isArray(body.urls) ? body.urls : [body.url])
+async function updateJob(id, patch) {
+  await supabaseRest(`/rest/v1/scraper_jobs?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+  });
+}
+
+async function claimJob() {
+  const queued = await supabaseRest(
+    "/rest/v1/scraper_jobs?status=eq.queued&order=created_at.asc&limit=1&select=*",
+  );
+  const job = queued[0];
+  if (!job) return null;
+  const claimed = await supabaseRest(
+    `/rest/v1/scraper_jobs?id=eq.${encodeURIComponent(job.id)}&status=eq.queued`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        status: "running",
+        message: "Working…",
+        updated_at: new Date().toISOString(),
+      }),
+    },
+  );
+  return claimed[0] ?? null;
+}
+
+async function runJob(job) {
+  try {
+    if (job.kind === "preview") {
+      const pdgaNumber = String(job.payload?.pdgaNumber || "").replace(/\D/g, "");
+      const result = await previewPdgaPlayer(pdgaNumber);
+      await updateJob(job.id, { status: "done", message: "PDGA preview finished.", result, error: null });
+      return;
+    }
+
+    if (job.kind === "pdga") {
+      const pdgaNumber = String(job.payload?.pdgaNumber || "").replace(/\D/g, "");
+      await updateJob(job.id, { message: "Scraping the PDGA site…" });
+      const result = await scrapePdgaPlayer(pdgaNumber, (message) => {
+        void updateJob(job.id, { message });
+      });
+      await updateJob(job.id, { status: "done", message: "PDGA scrape finished.", result, error: null });
+      return;
+    }
+
+    if (job.kind === "fetch") {
+      const urls = (Array.isArray(job.payload?.urls) ? job.payload.urls : [])
         .map((value) => String(value || "").trim())
         .filter((value) => /^https?:\/\//i.test(value))
         .slice(0, 8);
-      if (!urls.length) {
-        send(res, 400, { error: "Enter a URL to fetch." });
-        return;
-      }
-      const pages = await enqueue(() =>
-        Promise.race([
-          fetchPages(urls),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("Social page fetch timed out.")), 45000),
-          ),
-        ]),
-      );
-      send(res, 200, { pages });
-    } catch (error) {
-      send(res, 502, {
-        error: error instanceof Error ? error.message : "Could not fetch that page.",
+      if (!urls.length) throw new Error("Enter a URL to fetch.");
+      await updateJob(job.id, { message: "Fetching social pages…" });
+      const pages = await Promise.race([
+        fetchPages(urls),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Social page fetch timed out.")), 45000),
+        ),
+      ]);
+      await updateJob(job.id, {
+        status: "done",
+        message: "Page fetch finished.",
+        result: { pages },
+        error: null,
       });
-    }
-    return;
-  }
-
-  if (req.method === "POST" && url.pathname === "/preview") {
-    try {
-      const body = await readJson(req);
-      const pdgaNumber = String(body.pdgaNumber || "").replace(/\D/g, "");
-      if (!pdgaNumber) {
-        send(res, 400, { error: "Enter a PDGA number." });
-        return;
-      }
-      const preview = await enqueue(() => previewPdgaPlayer(pdgaNumber));
-      send(res, 200, preview);
-    } catch (error) {
-      send(res, 502, {
-        error: error instanceof Error ? error.message : "Could not check that PDGA number.",
-      });
-    }
-    return;
-  }
-
-  if (req.method === "POST" && url.pathname === "/jobs") {
-    try {
-      const body = await readJson(req);
-      const pdgaNumber = String(body.pdgaNumber || "").replace(/\D/g, "");
-      if (!pdgaNumber) {
-        send(res, 400, { error: "Enter a PDGA number." });
-        return;
-      }
-      const job = {
-        id: randomUUID(),
-        pdgaNumber,
-        status: "queued",
-        message: "PDGA scrape queued.",
-      };
-      jobs.set(job.id, job);
-      runJob(job);
-      send(res, 202, { id: job.id, status: job.status, message: job.message });
-    } catch {
-      send(res, 400, { error: "Could not start the PDGA scrape." });
-    }
-    return;
-  }
-
-  const jobMatch = url.pathname.match(/^\/jobs\/([^/]+)$/);
-  if (req.method === "GET" && jobMatch) {
-    const job = jobs.get(jobMatch[1]);
-    if (!job) {
-      send(res, 404, { error: "That PDGA scrape job was not found." });
       return;
     }
-    send(res, 200, {
-      id: job.id,
-      status: job.status,
-      message: job.message,
-      result: job.result,
-      error: job.error,
-    });
+
+    throw new Error("Unknown scraper job.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Scraper job failed.";
+    await updateJob(job.id, { status: "error", message, error: message });
+  }
+}
+
+async function workLoop() {
+  for (;;) {
+    try {
+      const job = await claimJob();
+      if (job) await runJob(job);
+      else await sleep(1000);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : error);
+      await sleep(2000);
+    }
+  }
+}
+
+const server = createServer((req, res) => {
+  if (req.method === "GET" && req.url === "/health") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
     return;
   }
-
-  send(res, 404, { error: "Not found." });
+  res.writeHead(404, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ error: "Not found." }));
 });
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`PDGA scraper listening on ${PORT}`);
+  void workLoop();
 });

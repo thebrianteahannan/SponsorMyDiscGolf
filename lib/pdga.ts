@@ -1,4 +1,4 @@
-const SCRAPER_URL = process.env.PDGA_SCRAPER_URL || "http://127.0.0.1:4310";
+import { enqueueScraperJob, getScraperJob, runScraperJob } from "@/lib/scraperJobs";
 
 export type PdgaJob = {
   id: string;
@@ -25,49 +25,38 @@ export type PdgaJob = {
   error?: string;
 };
 
-async function scraperFetch(path: string, init?: RequestInit) {
-  try {
-    return await fetch(`${SCRAPER_URL}${path}`, init);
-  } catch {
-    throw new Error("The PDGA scraper service is not running.");
-  }
-}
-
 export async function previewPdgaPlayer(pdgaNumber: string) {
-  const response = await scraperFetch("/preview", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pdgaNumber }),
-  });
-  const data = (await response.json()) as { pdgaNumber?: string; found?: boolean; name?: string; error?: string };
-  if (!response.ok) {
-    throw new Error(data.error ?? "Could not check that PDGA number.");
-  }
+  const job = await runScraperJob<{ pdgaNumber?: string; found?: boolean; name?: string }>(
+    "preview",
+    { pdgaNumber },
+    45000,
+  );
   return {
-    pdgaNumber: data.pdgaNumber ?? pdgaNumber,
-    found: Boolean(data.found),
-    name: data.name ?? "",
+    pdgaNumber: job.result?.pdgaNumber ?? pdgaNumber,
+    found: Boolean(job.result?.found),
+    name: job.result?.name ?? "",
   };
 }
 
 export async function startPdgaJob(pdgaNumber: string) {
-  const response = await scraperFetch("/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pdgaNumber }),
-  });
-  const data = (await response.json()) as PdgaJob & { error?: string };
-  if (!response.ok) {
-    throw new Error(data.error ?? "Could not start the PDGA scrape.");
-  }
-  return data;
+  const job = await enqueueScraperJob("pdga", { pdgaNumber });
+  return {
+    id: job.id,
+    status: job.status,
+    message: job.message || "PDGA scrape queued.",
+  } satisfies PdgaJob;
 }
 
 export async function getPdgaJob(jobId: string) {
-  const response = await scraperFetch(`/jobs/${encodeURIComponent(jobId)}`);
-  const data = (await response.json()) as PdgaJob & { error?: string };
-  if (!response.ok) {
-    throw new Error(data.error ?? "Could not check the PDGA scrape.");
+  const job = await getScraperJob<PdgaJob["result"]>(jobId);
+  if (!job || job.kind !== "pdga") {
+    throw new Error("That PDGA scrape job was not found.");
   }
-  return data;
+  return {
+    id: job.id,
+    status: job.status,
+    message: job.message,
+    result: job.result ?? undefined,
+    error: job.error ?? undefined,
+  } satisfies PdgaJob;
 }

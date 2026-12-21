@@ -14,6 +14,7 @@ import {
   type VetContext,
 } from "@/lib/findSocials";
 import { extractPublicEmail } from "@/lib/publicEmail";
+import { runScraperJob } from "@/lib/scraperJobs";
 
 export type SocialCandidate = {
   network: "facebook" | "instagram" | "youtube" | "tiktok" | "website";
@@ -38,10 +39,6 @@ function decode(value: string) {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, " ");
-}
-
-function scraperUrl() {
-  return process.env.PDGA_SCRAPER_URL || "http://127.0.0.1:4310";
 }
 
 function profileHtmlUsable(html: string, url = "") {
@@ -97,14 +94,12 @@ async function fetchHtml(url: string, allowScraper = false) {
 async function fetchSearchPages(urls: string[]) {
   const pages = new Map<string, string>();
   try {
-    const response = await fetch(`${scraperUrl()}/fetch`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ urls }),
-      signal: AbortSignal.timeout(70000),
-    });
-    const data = (await response.json()) as { pages?: Array<{ url?: string; html?: string }> };
-    for (const page of data.pages ?? []) {
+    const job = await runScraperJob<{ pages?: Array<{ url?: string; html?: string }> }>(
+      "fetch",
+      { urls },
+      70000,
+    );
+    for (const page of job.result?.pages ?? []) {
       if (page.url) pages.set(page.url, page.html ?? "");
     }
   } catch {

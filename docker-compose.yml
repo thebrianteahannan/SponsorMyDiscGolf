@@ -10,7 +10,6 @@ services:
     env_file:
       - .env.local
     environment:
-      PDGA_SCRAPER_URL: http://pdga-scraper:4310
       PLAYER_BACKLOG_PATH: /app/data/players.json
     volumes:
       - player-backlog:/app/data
@@ -22,6 +21,8 @@ services:
     build: ./pdga-scraper
     ports:
       - "4310:4310"
+    env_file:
+      - .env.local
     shm_size: "1gb"
     init: true
     restart: unless-stopped

@@ -13,6 +13,7 @@ export type PdgaJob = {
     ratingHistory?: Array<{ date: string; rating: number; roundsUsed?: number }>;
     division: string;
     tournamentsPlayedThisYear: number;
+    tournamentsPlayedPreviousYear?: number;
     upcomingTournaments: Array<{ name: string; date: string; location: string }>;
     pastTournaments: Array<{
       name: string;

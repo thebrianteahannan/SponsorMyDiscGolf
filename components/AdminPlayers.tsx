@@ -6,7 +6,10 @@ import PlayerCard from "@/components/PlayerCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { isAdminPdga } from "@/lib/admin";
 import { filterPlayers, getCurrentUser, hometownParts, refreshCurrentUser } from "@/lib/storage";
+import { sponsorScore, totalFollowers } from "@/lib/sponsorScore";
 import { EMPTY_FILTERS, EMPTY_SOCIALS, type PlayerFilters, type PlayerProfile, type SocialLinks } from "@/lib/types";
+
+type PlayerSort = "ranking" | "rating" | "followers";
 
 type EnrichStatus = {
   running?: boolean;
@@ -26,6 +29,7 @@ export default function AdminPlayers() {
   }, []);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
+  const [sortBy, setSortBy] = useState<PlayerSort>("ranking");
   const [enrich, setEnrich] = useState<EnrichStatus>({});
   const [selected, setSelected] = useState<PlayerProfile | null>(null);
   const [socials, setSocials] = useState<SocialLinks>({ ...EMPTY_SOCIALS });
@@ -36,7 +40,18 @@ export default function AdminPlayers() {
     ranked.forEach((player, index) => next.set(player.slug, index + 1));
     return next;
   }, [ranked]);
-  const results = useMemo(() => filterPlayers(players, filters), [players, filters]);
+  const results = useMemo(() => {
+    const next = filterPlayers(players, filters);
+    if (sortBy === "rating") {
+      return [...next].sort((a, b) => b.rating - a.rating || sponsorScore(b).total - sponsorScore(a).total);
+    }
+    if (sortBy === "followers") {
+      return [...next].sort(
+        (a, b) => totalFollowers(b) - totalFollowers(a) || sponsorScore(b).total - sponsorScore(a).total,
+      );
+    }
+    return next;
+  }, [players, filters, sortBy]);
   const states = useMemo(
     () => [...new Set(players.map((player) => hometownParts(player.hometown).state).filter(Boolean))].sort(),
     [players],
@@ -202,6 +217,30 @@ export default function AdminPlayers() {
               }
             >
               {division}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(
+          [
+            ["ranking", "Sort by ranking"],
+            ["rating", "Sort by rating"],
+            ["followers", "Sort by followers"],
+          ] as const
+        ).map(([value, label]) => {
+          const selectedSort = sortBy === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={selectedSort}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
+                selectedSort ? "border-neon text-neon" : "border-line text-muted"
+              }`}
+              onClick={() => setSortBy(value)}
+            >
+              {label}
             </button>
           );
         })}

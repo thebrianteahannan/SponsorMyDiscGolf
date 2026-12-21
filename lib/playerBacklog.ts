@@ -94,6 +94,7 @@ export async function saveBacklogPlayer(
     ratingHistory: incoming.ratingHistory ?? current?.ratingHistory,
     division: incoming.division || current?.division || "",
     tournamentsPlayedThisYear: incoming.tournamentsPlayedThisYear ?? current?.tournamentsPlayedThisYear ?? 0,
+    tournamentsPlayedPreviousYear: incoming.tournamentsPlayedPreviousYear ?? current?.tournamentsPlayedPreviousYear,
     upcomingTournaments: incoming.upcomingTournaments ?? current?.upcomingTournaments ?? [],
     pastTournaments: incoming.pastTournaments ?? current?.pastTournaments ?? [],
     accomplishments: incoming.accomplishments ?? current?.accomplishments,

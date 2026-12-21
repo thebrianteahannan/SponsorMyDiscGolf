@@ -28,6 +28,10 @@ function needsPdgaHistory(player: { ratingHistory?: unknown[]; pastTournaments?:
   return !player.ratingHistory?.length || !player.pastTournaments?.length;
 }
 
+function playedThisYear(player: { tournamentsPlayedThisYear?: number }) {
+  return (player.tournamentsPlayedThisYear ?? 0) > 0;
+}
+
 async function scrapePlayer(pdgaNumber: string) {
   const job = await startPdgaJob(pdgaNumber);
   for (let attempt = 0; attempt < 180; attempt += 1) {
@@ -111,7 +115,7 @@ export async function enrichOnePlayer(pdgaNumber: string, force = false) {
   }
 
   const latest = (await listBacklogPlayers()).find((item) => item.pdgaNumber === player.pdgaNumber) ?? player;
-  if (force || !latest.socialsSearched) {
+  if ((force || !latest.socialsSearched) && playedThisYear(latest)) {
     status.message = "Searching for social accounts…";
     await searchAndSaveSocials(latest.pdgaNumber, latest.name, latest.hometown);
   }
@@ -127,8 +131,7 @@ export async function startBacklogEnrichment(force = false) {
     try {
       const players = await listBacklogPlayers();
       const missingHistory = players.filter((player) => force || needsPdgaHistory(player));
-      const missingSocials = players.filter((player) => force || !player.socialsSearched);
-      status.total = missingHistory.length + missingSocials.length;
+      status.total = missingHistory.length;
       for (const player of missingHistory) {
         try {
           status.current = `${player.name} #${player.pdgaNumber}`;
@@ -139,6 +142,11 @@ export async function startBacklogEnrichment(force = false) {
         }
         status.done += 1;
       }
+      const latestPlayers = await listBacklogPlayers();
+      const missingSocials = latestPlayers.filter(
+        (player) => (force || !player.socialsSearched) && playedThisYear(player),
+      );
+      status.total = missingHistory.length + missingSocials.length;
       for (const player of missingSocials) {
         try {
           status.current = `${player.name} #${player.pdgaNumber}`;

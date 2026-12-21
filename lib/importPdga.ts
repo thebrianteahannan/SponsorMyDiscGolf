@@ -20,6 +20,7 @@ export type PdgaLookup = {
   ratingHistory?: RatingHistoryEntry[];
   division: Division | "";
   tournamentsPlayedThisYear: number;
+  tournamentsPlayedPreviousYear?: number;
   upcomingTournaments: Tournament[];
   pastTournaments: PastTournament[];
   accomplishments?: string[];

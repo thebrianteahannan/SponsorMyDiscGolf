@@ -339,6 +339,7 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
   const careerWins = parseNumberField(currentHtml, "career-wins");
   const careerEarnings = parseTextField(currentHtml, "career-earnings");
   const tournamentsPlayedThisYear = new Set(currentResults.map((event) => event.eventId)).size;
+  const tournamentsPlayedPreviousYear = new Set(previousResults.map((event) => event.eventId)).size;
   const pastTournaments = past.map(({ name, date, location, place, tier }) => ({
     name,
     date,
@@ -367,6 +368,7 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
     ratingHistory,
     division: parseBestDivision(currentHtml, classification),
     tournamentsPlayedThisYear,
+    tournamentsPlayedPreviousYear,
     upcomingTournaments: upcoming.map(({ name, date, location }) => ({ name, date, location })),
     pastTournaments,
     accomplishments: buildAccomplishments({

@@ -46,7 +46,11 @@ function profileHtmlUsable(html: string, url = "") {
   const title = (html.match(/<title>([^<]+)/)?.[1] ?? "").trim();
   if (/accounts\/login/i.test(html) && /instagram/i.test(html)) return false;
   if (/instagram\.com\/[^/]+\/embed/i.test(url)) {
-    return html.includes("profile_pic_url") && html.includes("edge_followed_by");
+    const handle = url.split("/").filter(Boolean).at(-2)?.replace(/^@/, "") ?? "";
+    return (
+      (html.includes("profile_pic_url") && html.includes("edge_followed_by")) ||
+      (html.length > 5000 && Boolean(handle) && html.toLowerCase().includes(handle.toLowerCase()))
+    );
   }
   if (/^(error|log in|login|instagram)\b/i.test(title)) return false;
   if (/^facebook\b/i.test(title)) {
@@ -83,10 +87,14 @@ async function fetchHtml(url: string, allowScraper = false) {
   }
   if (profileUsable) return html;
   if (!allowScraper) return "";
+  const scrapeUrl =
+    /instagram\.com/i.test(url) && !/\/embed\/?$/i.test(url)
+      ? `https://www.instagram.com/${url.split("/").filter(Boolean).at(-1)?.replace(/^@/, "")}/embed/`
+      : url;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const pages = await fetchSearchPages([url]);
-    const scraped = pages.get(url) || [...pages.values()][0] || "";
-    if (profileHtmlUsable(scraped, url)) return scraped;
+    const pages = await fetchSearchPages([scrapeUrl]);
+    const scraped = pages.get(scrapeUrl) || [...pages.values()][0] || "";
+    if (profileHtmlUsable(scraped, scrapeUrl)) return scraped;
   }
   return "";
 }
@@ -222,10 +230,7 @@ async function vetCandidate(
   if (!clean) return null;
   const handle = handleFromUrl(clean);
   const aliasMatch = aliasHandles(context).includes(handle.toLowerCase());
-  const html = await fetchHtml(
-    clean,
-    aliasMatch && (network === "facebook" || network === "instagram"),
-  );
+  const html = await fetchHtml(clean, true);
   if (!html || html.length < 500) return null;
   if (network === "tiktok") {
     const uniqueId = html.match(/"uniqueId":"([^"]+)"/)?.[1] ?? "";

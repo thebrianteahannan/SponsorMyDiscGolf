@@ -92,12 +92,20 @@ async function connectPage(port) {
   throw new Error("Chromium opened without a page to fetch.");
 }
 
+function pageStillLoading(html, title) {
+  const heading = `${title ?? ""}`.trim();
+  if (!html || html.length < 800) return true;
+  if (!heading && html.length < 20000) return true;
+  if (heading.includes("Just a moment") || html.includes("Verify you are human")) return true;
+  if (/^(log in|login|log into facebook|facebook|instagram|youtube)\b/i.test(heading)) return true;
+  return false;
+}
+
 async function waitForHtml(client) {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
     const html = await client.evaluate("document.documentElement.outerHTML");
     const title = await client.evaluate("document.title");
-    const challenged = title?.includes("Just a moment") || html?.includes("Verify you are human");
-    if (html && html.length > 800 && !challenged) return html;
+    if (!pageStillLoading(html, title)) return html;
     await sleep(250);
   }
   return (await client.evaluate("document.documentElement.outerHTML")) ?? "";
@@ -121,7 +129,7 @@ export async function fetchPages(urls) {
       "--no-first-run",
       "--no-default-browser-check",
       "--window-size=1200,900",
-      urls[0],
+      "about:blank",
     ],
     { stdio: "ignore", env: { ...process.env, DISPLAY: display } },
   );
@@ -129,9 +137,17 @@ export async function fetchPages(urls) {
   try {
     await waitForPort(port);
     const client = await connectPage(port);
+    await client.send("Network.enable");
     const pages = [];
-    for (const [index, url] of urls.entries()) {
-      if (index > 0) await client.send("Page.navigate", { url });
+    for (const url of urls) {
+      const facebook = /facebook\.com/i.test(url);
+      await client.send("Network.setUserAgentOverride", {
+        userAgent: facebook
+          ? "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+          : "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+      });
+      const target = /instagram\.com\/[^/]+\/?$/i.test(url) ? `${url.replace(/\/$/, "")}/embed/` : url;
+      await client.send("Page.navigate", { url: target });
       pages.push({ url, html: await waitForHtml(client) });
     }
     return pages;

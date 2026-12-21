@@ -2,23 +2,41 @@
 
 import { useEffect, useState } from "react";
 import FormField from "@/components/FormField";
+import { isAdminPdga } from "@/lib/admin";
+import { getCurrentUser } from "@/lib/storage";
+
+type PlayerMatch = {
+  name: string;
+  pdgaNumber: string;
+  hometown: string;
+};
 
 export default function PdgaNumberField({
   value,
   pdgaLoaded,
   onChange,
   onBlur,
+  onPick,
 }: {
   value: string;
   pdgaLoaded: boolean;
   onChange: (value: string) => void;
   onBlur: () => void;
+  onPick?: (pdgaNumber: string) => void;
 }) {
   const pdgaNumber = value.replace(/\D/g, "");
+  const nameQuery = /[a-z]/i.test(value) ? value.trim() : "";
   const [preview, setPreview] = useState("");
+  const [matches, setMatches] = useState<PlayerMatch[]>([]);
+  const [adminPdga, setAdminPdga] = useState("");
+  const adminSearch = isAdminPdga(adminPdga) && nameQuery.length >= 2;
 
   useEffect(() => {
-    if (pdgaNumber.length < 3) {
+    setAdminPdga(getCurrentUser()?.profile.pdgaNumber ?? "");
+  }, []);
+
+  useEffect(() => {
+    if (pdgaNumber.length < 3 || nameQuery) {
       setPreview("");
       return;
     }
@@ -50,7 +68,34 @@ export default function PdgaNumberField({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [pdgaNumber]);
+  }, [pdgaNumber, nameQuery]);
+
+  useEffect(() => {
+    if (!adminSearch) {
+      setMatches([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void fetch(
+        `/api/admin/player-search?q=${encodeURIComponent(nameQuery)}&adminPdga=${encodeURIComponent(adminPdga)}`,
+        { signal: controller.signal },
+      )
+        .then(async (response) => {
+          const data = (await response.json()) as { players?: PlayerMatch[] };
+          if (!controller.signal.aborted) setMatches(data.players ?? []);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setMatches([]);
+        });
+    }, 250);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [adminSearch, nameQuery, adminPdga]);
 
   return (
     <>
@@ -74,6 +119,32 @@ export default function PdgaNumberField({
           ) : null
         }
       />
+      {matches.length ? (
+        <ul className="overflow-hidden rounded-xl border border-line bg-card">
+          {matches.map((player) => (
+            <li key={player.pdgaNumber}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-inset"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(player.pdgaNumber);
+                  setMatches([]);
+                  onPick?.(player.pdgaNumber);
+                }}
+              >
+                <span>{player.name}</span>
+                <span className="text-muted">
+                  {player.hometown} · #{player.pdgaNumber}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {isAdminPdga(adminPdga) && !pdgaNumber ? (
+        <p className="text-sm text-muted">Type a player name to search the backlog.</p>
+      ) : null}
       {preview ? <p className="text-sm text-muted">{preview}</p> : null}
     </>
   );

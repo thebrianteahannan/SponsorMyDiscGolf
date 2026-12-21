@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isAdminPdga } from "@/lib/admin";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
@@ -12,6 +14,7 @@ export default function ProfileDashboard() {
   useBrowserStorage();
   const [user, setUser] = useState<UserAccount | null>(() => getCurrentUser());
   const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
+  const createTestProfile = useSearchParams().get("create") === "1";
 
   useEffect(() => {
     const sync = () => {
@@ -46,6 +49,10 @@ export default function ProfileDashboard() {
         <ProfileForm key="new-profile" />
       </div>
     );
+  }
+
+  if (createTestProfile && isAdminPdga(user.profile.pdgaNumber)) {
+    return <ProfileForm key="admin-create-profile" />;
   }
 
   return (

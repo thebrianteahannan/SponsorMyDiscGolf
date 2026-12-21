@@ -63,6 +63,16 @@ export default function Header() {
           ))}
           {admin ? (
             <Link
+              href="/profile?create=1"
+              className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
+                pathname === "/profile" ? "text-neon" : "text-muted hover:text-neon"
+              }`}
+            >
+              Add player
+            </Link>
+          ) : null}
+          {admin ? (
+            <Link
               href="/admin"
               className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
                 pathname === "/admin" ? "text-neon" : "text-muted hover:text-neon"
@@ -133,6 +143,15 @@ export default function Header() {
                 {link.label}
               </Link>
             ))}
+            {admin ? (
+              <Link
+                href="/profile?create=1"
+                className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
+                onClick={() => setOpen(false)}
+              >
+                Add player
+              </Link>
+            ) : null}
             {admin ? (
               <Link
                 href="/admin"

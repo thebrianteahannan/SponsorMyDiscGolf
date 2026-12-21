@@ -14,6 +14,7 @@ import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { useProfileSocialSearch } from "@/components/useProfileSocialSearch";
 import {
   emailTaken,
+  getCurrentUser,
   registerUser,
   saveUserProfile,
   uniqueSlug,
@@ -31,6 +32,7 @@ import { normalizePaymentMethods } from "@/lib/payments";
 import { applyPdgaLookup, importPdgaProfile } from "@/lib/importPdga";
 import { isPlausibleEmail } from "@/lib/publicEmail";
 import { blankProfile } from "@/lib/blankProfile";
+import { isAdminPdga } from "@/lib/admin";
 
 export default function ProfileForm({ existing }: { existing?: PlayerProfile }) {
   useBrowserStorage();
@@ -53,6 +55,11 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   const lookupFailed = !loadingPdga && Boolean(pdgaMessage) && !pdgaLoaded;
   const showDetails = Boolean(existing) || pdgaLoaded || lookupFailed;
   const socialSearch = useProfileSocialSearch(profile, setProfile, existing);
+  const [adminCreate, setAdminCreate] = useState(false);
+
+  useEffect(() => {
+    setAdminCreate(!existing && isAdminPdga(getCurrentUser()?.profile.pdgaNumber));
+  }, [existing]);
 
   function update<K extends keyof PlayerProfile>(key: K, value: PlayerProfile[K]) {
     setProfile((current) => ({ ...current, [key]: value }));
@@ -174,12 +181,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       setError("Name and hometown are required.");
       return;
     }
-    if (!profile.contactEmail.trim() || !profile.contactEmail.includes("@")) {
+    if (!adminCreate && (!profile.contactEmail.trim() || !profile.contactEmail.includes("@"))) {
       setError("Enter a required contact email.");
       return;
     }
 
-    if (!existing) {
+    if (!existing && !adminCreate) {
       if (password.length < 6) {
         setError("Choose a password with at least 6 characters.");
         return;
@@ -190,7 +197,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       }
     }
 
-    if (!existing && (await emailTaken(profile.contactEmail))) {
+    if (!existing && !adminCreate && (await emailTaken(profile.contactEmail))) {
       setError("An account with that email already exists.");
       return;
     }
@@ -219,6 +226,17 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     try {
       if (existing) {
         await saveUserProfile(nextProfile);
+      } else if (adminCreate) {
+        const response = await fetch("/api/admin/publish-profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            adminPdga: getCurrentUser()?.profile.pdgaNumber,
+            profile: nextProfile,
+          }),
+        });
+        const data = (await response.json()) as { error?: string };
+        if (!response.ok) throw new Error(data.error ?? "Could not add that player.");
       } else {
         await registerUser(nextProfile.contactEmail, password, nextProfile);
       }
@@ -232,12 +250,14 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   return (
     <form onSubmit={handleSubmit} className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <h1 className="font-display text-4xl text-forest-dark">
-        {existing ? "Edit your profile" : "Create your profile"}
+        {existing ? "Edit your profile" : adminCreate ? "Add a player" : "Create your profile"}
       </h1>
       <p className="mt-2 text-muted">
         {existing
           ? "This is the page sponsors will use to decide whether to reach out."
-          : "Creating a profile also creates your login, so you can come back to edit it and read messages."}
+          : adminCreate
+            ? "Search by player name, then save the profile for testing."
+            : "Creating a profile also creates your login, so you can come back to edit it and read messages."}
       </p>
 
       <div className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
@@ -246,6 +266,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           pdgaLoaded={pdgaLoaded}
           onChange={(value) => update("pdgaNumber", value)}
           onBlur={() => void importFromPdga(profile.pdgaNumber)}
+          onPick={(pdgaNumber) => void importFromPdga(pdgaNumber)}
         />
         {loadingPdga ? (
           <DiscLoader message={pdgaMessage} />
@@ -253,7 +274,9 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           <p className="text-sm text-muted">{pdgaMessage}</p>
         ) : (
           <p className="text-sm text-muted">
-            Enter your PDGA number first. We'll fill in as much of the profile as we can.
+            {adminCreate
+              ? "Enter a PDGA number or a player name. We'll fill in as much of the profile as we can."
+              : "Enter your PDGA number first. We'll fill in as much of the profile as we can."}
           </p>
         )}
         {showDetails ? (
@@ -376,24 +399,26 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
           <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
             <h2 className="font-display text-2xl text-forest-dark">
-              {existing ? "Contact email" : "Login"}
+              {existing || adminCreate ? "Contact email" : "Login"}
             </h2>
             <p className="text-sm text-muted">
               {existing
                 ? "Required. Sponsors and your login use this email."
-                : "Required. This email and password are how you log back in to edit your profile."}
+                : adminCreate
+                  ? "Optional for a test profile."
+                  : "Required. This email and password are how you log back in to edit your profile."}
             </p>
             <FormField label="Photo URL" value={profile.photoUrl} onChange={(value) => update("photoUrl", value)} />
             <PhotoPreview key={profile.photoUrl} url={profile.photoUrl} name={profile.name} />
             <FormField
-              label="Contact email, required"
+              label={adminCreate ? "Contact email" : "Contact email, required"}
               type="email"
               value={profile.contactEmail}
               onChange={(value) => {
                 socialSearch.clearSuggestedEmail();
                 update("contactEmail", value);
               }}
-              required
+              required={!adminCreate}
             />
             {socialSearch.suggestedEmail && !profile.contactEmail.trim() ? (
               <div className="rounded-xl bg-inset px-3 py-2">
@@ -418,7 +443,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
                 </div>
               </div>
             ) : null}
-            {existing ? null : (
+            {existing || adminCreate ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
                   label="Password, required"
@@ -444,7 +469,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
             disabled={pending}
             className="mt-6 rounded-full bg-neon px-5 py-3 font-sport text-sm font-bold uppercase tracking-[0.12em] text-desk hover:bg-[#6bff92]"
           >
-            {pending ? "Saving…" : existing ? "Save profile" : "Create profile and login"}
+            {pending ? "Saving…" : existing ? "Save profile" : adminCreate ? "Add player" : "Create profile and login"}
           </button>
         </>
       ) : null}

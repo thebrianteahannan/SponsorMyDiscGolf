@@ -140,6 +140,11 @@ export default function SocialDiscovery({
                 }}
                 placeholder={index === 0 ? "e.g. Ace" : "e.g. another nickname"}
                 aria-label={`Nickname, alias, or username ${index + 1}`}
+                name={`nickname-${index + 1}`}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
               />
             ))}
           </div>
@@ -180,6 +185,11 @@ export default function SocialDiscovery({
               }}
               placeholder={index === 0 ? "e.g. Ace" : "e.g. another nickname"}
               aria-label={`Nickname, alias, or username ${index + 1}`}
+              name={`alias-${index + 1}`}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
             />
           ))}
           <div className="flex flex-wrap gap-2">

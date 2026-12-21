@@ -230,7 +230,10 @@ async function vetCandidate(
   if (!clean) return null;
   const handle = handleFromUrl(clean);
   const aliasMatch = aliasHandles(context).includes(handle.toLowerCase());
-  const html = await fetchHtml(clean, true);
+  const html = await fetchHtml(
+    clean,
+    aliasMatch || network === "youtube" || network === "tiktok",
+  );
   if (!html || html.length < 500) return null;
   if (network === "tiktok") {
     const uniqueId = html.match(/"uniqueId":"([^"]+)"/)?.[1] ?? "";

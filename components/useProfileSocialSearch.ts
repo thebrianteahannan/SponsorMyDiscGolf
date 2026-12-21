@@ -118,7 +118,6 @@ export function useProfileSocialSearch(
       });
     } catch {
       if (lastSocialSearch.current !== token) return;
-      if (!keepExisting) setSuggestions([]);
       setAskForAliases(true);
     } finally {
       if (lastSocialSearch.current === token) setSearchingSocials(false);

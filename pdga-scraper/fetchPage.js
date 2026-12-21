@@ -101,11 +101,15 @@ function pageStillLoading(html, title) {
   return false;
 }
 
-async function waitForHtml(client) {
+async function waitForHtml(client, url = "") {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const html = await client.evaluate("document.documentElement.outerHTML");
-    const title = await client.evaluate("document.title");
+    const title = `${(await client.evaluate("document.title")) ?? ""}`.trim();
     if (!pageStillLoading(html, title)) return html;
+    const facebookWall = /facebook\.com/i.test(url) && /^(facebook|log in|login|log into facebook)\b/i.test(title);
+    if (attempt >= 8 && (facebookWall || /^(log in|login|log into facebook)\b/i.test(title))) {
+      return html ?? "";
+    }
     await sleep(250);
   }
   return (await client.evaluate("document.documentElement.outerHTML")) ?? "";
@@ -148,7 +152,7 @@ export async function fetchPages(urls) {
       });
       const target = /instagram\.com\/[^/]+\/?$/i.test(url) ? `${url.replace(/\/$/, "")}/embed/` : url;
       await client.send("Page.navigate", { url: target });
-      pages.push({ url, html: await waitForHtml(client) });
+      pages.push({ url, html: await waitForHtml(client, url) });
     }
     return pages;
   } finally {

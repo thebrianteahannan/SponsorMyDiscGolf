@@ -1,6 +1,8 @@
 import Link from "next/link";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
+import { formatFollowers } from "@/lib/format";
+import { totalFollowers } from "@/lib/sponsorScore";
 import type { PlayerProfile } from "@/lib/types";
 
 export default function PlayerCard({ player, rank }: { player: PlayerProfile; rank?: number }) {
@@ -38,6 +40,9 @@ export default function PlayerCard({ player, rank }: { player: PlayerProfile; ra
             {player.upcomingTournaments[0]
               ? ` · Next: ${player.upcomingTournaments[0].name}`
               : ""}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {formatFollowers(totalFollowers(player))} followers
           </p>
         </div>
       </div>

@@ -133,7 +133,17 @@ textarea::placeholder {
 .us-coverage-map .borders {
   fill: none;
   pointer-events: none;
-  stroke: rgba(215, 222, 234, 0.45);
+  stroke: rgba(244, 241, 234, 0.22);
+}
+
+.us-coverage-map path,
+.us-coverage-map circle {
+  transition: fill 160ms ease, stroke 160ms ease;
+}
+
+.us-coverage-map path:hover,
+.us-coverage-map circle:hover {
+  filter: brightness(1.18);
 }
 
 .us-coverage-map .dccircle {
@@ -142,15 +152,14 @@ textarea::placeholder {
 
 .us-coverage-map .state-count-label,
 .us-coverage-map .state-update-label {
-  fill: #f4f7fb;
+  fill: #f4f1ea;
   font-size: 9px;
   font-weight: 700;
   paint-order: stroke;
-  stroke: rgba(8, 12, 18, 0.85);
-  stroke-width: 2.5px;
+  stroke: rgba(7, 9, 14, 0.72);
+  stroke-width: 2.2px;
 }
 
 .us-coverage-map .state-update-label {
-  fill: #3dff6e;
   font-size: 11px;
 }

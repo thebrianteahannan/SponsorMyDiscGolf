@@ -16,10 +16,10 @@ export type StateCoverage = {
 const STATE_CODES = new Set(US_STATES.map((state) => state.abbr.toLowerCase()));
 
 function fillFor(state: StateCoverage) {
-  if (!state.loaded) return "#10151f";
-  if (!state.pdgaReady) return "#3d4a3a";
-  if (state.pdgaReady === state.loaded && state.socialReady === state.loaded) return "#3dff6e";
-  return "#c6a36a";
+  if (!state.loaded) return "#141b27";
+  if (!state.pdgaReady) return "#1c3330";
+  if (state.pdgaReady === state.loaded && state.socialReady === state.loaded) return "#1f6a45";
+  return "#4a3c28";
 }
 
 function statsFor(abbr: string, coverage: StateCoverage[]): StateCoverage {
@@ -55,6 +55,7 @@ function labelState(host: HTMLDivElement, abbr: string, lines: string[], updatin
     tspan.setAttribute("x", String(x));
     tspan.setAttribute("dy", index === 0 ? "0" : "1.1em");
     tspan.textContent = line;
+    if (updating && index === 0) tspan.setAttribute("fill", "#3dff6e");
     text.appendChild(tspan);
   });
   svg.appendChild(text);
@@ -93,8 +94,8 @@ function paintMap(host: HTMLDivElement, coverage: StateCoverage[], selected: str
     shape.setAttribute("aria-label", `${stats.name}: ${stats.loaded} of ${stats.members} loaded`);
     shape.setAttribute("title", `${stats.name}: ${stats.loaded} of ${stats.members} loaded`);
     shape.style.fill = fillFor(stats);
-    shape.style.stroke = selected === stats.abbr ? "#3dff6e" : "#d7deea";
-    shape.style.strokeWidth = selected === stats.abbr ? "2.4" : "0.8";
+    shape.style.stroke = selected === stats.abbr ? "#3dff6e" : "rgba(244, 241, 234, 0.28)";
+    shape.style.strokeWidth = selected === stats.abbr ? "2.2" : "0.7";
     shape.style.cursor = "pointer";
   });
 }
@@ -172,8 +173,8 @@ export default function UsCoverageMap({
         {loaded.toLocaleString()} players loaded · {percent(loaded, members)} of 2025 members
       </p>
       <p className="mt-2 text-xs text-muted">
-        Dark green means players are loaded from 2026 results. Gold means PDGA history is loaded. Bright green means those
-        players also have a social search.
+        Slate means players are loaded from 2026 results. Bronze means PDGA history is loaded. Green means those players
+        also have a social search.
       </p>
     </div>
   );

@@ -185,6 +185,11 @@ export default function AdminPlayers() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <h1 className="font-display text-4xl text-forest-dark">Admin players</h1>
+      <p className="mt-3 text-sm">
+        <Link href="/admin/socials" className="text-forest hover:text-neon">
+          Find popular social golfers
+        </Link>
+      </p>
       <p className="mt-3 text-sm text-muted">
         {enrich.running
           ? `Updating backlog: ${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}${enrich.message ? ` · ${enrich.message}` : ""}`

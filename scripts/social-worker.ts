@@ -1,5 +1,7 @@
 import { searchAndSaveSocials } from "../lib/enrichBacklog";
 import { getBacklogPlayer } from "../lib/playerBacklog";
+import { runSocialFind } from "../lib/socialFind";
+import { readSocialFindCatalog, writeSocialFindCatalog } from "../lib/socialFindStore";
 import { supabaseRest } from "../lib/supabaseRest";
 
 const pdgaNumber = (process.env.SOCIAL_WORKER_PDGA ?? "90265").replace(/\D/g, "");
@@ -7,6 +9,7 @@ const recheckMs = Number(process.env.SOCIAL_WORKER_RECHECK_MS ?? 30 * 60 * 1000)
 
 type SocialJob = {
   id: string;
+  kind?: string;
   payload?: { pdgaNumber?: string };
 };
 
@@ -24,7 +27,7 @@ async function updateJob(id: string, patch: Record<string, unknown>) {
 
 async function claimSocialJob() {
   const queued = await supabaseRest<SocialJob[]>(
-    "/rest/v1/scraper_jobs?status=eq.queued&kind=eq.socials&order=created_at.asc&limit=1&select=*",
+    "/rest/v1/scraper_jobs?status=eq.queued&kind=in.(socials,social-discover)&order=created_at.asc&limit=1&select=*",
   );
   const job = queued[0];
   if (!job) return null;
@@ -35,7 +38,7 @@ async function claimSocialJob() {
       headers: { Prefer: "return=representation" },
       body: JSON.stringify({
         status: "running",
-        message: "Searching social accounts…",
+        message: job.kind === "social-discover" ? "Finding popular disc golf socials…" : "Searching social accounts…",
         updated_at: new Date().toISOString(),
       }),
     },
@@ -44,6 +47,30 @@ async function claimSocialJob() {
 }
 
 async function runSocialJob(job: SocialJob) {
+  if (job.kind === "social-discover") {
+    try {
+      console.log("Finding popular disc golf social accounts…");
+      const accounts = await runSocialFind();
+      await updateJob(job.id, {
+        status: "done",
+        message: `Found ${accounts.length} social accounts.`,
+        result: { count: accounts.length },
+        error: null,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Social discovery failed.";
+      const catalog = await readSocialFindCatalog().catch(() => null);
+      await writeSocialFindCatalog({
+        running: false,
+        message,
+        updatedAt: new Date().toISOString(),
+        accounts: catalog?.accounts ?? [],
+      }).catch(() => undefined);
+      await updateJob(job.id, { status: "error", message, error: message });
+    }
+    return;
+  }
+
   const number = String(job.payload?.pdgaNumber || "").replace(/\D/g, "");
   try {
     const player = number ? await getBacklogPlayer(number) : null;

@@ -403,6 +403,28 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
   return saved;
 }
 
+export async function attachPlayerSocial(
+  pdgaNumber: string,
+  network: keyof SocialLinks,
+  url: string,
+  followers: number,
+) {
+  const current = await getBacklogPlayer(pdgaNumber);
+  if (!current || network === "website" || !url.trim()) return current;
+  const socials = { ...EMPTY_SOCIALS, ...(current.socials ?? {}) };
+  const socialFollowers = { ...EMPTY_FOLLOWERS, ...(current.socialFollowers ?? {}) };
+  if (!socials[network]?.trim()) socials[network] = url.trim();
+  socialFollowers[network] = Math.max(socialFollowers[network] ?? 0, followers || 0);
+  const saved: BacklogPlayer = {
+    ...current,
+    socials,
+    socialFollowers,
+    updatedAt: new Date().toISOString(),
+  };
+  await writePlayer(saved, current.userId);
+  return saved;
+}
+
 export async function savePlayerSocials(
   pdgaNumber: string,
   socials: SocialLinks,

@@ -62,14 +62,24 @@ export default function Header() {
             </Link>
           ))}
           {admin ? (
-            <Link
-              href="/admin"
-              className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
-                pathname === "/admin" ? "text-neon" : "text-muted hover:text-neon"
-              }`}
-            >
-              Admin
-            </Link>
+            <>
+              <Link
+                href="/admin"
+                className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
+                  pathname === "/admin" ? "text-neon" : "text-muted hover:text-neon"
+                }`}
+              >
+                Admin
+              </Link>
+              <Link
+                href="/admin/socials"
+                className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
+                  pathname === "/admin/socials" ? "text-neon" : "text-muted hover:text-neon"
+                }`}
+              >
+                Socials
+              </Link>
+            </>
           ) : null}
           {user ? (
             <>
@@ -134,13 +144,22 @@ export default function Header() {
               </Link>
             ))}
             {admin ? (
-              <Link
-                href="/admin"
-                className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
-                onClick={() => setOpen(false)}
-              >
-                Admin
-              </Link>
+              <>
+                <Link
+                  href="/admin"
+                  className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
+                  onClick={() => setOpen(false)}
+                >
+                  Admin
+                </Link>
+                <Link
+                  href="/admin/socials"
+                  className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
+                  onClick={() => setOpen(false)}
+                >
+                  Socials
+                </Link>
+              </>
             ) : null}
             {user ? (
               <>

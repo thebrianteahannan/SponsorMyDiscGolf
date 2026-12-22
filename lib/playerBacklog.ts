@@ -9,7 +9,7 @@ import {
 import type { PdgaLookup } from "@/lib/importPdga";
 import { backlogToRow, rowToBacklog, type PlayerRow } from "@/lib/playerMap";
 import { supabaseRest } from "@/lib/supabaseRest";
-import { stateFromHometown } from "@/lib/usStates";
+import { stateByAbbr, stateFromHometown } from "@/lib/usStates";
 
 export type BacklogPlayer = PdgaLookup & {
   pdgaNumber: string;
@@ -127,8 +127,106 @@ export async function searchBacklogPlayers(state: string, query: string) {
     .filter((player) => player.name && (!state || stateFromHometown(player.hometown) === state));
 }
 
+type StateListRow = {
+  pdga_number: string;
+  slug: string;
+  has_profile: boolean;
+  socials_searched: boolean;
+  name: string | null;
+  hometown: string | null;
+  rating: string | null;
+  highestRating: string | null;
+  division: string | null;
+  bio: string | null;
+  photoUrl: string | null;
+  tournamentsPlayedThisYear: string | null;
+  upcomingTournaments: BacklogPlayer["upcomingTournaments"] | null;
+  pastTournaments: BacklogPlayer["pastTournaments"] | null;
+  socials: SocialLinks | null;
+  socialFollowers: SocialFollowers | null;
+};
+
+const STATE_LIST_SELECT =
+  "pdga_number,slug,has_profile,socials_searched,name:data->>name,hometown:data->>hometown,rating:data->>rating,highestRating:data->>highestRating,division:data->>division,bio:data->>bio,photoUrl:data->>photoUrl,tournamentsPlayedThisYear:data->>tournamentsPlayedThisYear,upcomingTournaments:data->upcomingTournaments,pastTournaments:data->pastTournaments,socials:data->socials,socialFollowers:data->socialFollowers";
+
+function stateListPlayer(row: StateListRow): BacklogPlayer {
+  return {
+    pdgaNumber: row.pdga_number,
+    slug: row.slug,
+    name: row.name ?? "",
+    hometown: row.hometown ?? "",
+    rating: Number(row.rating) || 0,
+    highestRating: Number(row.highestRating) || undefined,
+    division: row.division ?? "",
+    bio: row.bio ?? "",
+    photoUrl: row.photoUrl ?? "",
+    tournamentsPlayedThisYear: Number(row.tournamentsPlayedThisYear) || 0,
+    upcomingTournaments: row.upcomingTournaments ?? [],
+    pastTournaments: row.pastTournaments ?? [],
+    socials: row.socials ?? undefined,
+    socialFollowers: row.socialFollowers ?? undefined,
+    socialsSearched: row.socials_searched,
+    hasProfile: row.has_profile,
+    complete: false,
+    updatedAt: "",
+  };
+}
+
+export async function listStatePlayers(state: string) {
+  const meta = stateByAbbr(state);
+  const name = meta?.name ?? state;
+  const filter =
+    `or=(data->>hometown.ilike.${encodeURIComponent(`*${state}`)},` +
+    `data->>hometown.ilike.${encodeURIComponent(`*${name}`)})`;
+  const rows: StateListRow[] = [];
+  for (let offset = 0; offset < 8000; offset += 3000) {
+    const pages = await Promise.all(
+      [0, 1000, 2000].map((step) =>
+        supabaseRest<StateListRow[]>(
+          `/rest/v1/players?select=${STATE_LIST_SELECT}&${filter}&order=pdga_number.asc&limit=1000&offset=${offset + step}`,
+        ),
+      ),
+    );
+    let done = false;
+    for (const page of pages) {
+      rows.push(...(page ?? []));
+      if (!page || page.length < 1000) done = true;
+    }
+    if (done) break;
+  }
+  return rows
+    .map(stateListPlayer)
+    .filter((player) => player.name && stateFromHometown(player.hometown) === state);
+}
+
+let rankCache: { at: number; players: BacklogPlayer[] } | null = null;
+
+export async function listAllRankPlayers() {
+  if (rankCache && Date.now() - rankCache.at < 15000) return rankCache.players;
+  const rows: StateListRow[] = [];
+  for (let offset = 0; offset < 100000; offset += 10000) {
+    const pages = await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        supabaseRest<StateListRow[]>(
+          `/rest/v1/players?select=${STATE_LIST_SELECT}&order=pdga_number.asc&limit=1000&offset=${offset + index * 1000}`,
+        ),
+      ),
+    );
+    let done = false;
+    for (const page of pages) {
+      rows.push(...(page ?? []));
+      if (!page || page.length < 1000) done = true;
+    }
+    if (done) break;
+  }
+  const players = rows.map(stateListPlayer).filter((player) => player.name);
+  rankCache = { at: Date.now(), players };
+  return players;
+}
+
 export async function listBacklogPlayersForState(state: string, query = "") {
   if (query.trim()) return searchBacklogPlayers(state, query);
+  if (state) return listStatePlayers(state);
   const needle = query.trim().toLowerCase();
   const rows = await listCoveragePlayers();
   const ids = rows
@@ -197,7 +295,15 @@ export async function saveQuickPlayer(incoming: {
 }
 
 export async function listPublicPlayers() {
-  return (await listBacklogPlayers()).filter((player) => player.hasProfile);
+  const rows: PlayerRow[] = [];
+  for (let offset = 0; offset < 100000; offset += 1000) {
+    const page = await supabaseRest<PlayerRow[]>(
+      `/rest/v1/players?has_profile=eq.true&select=*&order=pdga_number.asc&limit=1000&offset=${offset}`,
+    );
+    rows.push(...(page ?? []));
+    if (!page || page.length < 1000) break;
+  }
+  return rows.map(rowToBacklog).filter((player) => player.name && player.hasProfile);
 }
 
 export async function saveBacklogPlayer(

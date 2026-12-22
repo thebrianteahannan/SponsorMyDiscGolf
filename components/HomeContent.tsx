@@ -177,15 +177,11 @@ export default function HomeContent() {
         </div>
         {spotlight ? (
           <p className="mt-4 text-sm text-muted">
-            Players list the support they want, including{" "}
-            {spotlight.sponsorshipInterests
-              .map((interest) =>
-                interest === "other" && spotlight.sponsorshipOther?.trim()
-                  ? spotlight.sponsorshipOther.trim()
-                  : interestLabel(interest),
-              )
-              .join(", ")}
-            .
+            {spotlight.sponsorshipInterests.length
+              ? `Players can mark current sponsors, including ${spotlight.sponsorshipInterests
+                  .map((interest) => interestLabel(interest))
+                  .join(", ")}.`
+              : "Players can mark which items already have a sponsor, so new sponsors can see what is still open."}
           </p>
         ) : null}
       </section>

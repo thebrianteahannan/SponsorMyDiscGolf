@@ -14,7 +14,6 @@ import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { useProfileSocialSearch } from "@/components/useProfileSocialSearch";
 import { emailTaken, registerUser, saveUserProfile, uniqueSlug } from "@/lib/storage";
 import {
-  SPONSORSHIP_INTERESTS,
   type PlayerProfile,
   type SocialLinks,
   type SponsorshipInterest,
@@ -24,13 +23,21 @@ import { interestLabel } from "@/lib/format";
 import { filledPaymentMethods, normalizePaymentMethods } from "@/lib/payments";
 import { applyPdgaLookup, importPdgaProfile } from "@/lib/importPdga";
 import { isPlausibleEmail } from "@/lib/publicEmail";
-import { blankProfile } from "@/lib/blankProfile";
+import {
+  blankProfile,
+  normalizeSponsorshipInterests,
+  sponsorshipInterestsFor,
+} from "@/lib/blankProfile";
 export default function ProfileForm({ existing }: { existing?: PlayerProfile }) {
   useBrowserStorage();
   const router = useRouter();
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     const base = existing ?? blankProfile();
-    return { ...base, paymentMethods: normalizePaymentMethods(base.paymentMethods) };
+    return {
+      ...base,
+      paymentMethods: normalizePaymentMethods(base.paymentMethods),
+      sponsorshipInterests: normalizeSponsorshipInterests(base.sponsorshipInterests, base.division),
+    };
   });
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -170,6 +177,15 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     return () => timers.forEach((timer) => timer && window.clearTimeout(timer));
   }, [profile.socials.instagram, profile.socials.youtube, profile.socials.tiktok, profile.socials.facebook]);
 
+  useEffect(() => {
+    setProfile((current) => {
+      const allowed = sponsorshipInterestsFor(current.division);
+      const next = current.sponsorshipInterests.filter((interest) => allowed.includes(interest));
+      if (next.join() === current.sponsorshipInterests.join()) return current;
+      return { ...current, sponsorshipInterests: next };
+    });
+  }, [profile.division]);
+
   function toggleInterest(interest: SponsorshipInterest) {
     setProfile((current) => {
       const selected = current.sponsorshipInterests.includes(interest)
@@ -219,9 +235,8 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       ),
       pastTournaments: (profile.pastTournaments ?? []).filter((item) => item.name.trim() && item.date),
       accomplishments: profile.accomplishments,
-      sponsorshipOther: profile.sponsorshipInterests.includes("other")
-        ? (profile.sponsorshipOther ?? "").trim()
-        : "",
+      sponsorshipInterests: normalizeSponsorshipInterests(profile.sponsorshipInterests, profile.division),
+      sponsorshipOther: "",
       paymentMethods: normalizePaymentMethods(profile.paymentMethods),
       isUserProfile: true,
     };
@@ -299,6 +314,30 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
       {showDetails ? <PdgaStatsCard profile={profile} /> : null}
 
+      {showDetails ? (
+        <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
+          <h2 className="font-display text-2xl text-forest-dark">Already sponsored</h2>
+          <p className="text-sm text-muted">
+            Check anything a sponsor already provides. Sponsors can see what is still open.
+          </p>
+          <fieldset>
+            <legend className="text-sm">Already sponsored items</legend>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {sponsorshipInterestsFor(profile.division).map((interest) => (
+                <label key={interest} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={profile.sponsorshipInterests.includes(interest)}
+                    onChange={() => toggleInterest(interest)}
+                  />
+                  {interestLabel(interest)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </section>
+      ) : null}
+
       {showDetails && pdgaLoaded ? (
         <PdgaResultSections
           profile={profile}
@@ -354,32 +393,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               }
               onSkipAliases={socialSearch.skipAliases}
             />
-            {existing ? (
-              <fieldset>
-                <legend className="text-sm">Sponsorship interests</legend>
-                <div className="mt-2 flex flex-wrap gap-3">
-                  {SPONSORSHIP_INTERESTS.map((interest) => (
-                    <label key={interest} className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={profile.sponsorshipInterests.includes(interest)}
-                        onChange={() => toggleInterest(interest)}
-                      />
-                      {interestLabel(interest)}
-                    </label>
-                  ))}
-                </div>
-                {profile.sponsorshipInterests.includes("other") ? (
-                  <input
-                    aria-label="Other sponsorship interest"
-                    className="mt-3 w-full rounded-lg border border-line bg-inset px-3 py-2"
-                    value={profile.sponsorshipOther ?? ""}
-                    onChange={(event) => update("sponsorshipOther", event.target.value)}
-                    placeholder="What else are you looking for?"
-                  />
-                ) : null}
-              </fieldset>
-            ) : null}
           </section>
 
           <div className="mt-6">

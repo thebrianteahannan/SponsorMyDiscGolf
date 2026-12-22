@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import DiscLoader from "@/components/DiscLoader";
 import PlayerCard from "@/components/PlayerCard";
 import UsCoverageMap, { type StateCoverage } from "@/components/UsCoverageMap";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
@@ -50,17 +51,22 @@ export default function AdminPlayers() {
   const [socials, setSocials] = useState<SocialLinks>({ ...EMPTY_SOCIALS });
   const [message, setMessage] = useState("");
   const [searching, setSearching] = useState(false);
+  const [loadingCoverage, setLoadingCoverage] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchRanks, setSearchRanks] = useState<Record<string, number>>({});
   const loadId = useRef(0);
   const ranked = useMemo(
     () => sortPlayers(filterPlayers(players, { ...filters, query: "" }), sortBy),
     [players, filters, sortBy],
   );
   const ranks = useMemo(() => {
+    if (!filters.state && filters.query.trim()) {
+      return new Map(Object.entries(searchRanks));
+    }
     const next = new Map<string, number>();
     ranked.forEach((player, index) => next.set(player.slug, index + 1));
     return next;
-  }, [ranked]);
+  }, [ranked, filters.state, filters.query, searchRanks]);
   const results = useMemo(
     () => (filters.query.trim() ? sortPlayers(filterPlayers(players, filters), sortBy) : ranked),
     [players, filters, sortBy, ranked],
@@ -82,23 +88,34 @@ export default function AdminPlayers() {
     const id = ++loadId.current;
     const params = new URLSearchParams({ adminPdga });
     if (filters.state) params.set("state", filters.state);
-    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    else if (searchQuery.trim()) {
+      params.set("q", searchQuery.trim());
+      params.set("sort", sortBy);
+      if (filters.city) params.set("city", filters.city);
+      if (filters.division) params.set("division", filters.division);
+      if (filters.minTournaments) params.set("minTournaments", filters.minTournaments);
+    }
     setSearching(Boolean(filters.state || searchQuery.trim()));
+    if (filters.state || searchQuery.trim()) setPlayers([]);
     const response = await fetch(`/api/admin/players?${params.toString()}`);
     const data = (await response.json()) as {
       players?: PlayerProfile[];
+      ranks?: Record<string, number>;
       playerCount?: number;
       enrich?: EnrichStatus;
       coverage?: StateCoverage[];
       error?: string;
     };
+    if (data.coverage) setCoverage(data.coverage);
+    if (data.playerCount !== undefined) setPlayerCount(data.playerCount);
+    if (data.coverage) setLoadingCoverage(false);
     if (id !== loadId.current) return;
     if (!response.ok) throw new Error(data.error ?? "Could not load admin players.");
     setPlayers(data.players ?? []);
-    if (data.playerCount !== undefined) setPlayerCount(data.playerCount);
+    setSearchRanks(data.ranks ?? {});
     setEnrich(data.enrich ?? {});
-    if (data.coverage) setCoverage(data.coverage);
     setSearching(false);
+    setLoadingCoverage(false);
   }
 
   useEffect(() => {
@@ -110,9 +127,10 @@ export default function AdminPlayers() {
     if (!isAdminPdga(adminPdga)) return;
     void loadPlayers().catch((error) => {
       setSearching(false);
+      setLoadingCoverage(false);
       setMessage(error instanceof Error ? error.message : "Could not load players.");
     });
-  }, [adminPdga, filters.state, searchQuery]);
+  }, [adminPdga, filters.state, filters.state ? "" : searchQuery, filters.state ? "" : sortBy, filters.state ? "" : filters.city, filters.state ? "" : filters.division, filters.state ? "" : filters.minTournaments]);
 
   useEffect(() => {
     if (!enrich.running) return;
@@ -195,6 +213,7 @@ export default function AdminPlayers() {
         Quick load 2026 players
       </button>
 
+      {loadingCoverage ? <DiscLoader message="Loading state coverage…" /> : null}
       <UsCoverageMap
         coverage={coverage}
         selected={filters.state}
@@ -390,8 +409,11 @@ export default function AdminPlayers() {
             : "Select a state on the map to list its players."}
         {results.length > 80 ? " · showing the first 80. Search to narrow the list." : ""}
       </p>
+      {searching ? (
+        <DiscLoader message={filters.state ? `Loading ${filters.state} players…` : "Searching players…"} />
+      ) : null}
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {results.slice(0, 80).map((player) => (
+        {searching ? null : results.slice(0, 80).map((player) => (
           <div key={player.slug} className="space-y-2">
             <PlayerCard player={player} rank={ranks.get(player.slug)} />
             <button

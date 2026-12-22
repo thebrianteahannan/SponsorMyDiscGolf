@@ -8,9 +8,26 @@ export function formatDate(value: string) {
   });
 }
 
+const INTEREST_LABELS: Record<string, string> = {
+  discbags: "Disc bags",
+  towels: "Towels",
+  sandbags: "Sand bags",
+  shoes: "Shoes",
+  shirts: "Shirts",
+  shorts: "Shorts",
+  skirts: "Skirts",
+  pants: "Pants",
+  socks: "Socks",
+  minis: "Minis",
+  discs: "Discs",
+  gas: "Gas",
+  carmaintenance: "Car Maintenance",
+  hotel: "Hotel / Airbnb",
+  registrationfees: "Registration Fees",
+};
+
 export function interestLabel(value: string) {
-  if (value === "tourneyfees") return "Tourney Fees";
-  return value.charAt(0).toUpperCase() + value.slice(1);
+  return INTEREST_LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 export function formatFollowers(value: number) {

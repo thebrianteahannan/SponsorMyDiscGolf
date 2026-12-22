@@ -11,12 +11,21 @@ export const DIVISIONS = [
 ] as const;
 
 export const SPONSORSHIP_INTERESTS = [
+  "discbags",
+  "towels",
+  "sandbags",
+  "shoes",
+  "shirts",
+  "shorts",
+  "skirts",
+  "pants",
+  "socks",
+  "minis",
   "discs",
-  "apparel",
-  "travel",
-  "cash",
-  "tourneyfees",
-  "other",
+  "gas",
+  "carmaintenance",
+  "hotel",
+  "registrationfees",
 ] as const;
 
 export const PAYMENT_METHODS = ["venmo", "paypal", "cashapp", "zelle"] as const;

@@ -1,11 +1,65 @@
 import { searchAndSaveSocials } from "../lib/enrichBacklog";
 import { getBacklogPlayer } from "../lib/playerBacklog";
+import { supabaseRest } from "../lib/supabaseRest";
 
 const pdgaNumber = (process.env.SOCIAL_WORKER_PDGA ?? "90265").replace(/\D/g, "");
 const recheckMs = Number(process.env.SOCIAL_WORKER_RECHECK_MS ?? 30 * 60 * 1000);
 
+type SocialJob = {
+  id: string;
+  payload?: { pdgaNumber?: string };
+};
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function updateJob(id: string, patch: Record<string, unknown>) {
+  await supabaseRest(`/rest/v1/scraper_jobs?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+  });
+}
+
+async function claimSocialJob() {
+  const queued = await supabaseRest<SocialJob[]>(
+    "/rest/v1/scraper_jobs?status=eq.queued&kind=eq.socials&order=created_at.asc&limit=1&select=*",
+  );
+  const job = queued[0];
+  if (!job) return null;
+  const claimed = await supabaseRest<SocialJob[]>(
+    `/rest/v1/scraper_jobs?id=eq.${encodeURIComponent(job.id)}&status=eq.queued`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        status: "running",
+        message: "Searching social accounts…",
+        updated_at: new Date().toISOString(),
+      }),
+    },
+  );
+  return claimed[0] ?? null;
+}
+
+async function runSocialJob(job: SocialJob) {
+  const number = String(job.payload?.pdgaNumber || "").replace(/\D/g, "");
+  try {
+    const player = number ? await getBacklogPlayer(number) : null;
+    if (!player) throw new Error("That player is not in the backlog.");
+    console.log(`Searching socials for ${player.name} #${player.pdgaNumber}…`);
+    const saved = await searchAndSaveSocials(player.pdgaNumber, player.name, player.hometown, true);
+    await updateJob(job.id, {
+      status: "done",
+      message: "Social search finished.",
+      result: { pdgaNumber: player.pdgaNumber, socials: saved.socials, socialFollowers: saved.followers },
+      error: null,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Social search failed.";
+    await updateJob(job.id, { status: "error", message, error: message });
+  }
 }
 
 async function runOnce() {
@@ -38,13 +92,22 @@ async function runOnce() {
 
 async function main() {
   console.log(`Social worker watching PDGA #${pdgaNumber}.`);
+  let nextOwnCheck = 0;
   for (;;) {
     try {
-      await runOnce();
+      const job = await claimSocialJob();
+      if (job) {
+        await runSocialJob(job);
+        continue;
+      }
+      if (Date.now() >= nextOwnCheck) {
+        await runOnce();
+        nextOwnCheck = Date.now() + recheckMs;
+      }
     } catch (error) {
       console.error(error instanceof Error ? error.message : error);
     }
-    await sleep(recheckMs);
+    await sleep(2000);
   }
 }
 

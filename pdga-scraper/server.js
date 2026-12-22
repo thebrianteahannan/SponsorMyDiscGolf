@@ -41,7 +41,7 @@ async function updateJob(id, patch) {
 
 async function claimJob() {
   const queued = await supabaseRest(
-    "/rest/v1/scraper_jobs?status=eq.queued&order=created_at.asc&limit=1&select=*",
+    "/rest/v1/scraper_jobs?status=eq.queued&kind=in.(preview,pdga,directory,fetch)&order=created_at.asc&limit=1&select=*",
   );
   const job = queued[0];
   if (!job) return null;

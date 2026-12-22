@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { saveInquiry } from "@/lib/storage";
+import { sponsorshipInterestsFor } from "@/lib/blankProfile";
 import { SPONSORSHIP_INTERESTS, type PlayerProfile } from "@/lib/types";
 import { interestLabel } from "@/lib/format";
 
@@ -78,7 +79,7 @@ export default function ContactForm({ player }: { player: PlayerProfile }) {
           Offer type
           <select name="offerType" className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2" defaultValue="general">
             <option value="general">General inquiry</option>
-            {SPONSORSHIP_INTERESTS.map((interest) => (
+            {sponsorshipInterestsFor(player.division).map((interest) => (
               <option key={interest} value={interest}>
                 {interestLabel(interest)}
               </option>

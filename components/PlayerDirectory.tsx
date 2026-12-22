@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import DiscLoader from "@/components/DiscLoader";
 import PlayerCard from "@/components/PlayerCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { filterPlayers } from "@/lib/storage";
@@ -10,15 +11,23 @@ export default function PlayerDirectory() {
   useBrowserStorage();
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const results = useMemo(() => filterPlayers(players, filters), [players, filters]);
 
   useEffect(() => {
     void fetch("/api/players")
       .then(async (response) => {
-        const data = (await response.json()) as { players?: PlayerProfile[] };
+        const data = (await response.json()) as { players?: PlayerProfile[]; error?: string };
+        if (!response.ok) throw new Error(data.error ?? "Could not load players.");
         setPlayers(data.players ?? []);
+        setError("");
       })
-      .catch(() => setPlayers([]));
+      .catch((loadError) => {
+        setPlayers([]);
+        setError(loadError instanceof Error ? loadError.message : "Could not load players.");
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   function update<K extends keyof PlayerFilters>(key: K, value: PlayerFilters[K]) {
@@ -89,19 +98,25 @@ export default function PlayerDirectory() {
         </label>
       </form>
 
-      <p className="mt-6 text-sm text-muted">
-        {results.length} {results.length === 1 ? "player" : "players"}
-      </p>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {results.map((player) => (
-          <PlayerCard key={player.slug} player={player} />
-        ))}
-      </div>
-      {results.length === 0 ? (
-        <p className="mt-8 rounded-2xl border border-line bg-card p-6 text-muted">
-          No players match those filters.
-        </p>
-      ) : null}
+      {loading ? <DiscLoader message="Loading players…" /> : null}
+      {error ? <p className="mt-6 text-sm text-[#ff8f8f]">{error}</p> : null}
+      {loading ? null : (
+        <>
+          <p className="mt-6 text-sm text-muted">
+            {results.length} {results.length === 1 ? "player" : "players"}
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {results.map((player) => (
+              <PlayerCard key={player.slug} player={player} />
+            ))}
+          </div>
+          {results.length === 0 && !error ? (
+            <p className="mt-8 rounded-2xl border border-line bg-card p-6 text-muted">
+              No players match those filters.
+            </p>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

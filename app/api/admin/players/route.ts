@@ -1,7 +1,9 @@
 import { isAdminPdga } from "@/lib/admin";
 import { enrichOnePlayer, getEnrichStatus, startBacklogEnrichment } from "@/lib/enrichBacklog";
-import { backlogToProfile, listBacklogPlayersForState, listCoveragePlayers } from "@/lib/playerBacklog";
+import { backlogToProfile, listBacklogPlayersForState, listCoveragePlayers, listStatePlayers } from "@/lib/playerBacklog";
+import { ranksForSearch, type PlayerSort } from "@/lib/playerRank";
 import { startQuickLoad2026 } from "@/lib/quickLoad2026";
+import { EMPTY_FILTERS } from "@/lib/types";
 import { stateFromHometown, US_STATES } from "@/lib/usStates";
 
 function adminFrom(request: Request) {
@@ -17,7 +19,26 @@ export async function GET(request: Request) {
   const state = (url.searchParams.get("state") ?? "").toUpperCase();
   const query = (url.searchParams.get("q") ?? "").trim().toLowerCase();
   if (query) {
-    const players = (await listBacklogPlayersForState(state, query)).map(backlogToProfile);
+    const matched = await listBacklogPlayersForState(state, query);
+    const sort = (url.searchParams.get("sort") ?? "ranking") as PlayerSort;
+    const ranks = await ranksForSearch(
+      matched,
+      {
+        ...EMPTY_FILTERS,
+        state,
+        city: url.searchParams.get("city") ?? "",
+        division: url.searchParams.get("division") ?? "",
+        minTournaments: url.searchParams.get("minTournaments") ?? "",
+      },
+      sort === "rating" || sort === "followers" ? sort : "ranking",
+    );
+    return Response.json({ players: matched.map(backlogToProfile), ranks, enrich: getEnrichStatus() });
+  }
+  if (state) {
+    const players = (await listStatePlayers(state)).map((player) => {
+      const profile = backlogToProfile(player);
+      return { ...profile, ratingHistory: undefined };
+    });
     return Response.json({ players, enrich: getEnrichStatus() });
   }
   const coverageRows = await listCoveragePlayers();
@@ -34,9 +55,8 @@ export async function GET(request: Request) {
       socialReady,
     };
   });
-  const players = state ? (await listBacklogPlayersForState(state)).map(backlogToProfile) : [];
   return Response.json({
-    players,
+    players: [],
     playerCount: coverageRows.length,
     enrich: getEnrichStatus(),
     coverage,

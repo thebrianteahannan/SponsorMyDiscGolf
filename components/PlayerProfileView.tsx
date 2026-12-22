@@ -8,7 +8,9 @@ import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
+import AdminPdgaUpdate from "@/components/AdminPdgaUpdate";
 import AdminProfileSocials from "@/components/AdminProfileSocials";
+import AdminSocialsUpdate from "@/components/AdminSocialsUpdate";
 import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
@@ -16,6 +18,7 @@ import { filledPaymentMethods, paymentHref, paymentLabel, paymentPublicId } from
 import { sponsorScore } from "@/lib/sponsorScore";
 import { isAdminPdga } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/storage";
+import { openSponsorshipInterests } from "@/lib/blankProfile";
 import { EMPTY_SOCIALS, type PlayerProfile } from "@/lib/types";
 
 export default function PlayerProfileView({ slug }: { slug: string }) {
@@ -118,6 +121,20 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
             <Stat label="Upcoming" value={String(player.upcomingTournaments.length)} />
             <Stat label="Followers" value={score.followers ? formatFollowers(score.followers) : "—"} />
           </div>
+          {showAdmin ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <AdminPdgaUpdate
+                pdgaNumber={player.pdgaNumber}
+                adminPdga={adminPdga}
+                onUpdated={setBacklogPlayer}
+              />
+              <AdminSocialsUpdate
+                pdgaNumber={player.pdgaNumber}
+                adminPdga={adminPdga}
+                onUpdated={setBacklogPlayer}
+              />
+            </div>
+          ) : null}
         </section>
 
         <SponsorRatingCard player={player} />
@@ -163,20 +180,27 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
       </div>
 
       <aside className="space-y-6">
-        <Section title="Looking for">
+        <Section title="Sponsorship">
+          <p className="text-sm font-semibold text-forest-dark">Already sponsored</p>
           {player.sponsorshipInterests.length ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               {player.sponsorshipInterests.map((interest) => (
                 <span key={interest} className="rounded-full bg-inset px-3 py-1 text-sm">
-                  {interest === "other" && player.sponsorshipOther?.trim()
-                    ? player.sponsorshipOther.trim()
-                    : interestLabel(interest)}
+                  {interestLabel(interest)}
                 </span>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted">No sponsorship interests listed yet.</p>
+            <p className="mt-2 text-sm text-muted">No current sponsors listed yet.</p>
           )}
+          <p className="mt-4 text-sm font-semibold text-forest-dark">Still available</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {openSponsorshipInterests(player.sponsorshipInterests, player.division).map((interest) => (
+              <span key={interest} className="rounded-full bg-inset px-3 py-1 text-sm">
+                {interestLabel(interest)}
+              </span>
+            ))}
+          </div>
         </Section>
         {payments.length ? (
           <Section title="Sponsor this player">
@@ -222,6 +246,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
         <Section title="Socials">
           {showAdmin ? (
             <AdminProfileSocials
+              key={`${player.pdgaNumber}:${player.socials.facebook}:${player.socials.instagram}:${player.socials.youtube}:${player.socials.tiktok}:${player.socials.website}`}
               player={player}
               adminPdga={adminPdga}
               onSaved={(nextSocials, nextFollowers) =>

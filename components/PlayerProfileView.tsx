@@ -60,7 +60,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
     );
   }
 
-  if (!player || (!player.hasProfile && !showAdmin)) {
+  if (!player || (!player.hasProfile && !adminPdga)) {
     return (
       <div>
         {adminPdga && player ? (
@@ -97,7 +97,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
               <p className="text-sm uppercase tracking-wide text-gold">{player.division}</p>
               <h1 className="font-display text-4xl text-forest-dark">{player.name}</h1>
               <p className="text-muted">{player.hometown}</p>
-              {showAdmin && player.hasProfile === false ? (
+              {adminPdga && player.hasProfile === false ? (
                 <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
                   No profile created
                 </p>

@@ -110,3 +110,19 @@ textarea::placeholder {
   color: var(--muted);
   opacity: 0.55;
 }
+
+.us-coverage-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.us-coverage-map .borders {
+  fill: none;
+  pointer-events: none;
+  stroke: rgba(215, 222, 234, 0.45);
+}
+
+.us-coverage-map .dccircle {
+  pointer-events: auto;
+}

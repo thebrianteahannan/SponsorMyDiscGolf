@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PlayerCard from "@/components/PlayerCard";
+import UsCoverageMap, { type StateCoverage } from "@/components/UsCoverageMap";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { isAdminPdga } from "@/lib/admin";
 import { filterPlayers, getCurrentUser, hometownParts, refreshCurrentUser } from "@/lib/storage";
@@ -43,6 +44,8 @@ export default function AdminPlayers() {
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [sortBy, setSortBy] = useState<PlayerSort>("ranking");
   const [enrich, setEnrich] = useState<EnrichStatus>({});
+  const [coverage, setCoverage] = useState<StateCoverage[]>([]);
+  const [playerCount, setPlayerCount] = useState(0);
   const [selected, setSelected] = useState<PlayerProfile | null>(null);
   const [socials, setSocials] = useState<SocialLinks>({ ...EMPTY_SOCIALS });
   const [message, setMessage] = useState("");
@@ -60,8 +63,8 @@ export default function AdminPlayers() {
     [players, filters, sortBy, ranked],
   );
   const states = useMemo(
-    () => [...new Set(players.map((player) => hometownParts(player.hometown).state).filter(Boolean))].sort(),
-    [players],
+    () => coverage.filter((state) => state.loaded).map((state) => state.abbr).sort(),
+    [coverage],
   );
   const cities = useMemo(() => {
     const matching = filters.state
@@ -73,22 +76,28 @@ export default function AdminPlayers() {
   }, [players, filters.state]);
 
   async function loadPlayers() {
-    const response = await fetch(`/api/admin/players?adminPdga=${encodeURIComponent(adminPdga)}`);
-    const data = (await response.json()) as { players?: PlayerProfile[]; enrich?: EnrichStatus; error?: string };
+    const params = new URLSearchParams({ adminPdga });
+    if (filters.state) params.set("state", filters.state);
+    if (filters.query.trim()) params.set("q", filters.query.trim());
+    const response = await fetch(`/api/admin/players?${params.toString()}`);
+    const data = (await response.json()) as {
+      players?: PlayerProfile[];
+      playerCount?: number;
+      enrich?: EnrichStatus;
+      coverage?: StateCoverage[];
+      error?: string;
+    };
     if (!response.ok) throw new Error(data.error ?? "Could not load admin players.");
     setPlayers(data.players ?? []);
+    setPlayerCount(data.playerCount ?? 0);
     setEnrich(data.enrich ?? {});
+    setCoverage(data.coverage ?? []);
   }
 
   useEffect(() => {
     if (!isAdminPdga(adminPdga)) return;
     void loadPlayers().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load players."));
-    void fetch("/api/admin/players", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ adminPdga }),
-    }).catch(() => undefined);
-  }, [adminPdga]);
+  }, [adminPdga, filters.state, filters.query]);
 
   useEffect(() => {
     if (!enrich.running) return;
@@ -147,10 +156,70 @@ export default function AdminPlayers() {
       </p>
       <p className="mt-3 text-sm text-muted">
         {enrich.running
-          ? `Updating backlog: ${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}`
+          ? `Updating backlog: ${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}${enrich.message ? ` · ${enrich.message}` : ""}`
           : enrich.message || "Backlog is idle."}
       </p>
+      <p className="mt-2 text-sm text-muted">
+        {playerCount.toLocaleString()} players loaded. Click a state to see its players.
+      </p>
       {message ? <p className="mt-2 text-sm text-neon">{message}</p> : null}
+      <button
+        type="button"
+        className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+        disabled={Boolean(enrich.running)}
+        onClick={() => {
+          void fetch("/api/admin/players", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ adminPdga, quickLoad: true }),
+          })
+            .then(() => loadPlayers())
+            .catch(() => setMessage("Could not start the 2026 quick load."));
+        }}
+      >
+        Quick load 2026 players
+      </button>
+
+      <UsCoverageMap
+        coverage={coverage}
+        selected={filters.state}
+        onSelect={(state) => setFilters((current) => ({ ...current, state, city: "" }))}
+      />
+      {filters.state ? (
+        <div className="mt-3 rounded-2xl border border-line bg-card p-4 text-sm">
+          {(() => {
+            const stats = coverage.find((state) => state.abbr === filters.state);
+            if (!stats) return <p className="text-muted">No coverage numbers for {filters.state} yet.</p>;
+            return (
+              <>
+                <p className="font-semibold text-forest-dark">{stats.name}</p>
+                <p className="mt-1 text-muted">
+                  Loaded {stats.loaded} of {stats.members} PDGA members from the 2025 year-end report.
+                </p>
+                <p className="mt-1 text-muted">
+                  PDGA history: {stats.pdgaReady} of {stats.loaded}. Social search: {stats.socialReady} of {stats.loaded}.
+                </p>
+                <button
+                  type="button"
+                  className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+                  disabled={Boolean(enrich.running) || stats.loaded === 0}
+                  onClick={() => {
+                    void fetch("/api/admin/players", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ adminPdga, state: stats.abbr }),
+                    })
+                      .then(() => loadPlayers())
+                      .catch(() => setMessage(`Could not start ${stats.name}.`));
+                  }}
+                >
+                  {stats.loaded ? `Update ${stats.name}` : `No ${stats.name} players loaded yet`}
+                </button>
+              </>
+            );
+          })()}
+        </div>
+      ) : null}
 
       <label className="mt-6 block text-sm">
         Search
@@ -299,10 +368,13 @@ export default function AdminPlayers() {
       ) : null}
 
       <p className="mt-6 text-sm text-muted">
-        {results.length} {results.length === 1 ? "player" : "players"}
+        {filters.state || filters.query.trim()
+          ? `${results.length} ${results.length === 1 ? "player" : "players"}`
+          : "Select a state on the map to list its players."}
+        {results.length > 80 ? " · showing the first 80. Search to narrow the list." : ""}
       </p>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {results.map((player) => (
+        {results.slice(0, 80).map((player) => (
           <div key={player.slug} className="space-y-2">
             <PlayerCard player={player} rank={ranks.get(player.slug)} />
             <button

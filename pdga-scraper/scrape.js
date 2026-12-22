@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parsePdgaPlayer } from "./parse.js";
@@ -238,6 +238,73 @@ function previewName(html) {
     .replace(/\s+#\d+\s*$/, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+async function waitForDirectoryHtml(client, onProgress, stateName = "") {
+  let lastClickAt = 0;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const html = await client.evaluate("document.documentElement.outerHTML");
+    const title = await client.evaluate("document.title");
+    const rowsReady = stateName
+      ? html?.includes(`<td>${stateName}</td>`) || html?.includes(`>${stateName}</td>`)
+      : html?.includes("/player/");
+    if (title?.includes("PDGA Player Search") && rowsReady && /Displaying\s+\d+/.test(html ?? "")) return html;
+    const challenged = title?.includes("Just a moment") || html?.includes("Verify you are human");
+    if (challenged && Date.now() - lastClickAt > 2500) {
+      onProgress?.("Opening the PDGA player directory…");
+      try {
+        const clicked = await clickCloudflareCheckbox(client);
+        if (clicked) lastClickAt = Date.now();
+      } catch {
+        // The challenge widget is not ready to click yet.
+      }
+    }
+    await sleep(500);
+  }
+  const html = (await client.evaluate("document.documentElement.outerHTML")) ?? "";
+  const title = (await client.evaluate("document.title")) ?? "";
+  await writeFile("/tmp/pdga-dir-fail.html", html).catch(() => undefined);
+  throw new Error(`PDGA did not return the player directory in time. ${title}`);
+}
+
+export async function fetchDirectoryPage(url, onProgress, stateName = "") {
+  const userDataDir = await mkdtemp(join(tmpdir(), "pdga-directory-"));
+  const port = 9222;
+  const xvfb = spawn("Xvfb", [":99", "-screen", "0", "1280x900x24", "-ac"], { stdio: "ignore" });
+  await sleep(400);
+  const chrome = spawn(
+    process.env.CHROME_PATH || "/usr/bin/chromium",
+    [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${userDataDir}`,
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-blink-features=AutomationControlled",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--window-size=1200,900",
+      url,
+    ],
+    { stdio: "ignore", env: { ...process.env, DISPLAY: process.env.DISPLAY || ":99" } },
+  );
+
+  try {
+    await waitForPort(port);
+    const client = await connectPage(port);
+    await sleep(1500);
+    const fetched = await client.evaluate(
+      `fetch(${JSON.stringify(url)}).then((response) => response.text())`,
+    );
+    if (typeof fetched === "string") {
+      await writeFile("/tmp/pdga-fetched.html", fetched).catch(() => undefined);
+      if (!stateName || fetched.includes(`>${stateName}</td>`)) return fetched;
+    }
+    return await waitForDirectoryHtml(client, onProgress, stateName);
+  } finally {
+    chrome.kill("SIGKILL");
+    xvfb.kill("SIGKILL");
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 export async function previewPdgaPlayer(pdgaNumber) {

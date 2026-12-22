@@ -1,6 +1,6 @@
 import { supabaseRest } from "@/lib/supabaseRest";
 
-export type ScraperJobKind = "preview" | "pdga" | "fetch";
+export type ScraperJobKind = "preview" | "pdga" | "fetch" | "directory";
 export type ScraperJobStatus = "queued" | "running" | "done" | "error";
 
 export type ScraperJob<T = unknown> = {

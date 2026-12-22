@@ -1,4 +1,5 @@
 import { sponsorScore } from "@/lib/sponsorScore";
+import { US_STATES } from "@/lib/usStates";
 import { normalizePaymentMethods } from "@/lib/payments";
 import type { ContactInquiry, PlayerFilters, PlayerProfile, UserAccount } from "@/lib/types";
 
@@ -130,13 +131,19 @@ export function hometownParts(hometown: string) {
   const trimmed = hometown.trim();
   if (!trimmed) return { city: "", state: "" };
   const parts = trimmed.split(",").map((part) => part.trim()).filter(Boolean);
+  const stateFrom = (value: string) => {
+    const match = US_STATES.find(
+      (state) => state.abbr.toLowerCase() === value.toLowerCase() || state.name.toLowerCase() === value.toLowerCase(),
+    );
+    return match?.abbr ?? (/^[a-z]{2}$/i.test(value) ? value.toUpperCase() : "");
+  };
   if (parts.length === 1) {
-    return /^(fl|florida)$/i.test(parts[0]) ? { city: "", state: "FL" } : { city: parts[0], state: "" };
+    return { city: stateFrom(parts[0]) ? "" : parts[0], state: stateFrom(parts[0]) };
   }
   const stateRaw = parts[parts.length - 1] ?? "";
   return {
     city: parts.slice(0, -1).join(", "),
-    state: /^(fl|florida)$/i.test(stateRaw) ? "FL" : stateRaw.toUpperCase(),
+    state: stateFrom(stateRaw) || stateRaw.toUpperCase(),
   };
 }
 

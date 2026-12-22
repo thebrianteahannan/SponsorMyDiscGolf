@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { previewPdgaPlayer, scrapePdgaPlayer } from "./scrape.js";
+import { fetchDirectoryPage, previewPdgaPlayer, scrapePdgaPlayer } from "./scrape.js";
 import { fetchPages } from "./fetchPage.js";
 
 const PORT = Number(process.env.PORT || 4310);
@@ -76,6 +76,21 @@ async function runJob(job) {
         void updateJob(job.id, { message });
       });
       await updateJob(job.id, { status: "done", message: "PDGA scrape finished.", result, error: null });
+      return;
+    }
+
+    if (job.kind === "directory") {
+      const url = String(job.payload?.url || "").trim();
+      if (!/^https:\/\/www\.pdga\.com\/players\?/i.test(url)) throw new Error("Enter a PDGA player directory URL.");
+      await updateJob(job.id, { message: "Opening the PDGA player directory…" });
+      const html = await fetchDirectoryPage(
+        url,
+        (message) => {
+          void updateJob(job.id, { message });
+        },
+        String(job.payload?.stateName || ""),
+      );
+      await updateJob(job.id, { status: "done", message: "PDGA directory page finished.", result: { html }, error: null });
       return;
     }
 

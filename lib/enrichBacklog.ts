@@ -3,6 +3,7 @@ import { getBacklogPlayer, listBacklogPlayers, saveBacklogPlayer, savePlayerSoci
 import { findSocialCandidates } from "@/lib/socialDiscovery";
 import { EMPTY_FOLLOWERS, EMPTY_SOCIALS, type SocialFollowers, type SocialLinks } from "@/lib/types";
 import type { PdgaLookup } from "@/lib/importPdga";
+import { stateFromHometown } from "@/lib/usStates";
 
 type EnrichStatus = {
   running: boolean;
@@ -103,6 +104,27 @@ export function getEnrichStatus() {
   return { ...status };
 }
 
+export function beginBacklogJob(message: string) {
+  status.running = true;
+  status.current = "";
+  status.done = 0;
+  status.total = 0;
+  status.message = message;
+}
+
+export function setBacklogProgress(patch: Partial<EnrichStatus>) {
+  if (patch.current !== undefined) status.current = patch.current;
+  if (patch.done !== undefined) status.done = patch.done;
+  if (patch.total !== undefined) status.total = patch.total;
+  if (patch.message !== undefined) status.message = patch.message;
+}
+
+export function finishBacklogJob(message: string) {
+  status.running = false;
+  status.current = "";
+  status.message = message;
+}
+
 export async function enrichOnePlayer(pdgaNumber: string, force = false) {
   const players = await listBacklogPlayers();
   const player = players.find((item) => item.pdgaNumber === pdgaNumber.replace(/\D/g, ""));
@@ -121,15 +143,17 @@ export async function enrichOnePlayer(pdgaNumber: string, force = false) {
   }
 }
 
-export async function startBacklogEnrichment(force = false) {
+function inState(hometown: string | undefined, state: string) {
+  return !state || stateFromHometown(hometown ?? "") === state;
+}
+
+export async function startBacklogEnrichment(force = false, state = "") {
   if (status.running) return getEnrichStatus();
-  status.running = true;
-  status.done = 0;
-  status.message = "Starting backlog update…";
+  beginBacklogJob(state ? `Starting ${state} update…` : "Starting backlog update…");
 
   void (async () => {
     try {
-      const players = await listBacklogPlayers();
+      const players = (await listBacklogPlayers()).filter((player) => inState(player.hometown, state));
       const missingHistory = players.filter((player) => force || needsPdgaHistory(player));
       status.total = missingHistory.length;
       for (const player of missingHistory) {
@@ -142,7 +166,7 @@ export async function startBacklogEnrichment(force = false) {
         }
         status.done += 1;
       }
-      const latestPlayers = await listBacklogPlayers();
+      const latestPlayers = (await listBacklogPlayers()).filter((player) => inState(player.hometown, state));
       const missingSocials = latestPlayers.filter(
         (player) => (force || !player.socialsSearched) && playedThisYear(player),
       );
@@ -157,10 +181,9 @@ export async function startBacklogEnrichment(force = false) {
         }
         status.done += 1;
       }
-      status.message = "Backlog update finished.";
-    } finally {
-      status.running = false;
-      status.current = "";
+      finishBacklogJob("Backlog update finished.");
+    } catch (error) {
+      finishBacklogJob(error instanceof Error ? error.message : "Backlog update failed.");
     }
   })();
 

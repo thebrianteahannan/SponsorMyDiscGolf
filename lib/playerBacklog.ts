@@ -9,6 +9,7 @@ import {
 import type { PdgaLookup } from "@/lib/importPdga";
 import { backlogToRow, rowToBacklog, type PlayerRow } from "@/lib/playerMap";
 import { supabaseRest } from "@/lib/supabaseRest";
+import { stateFromHometown } from "@/lib/usStates";
 
 export type BacklogPlayer = PdgaLookup & {
   pdgaNumber: string;
@@ -63,10 +64,119 @@ export async function getBacklogBySlug(slug: string) {
 }
 
 export async function listBacklogPlayers() {
-  const data = await supabaseRest<PlayerRow[]>("/rest/v1/players?select=*&limit=2000");
-  return (data ?? [])
-    .map(rowToBacklog)
-    .filter((player) => player.name && (player.complete || player.rating));
+  const rows: PlayerRow[] = [];
+  for (let offset = 0; offset < 100000; offset += 1000) {
+    const page = await supabaseRest<PlayerRow[]>(
+      `/rest/v1/players?select=*&order=pdga_number.asc&limit=1000&offset=${offset}`,
+    );
+    rows.push(...(page ?? []));
+    if (!page || page.length < 1000) break;
+  }
+  return rows.map(rowToBacklog).filter((player) => player.name);
+}
+
+type CoverageRow = {
+  pdga_number: string;
+  socials_searched: boolean;
+  complete: boolean;
+  hometown: string | null;
+  name: string | null;
+};
+
+const COVERAGE_SELECT =
+  "pdga_number,socials_searched,complete,hometown:data->>hometown,name:data->>name";
+
+let coverageCache: { at: number; rows: CoverageRow[] } | null = null;
+
+export async function listCoveragePlayers() {
+  if (coverageCache && Date.now() - coverageCache.at < 15000) return coverageCache.rows;
+  const rows: CoverageRow[] = [];
+  for (let offset = 0; offset < 100000; offset += 10000) {
+    const pages = await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        supabaseRest<CoverageRow[]>(
+          `/rest/v1/players?select=${COVERAGE_SELECT}&order=pdga_number.asc&limit=1000&offset=${offset + index * 1000}`,
+        ),
+      ),
+    );
+    let done = false;
+    for (const page of pages) {
+      rows.push(...(page ?? []));
+      if (!page || page.length < 1000) done = true;
+    }
+    if (done) break;
+  }
+  const named = rows.filter((player) => player.name);
+  coverageCache = { at: Date.now(), rows: named };
+  return named;
+}
+
+export async function listBacklogPlayersForState(state: string, query = "") {
+  const needle = query.trim().toLowerCase();
+  const rows = await listCoveragePlayers();
+  const ids = rows
+    .filter((player) => {
+      if (state && stateFromHometown(player.hometown ?? "") !== state) return false;
+      if (!needle) return Boolean(state);
+      return `${player.name ?? ""} ${player.hometown ?? ""} ${player.pdga_number}`.toLowerCase().includes(needle);
+    })
+    .map((player) => player.pdga_number);
+  const players: BacklogPlayer[] = [];
+  for (let index = 0; index < ids.length; index += 400) {
+    const groups = [0, 100, 200, 300]
+      .map((offset) => ids.slice(index + offset, index + offset + 100))
+      .filter((chunk) => chunk.length);
+    const pages = await Promise.all(
+      groups.map((chunk) =>
+        supabaseRest<PlayerRow[]>(
+          `/rest/v1/players?pdga_number=in.(${chunk.map(encodeURIComponent).join(",")})&select=*`,
+        ),
+      ),
+    );
+    for (const page of pages) players.push(...(page ?? []).map(rowToBacklog));
+  }
+  return players.filter((player) => player.name);
+}
+
+export async function writeQuickPlayers(players: BacklogPlayer[]) {
+  for (let index = 0; index < players.length; index += 100) {
+    const rows = players.slice(index, index + 100).map((player) => backlogToRow(player, player.userId));
+    await supabaseRest("/rest/v1/players?on_conflict=pdga_number", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(rows),
+    });
+  }
+}
+
+export async function saveQuickPlayer(incoming: {
+  pdgaNumber: string;
+  name: string;
+  hometown: string;
+  rating: number;
+  division: string;
+  tournamentsPlayedThisYear: number;
+}) {
+  const current = await getBacklogPlayer(incoming.pdgaNumber);
+  if (current?.complete) {
+    if ((current.tournamentsPlayedThisYear ?? 0) >= incoming.tournamentsPlayedThisYear) return current;
+    return saveBacklogPlayer(
+      incoming.pdgaNumber,
+      { tournamentsPlayedThisYear: incoming.tournamentsPlayedThisYear },
+      true,
+    );
+  }
+  return saveBacklogPlayer(
+    incoming.pdgaNumber,
+    {
+      name: current?.name || incoming.name,
+      hometown: current?.hometown || incoming.hometown,
+      rating: current?.rating || incoming.rating,
+      division: current?.division || incoming.division,
+      tournamentsPlayedThisYear: Math.max(current?.tournamentsPlayedThisYear ?? 0, incoming.tournamentsPlayedThisYear),
+    },
+    false,
+  );
 }
 
 export async function listPublicPlayers() {

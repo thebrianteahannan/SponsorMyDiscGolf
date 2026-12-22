@@ -111,7 +111,24 @@ export async function listCoveragePlayers() {
   return named;
 }
 
+function searchNeedle(query: string) {
+  return query.trim().replace(/[%_,.()]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export async function searchBacklogPlayers(state: string, query: string) {
+  const needle = searchNeedle(query);
+  if (!needle) return listBacklogPlayersForState(state);
+  const pattern = encodeURIComponent(`*${needle}*`);
+  const rows = await supabaseRest<PlayerRow[]>(
+    `/rest/v1/players?select=*&or=(data->>name.ilike.${pattern},data->>hometown.ilike.${pattern},data->>bio.ilike.${pattern},pdga_number.ilike.${pattern})&limit=200`,
+  );
+  return (rows ?? [])
+    .map(rowToBacklog)
+    .filter((player) => player.name && (!state || stateFromHometown(player.hometown) === state));
+}
+
 export async function listBacklogPlayersForState(state: string, query = "") {
+  if (query.trim()) return searchBacklogPlayers(state, query);
   const needle = query.trim().toLowerCase();
   const rows = await listCoveragePlayers();
   const ids = rows

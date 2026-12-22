@@ -16,6 +16,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const state = (url.searchParams.get("state") ?? "").toUpperCase();
   const query = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+  if (query) {
+    const players = (await listBacklogPlayersForState(state, query)).map(backlogToProfile);
+    return Response.json({ players, enrich: getEnrichStatus() });
+  }
   const coverageRows = await listCoveragePlayers();
   const coverage = US_STATES.map((item) => {
     const loadedPlayers = coverageRows.filter((player) => stateFromHometown(player.hometown ?? "") === item.abbr);
@@ -30,7 +34,7 @@ export async function GET(request: Request) {
       socialReady,
     };
   });
-  const players = state || query ? (await listBacklogPlayersForState(state, query)).map(backlogToProfile) : [];
+  const players = state ? (await listBacklogPlayersForState(state)).map(backlogToProfile) : [];
   return Response.json({
     players,
     playerCount: coverageRows.length,

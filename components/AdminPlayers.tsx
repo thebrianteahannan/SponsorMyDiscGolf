@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import PlayerCard from "@/components/PlayerCard";
 import UsCoverageMap, { type StateCoverage } from "@/components/UsCoverageMap";
@@ -49,6 +49,9 @@ export default function AdminPlayers() {
   const [selected, setSelected] = useState<PlayerProfile | null>(null);
   const [socials, setSocials] = useState<SocialLinks>({ ...EMPTY_SOCIALS });
   const [message, setMessage] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const loadId = useRef(0);
   const ranked = useMemo(
     () => sortPlayers(filterPlayers(players, { ...filters, query: "" }), sortBy),
     [players, filters, sortBy],
@@ -76,9 +79,11 @@ export default function AdminPlayers() {
   }, [players, filters.state]);
 
   async function loadPlayers() {
+    const id = ++loadId.current;
     const params = new URLSearchParams({ adminPdga });
     if (filters.state) params.set("state", filters.state);
-    if (filters.query.trim()) params.set("q", filters.query.trim());
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    setSearching(Boolean(filters.state || searchQuery.trim()));
     const response = await fetch(`/api/admin/players?${params.toString()}`);
     const data = (await response.json()) as {
       players?: PlayerProfile[];
@@ -87,17 +92,27 @@ export default function AdminPlayers() {
       coverage?: StateCoverage[];
       error?: string;
     };
+    if (id !== loadId.current) return;
     if (!response.ok) throw new Error(data.error ?? "Could not load admin players.");
     setPlayers(data.players ?? []);
-    setPlayerCount(data.playerCount ?? 0);
+    if (data.playerCount !== undefined) setPlayerCount(data.playerCount);
     setEnrich(data.enrich ?? {});
-    setCoverage(data.coverage ?? []);
+    if (data.coverage) setCoverage(data.coverage);
+    setSearching(false);
   }
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setSearchQuery(filters.query), 250);
+    return () => window.clearTimeout(timer);
+  }, [filters.query]);
+
+  useEffect(() => {
     if (!isAdminPdga(adminPdga)) return;
-    void loadPlayers().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load players."));
-  }, [adminPdga, filters.state, filters.query]);
+    void loadPlayers().catch((error) => {
+      setSearching(false);
+      setMessage(error instanceof Error ? error.message : "Could not load players.");
+    });
+  }, [adminPdga, filters.state, searchQuery]);
 
   useEffect(() => {
     if (!enrich.running) return;
@@ -368,9 +383,11 @@ export default function AdminPlayers() {
       ) : null}
 
       <p className="mt-6 text-sm text-muted">
-        {filters.state || filters.query.trim()
-          ? `${results.length} ${results.length === 1 ? "player" : "players"}`
-          : "Select a state on the map to list its players."}
+        {searching
+          ? "Searching…"
+          : filters.state || filters.query.trim()
+            ? `${results.length} ${results.length === 1 ? "player" : "players"}`
+            : "Select a state on the map to list its players."}
         {results.length > 80 ? " · showing the first 80. Search to narrow the list." : ""}
       </p>
       <div className="mt-4 grid gap-4 md:grid-cols-2">

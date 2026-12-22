@@ -12,7 +12,7 @@ import AdminProfileSocials from "@/components/AdminProfileSocials";
 import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
-import { filledPaymentMethods, paymentHandle, paymentHref, paymentLabel } from "@/lib/payments";
+import { filledPaymentMethods, paymentHref, paymentLabel, paymentPublicId } from "@/lib/payments";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { isAdminPdga } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/storage";
@@ -23,7 +23,9 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
   const [backlogPlayer, setBacklogPlayer] = useState<PlayerProfile | null>(null);
   const [loadingBacklog, setLoadingBacklog] = useState(true);
   const [adminPdga, setAdminPdga] = useState("");
+  const [adminMode, setAdminMode] = useState(false);
   const player = backlogPlayer;
+  const showAdmin = Boolean(adminPdga) && adminMode;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,14 +60,19 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
     );
   }
 
-  if (!player) {
+  if (!player || (!player.hasProfile && !showAdmin)) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <h1 className="font-display text-3xl text-forest-dark">Profile not found</h1>
-        <p className="mt-2 text-muted">That player is not in this demo directory.</p>
-        <Link href="/players" className="mt-4 inline-block font-semibold text-forest">
-          Back to discover
-        </Link>
+      <div>
+        {adminPdga && player ? (
+          <AdminViewToggle adminMode={adminMode} onToggle={() => setAdminMode((current) => !current)} />
+        ) : null}
+        <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+          <h1 className="font-display text-3xl text-forest-dark">Profile not found</h1>
+          <p className="mt-2 text-muted">That player is not in this demo directory.</p>
+          <Link href="/players" className="mt-4 inline-block font-semibold text-forest">
+            Back to discover
+          </Link>
+        </div>
       </div>
     );
   }
@@ -77,7 +84,11 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
   const score = sponsorScore(player);
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[1.4fr_0.8fr]">
+    <div>
+      {adminPdga ? (
+        <AdminViewToggle adminMode={adminMode} onToggle={() => setAdminMode((current) => !current)} />
+      ) : null}
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[1.4fr_0.8fr]">
       <div className="space-y-6">
         <section className="rounded-2xl border border-line bg-card p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -86,7 +97,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
               <p className="text-sm uppercase tracking-wide text-gold">{player.division}</p>
               <h1 className="font-display text-4xl text-forest-dark">{player.name}</h1>
               <p className="text-muted">{player.hometown}</p>
-              {player.hasProfile === false ? (
+              {showAdmin && player.hasProfile === false ? (
                 <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
                   No profile created
                 </p>
@@ -168,22 +179,40 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           )}
         </Section>
         {payments.length ? (
-          <Section title="Send money">
+          <Section title="Sponsor this player">
+            <p className="mb-3 text-sm text-muted">
+              Send {player.name.split(" ")[0] || "this player"} sponsorship money through one of these accounts.
+            </p>
             <ul className="space-y-2">
               {payments.map((method) => {
                 const value = player.paymentMethods?.[method] ?? "";
                 const href = paymentHref(method, value);
-                const handle = paymentHandle(method, value);
+                const handle = paymentPublicId(method, value);
+                const row = (
+                  <>
+                    <span>
+                      <span className="block font-semibold">{paymentLabel(method)}</span>
+                      <span className="text-sm text-muted">{handle}</span>
+                    </span>
+                    <span className="text-xs font-semibold uppercase tracking-wide text-forest">
+                      {href ? "Send" : "Use Zelle"}
+                    </span>
+                  </>
+                );
                 return (
-                  <li key={method} className="flex items-baseline justify-between gap-3">
+                  <li key={method}>
                     {href ? (
-                      <a href={href} className="font-semibold text-forest" target="_blank" rel="noreferrer">
-                        {paymentLabel(method)}
+                      <a
+                        href={href}
+                        className="flex items-center justify-between gap-3 rounded-xl bg-inset px-3 py-2"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {row}
                       </a>
                     ) : (
-                      <span className="font-semibold">{paymentLabel(method)}</span>
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-inset px-3 py-2">{row}</div>
                     )}
-                    <span className="text-sm text-muted">{handle}</span>
                   </li>
                 );
               })}
@@ -191,7 +220,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           </Section>
         ) : null}
         <Section title="Socials">
-          {adminPdga ? (
+          {showAdmin ? (
             <AdminProfileSocials
               player={player}
               adminPdga={adminPdga}
@@ -225,6 +254,24 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
         </Section>
         <ContactForm player={player} />
       </aside>
+      </div>
+    </div>
+  );
+}
+
+function AdminViewToggle({ adminMode, onToggle }: { adminMode: boolean; onToggle: () => void }) {
+  return (
+    <div className="mx-auto flex max-w-6xl justify-end px-4 pt-6 sm:px-6">
+      <button
+        type="button"
+        aria-pressed={adminMode}
+        className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
+          adminMode ? "border-neon text-neon" : "border-line text-muted"
+        }`}
+        onClick={onToggle}
+      >
+        {adminMode ? "View as user" : "Show admin tools"}
+      </button>
     </div>
   );
 }

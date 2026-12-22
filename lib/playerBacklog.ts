@@ -20,6 +20,7 @@ export type BacklogPlayer = PdgaLookup & {
   socialFollowers?: SocialFollowers;
   socialsSearched?: boolean;
   sponsorshipInterests?: PlayerProfile["sponsorshipInterests"];
+  paymentMethods?: PlayerProfile["paymentMethods"];
   featured?: boolean;
   userId?: string;
 };
@@ -74,7 +75,7 @@ export async function listPublicPlayers() {
 
 export async function saveBacklogPlayer(
   pdgaNumber: string,
-  incoming: Partial<PdgaLookup> & { name?: string },
+  incoming: Partial<BacklogPlayer> & { name?: string },
   complete: boolean,
 ) {
   const number = pdgaNumber.replace(/\D/g, "");
@@ -104,6 +105,7 @@ export async function saveBacklogPlayer(
     socialFollowers: current?.socialFollowers,
     socialsSearched: current?.socialsSearched,
     sponsorshipInterests: current?.sponsorshipInterests,
+    paymentMethods: incoming.paymentMethods ?? current?.paymentMethods,
     featured: current?.featured,
     userId: current?.userId,
     updatedAt: new Date().toISOString(),
@@ -133,6 +135,7 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
     socials: { ...EMPTY_SOCIALS, ...(player.socials ?? {}) },
     socialFollowers: { ...EMPTY_FOLLOWERS, ...(player.socialFollowers ?? {}) },
     sponsorshipInterests: player.sponsorshipInterests ?? [],
+    paymentMethods: player.paymentMethods,
     contactEmail: player.hasProfile ? player.contactEmail ?? "" : "",
     featured: Boolean(player.featured),
     isUserProfile: Boolean(player.hasProfile),
@@ -157,6 +160,7 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
     socials: profile.socials,
     socialFollowers: profile.socialFollowers,
     sponsorshipInterests: profile.sponsorshipInterests,
+    paymentMethods: profile.paymentMethods ?? current.paymentMethods,
     featured: profile.featured,
     hasProfile: true,
     userId: userId || current.userId,

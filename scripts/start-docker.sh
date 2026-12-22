@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 DIR="/Users/brianhannan/Documents/SponsorMyDiscGolf/SponsorMyDiscGolf"
 SOCK="${HOME}/.docker/run/docker.sock"
 

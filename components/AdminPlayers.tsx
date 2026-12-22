@@ -11,6 +11,18 @@ import { EMPTY_FILTERS, EMPTY_SOCIALS, type PlayerFilters, type PlayerProfile, t
 
 type PlayerSort = "ranking" | "rating" | "followers";
 
+function sortPlayers(players: PlayerProfile[], sortBy: PlayerSort) {
+  if (sortBy === "rating") {
+    return [...players].sort((a, b) => b.rating - a.rating || sponsorScore(b).total - sponsorScore(a).total);
+  }
+  if (sortBy === "followers") {
+    return [...players].sort(
+      (a, b) => totalFollowers(b) - totalFollowers(a) || sponsorScore(b).total - sponsorScore(a).total,
+    );
+  }
+  return players;
+}
+
 type EnrichStatus = {
   running?: boolean;
   current?: string;
@@ -34,24 +46,19 @@ export default function AdminPlayers() {
   const [selected, setSelected] = useState<PlayerProfile | null>(null);
   const [socials, setSocials] = useState<SocialLinks>({ ...EMPTY_SOCIALS });
   const [message, setMessage] = useState("");
-  const ranked = useMemo(() => filterPlayers(players, { ...filters, query: "" }), [players, filters]);
+  const ranked = useMemo(
+    () => sortPlayers(filterPlayers(players, { ...filters, query: "" }), sortBy),
+    [players, filters, sortBy],
+  );
   const ranks = useMemo(() => {
     const next = new Map<string, number>();
     ranked.forEach((player, index) => next.set(player.slug, index + 1));
     return next;
   }, [ranked]);
-  const results = useMemo(() => {
-    const next = filterPlayers(players, filters);
-    if (sortBy === "rating") {
-      return [...next].sort((a, b) => b.rating - a.rating || sponsorScore(b).total - sponsorScore(a).total);
-    }
-    if (sortBy === "followers") {
-      return [...next].sort(
-        (a, b) => totalFollowers(b) - totalFollowers(a) || sponsorScore(b).total - sponsorScore(a).total,
-      );
-    }
-    return next;
-  }, [players, filters, sortBy]);
+  const results = useMemo(
+    () => (filters.query.trim() ? sortPlayers(filterPlayers(players, filters), sortBy) : ranked),
+    [players, filters, sortBy, ranked],
+  );
   const states = useMemo(
     () => [...new Set(players.map((player) => hometownParts(player.hometown).state).filter(Boolean))].sort(),
     [players],

@@ -118,3 +118,54 @@ export function sponsorScoreNotes(player: PlayerProfile) {
       : "No photo, bio, website, accomplishments, or wins yet.",
   };
 }
+
+export function sponsorScoreTips(player: PlayerProfile) {
+  const peak = Math.max(player.rating || 0, player.highestRating || 0);
+  const events = player.tournamentsPlayedThisYear || 0;
+  const upcoming = player.upcomingTournaments.length;
+  const followers = totalFollowers(player);
+  const missingSocials = (["facebook", "instagram", "youtube", "tiktok"] as const).filter(
+    (network) => !player.socials[network]?.trim(),
+  );
+  const marketability = [
+    player.photoUrl.trim() ? "" : "Add a profile photo for 2 points.",
+    player.bio.trim().length >= 80 ? "" : "Write a bio of at least 80 characters for 2 points.",
+    player.socials.website.trim() ? "" : "Add a website for 2 points.",
+    player.accomplishments.length >= 4
+      ? ""
+      : `List accomplishments. Each one is a point, up to 4. You have ${player.accomplishments.length}.`,
+    (player.pastTournaments ?? []).some((event) => String(event.place ?? "").replace(/\D/g, "") === "1")
+      ? ""
+      : "A recorded 1st-place finish adds 2 points.",
+  ].filter(Boolean);
+
+  return {
+    skill: [
+      "Skill uses the higher of your current rating and career-high, up to 30 points.",
+      peak >= 1050
+        ? "A 1050 peak already fills this category."
+        : `Playing rated rounds that raise your rating improves this. It is based on ${peak || "no rating yet"}.`,
+    ],
+    activity: [
+      "Activity is worth up to 25 points: 18 from tournaments this year and 7 from upcoming events.",
+      events >= 30
+        ? "30 events this year already fill the tournament part."
+        : `Play more tournaments this year. You have ${events}; 30 fills that part.`,
+      upcoming >= 5
+        ? "Five upcoming events already fill that part."
+        : `Add upcoming tournaments. You have ${upcoming}; 5 fills that part.`,
+    ],
+    reach: [
+      "Reach uses followers on Facebook, Instagram, YouTube, and TikTok, up to 30 points.",
+      followers >= 250000
+        ? "About 250,000 followers already fills this category."
+        : `You have ${formatFollowers(followers)} followers. Growing that total raises this score.`,
+      missingSocials.length
+        ? `Add ${missingSocials.join(", ")} so those followers can count.`
+        : "All four social networks are listed.",
+    ],
+    marketability: marketability.length
+      ? ["Marketability is worth up to 15 points.", ...marketability]
+      : ["Marketability is worth up to 15 points.", "Photo, bio, website, accomplishments, and a win are already covered."],
+  };
+}

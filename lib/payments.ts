@@ -40,6 +40,14 @@ export function paymentHandle(method: PaymentMethod, value: string) {
   return trimmed;
 }
 
+export function paymentPublicId(method: PaymentMethod, value: string) {
+  const handle = paymentHandle(method, value);
+  if (!handle) return "";
+  if (method === "venmo") return `@${handle}`;
+  if (method === "cashapp") return `$${handle}`;
+  return handle;
+}
+
 export function paymentHref(method: PaymentMethod, value: string) {
   const handle = paymentHandle(method, value);
   if (!handle) return "";

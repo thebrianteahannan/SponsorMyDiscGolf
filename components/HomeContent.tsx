@@ -164,7 +164,7 @@ export default function HomeContent() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
-        <h2 className="font-display text-3xl text-ink">What sponsors back</h2>
+        <h2 className="font-display text-3xl text-ink">What Sponsors Provide</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {sponsorTypes.map(([title, copy]) => (
             <div key={title} className="rounded-2xl border border-line bg-card p-5">

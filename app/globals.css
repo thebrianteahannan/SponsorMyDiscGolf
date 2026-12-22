@@ -111,6 +111,19 @@ textarea::placeholder {
   opacity: 0.55;
 }
 
+.us-coverage-map-wrap {
+  position: relative;
+  min-height: 280px;
+}
+
+.us-coverage-map-loader {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 12, 18, 0.62);
+}
+
 .us-coverage-map svg {
   display: block;
   width: 100%;
@@ -125,4 +138,19 @@ textarea::placeholder {
 
 .us-coverage-map .dccircle {
   pointer-events: auto;
+}
+
+.us-coverage-map .state-count-label,
+.us-coverage-map .state-update-label {
+  fill: #f4f7fb;
+  font-size: 9px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: rgba(8, 12, 18, 0.85);
+  stroke-width: 2.5px;
+}
+
+.us-coverage-map .state-update-label {
+  fill: #3dff6e;
+  font-size: 11px;
 }

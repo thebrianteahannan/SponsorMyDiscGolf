@@ -31,6 +31,7 @@ type EnrichStatus = {
   done?: number;
   total?: number;
   message?: string;
+  state?: string;
 };
 
 export default function AdminPlayers() {
@@ -184,9 +185,6 @@ export default function AdminPlayers() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <h1 className="font-display text-4xl text-forest-dark">Admin players</h1>
-      <p className="mt-2 max-w-2xl text-muted">
-        All backlog players are listed here. Players without a created profile stay hidden from the public site.
-      </p>
       <p className="mt-3 text-sm text-muted">
         {enrich.running
           ? `Updating backlog: ${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}${enrich.message ? ` · ${enrich.message}` : ""}`
@@ -198,7 +196,7 @@ export default function AdminPlayers() {
       {message ? <p className="mt-2 text-sm text-neon">{message}</p> : null}
       <button
         type="button"
-        className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+        className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:cursor-not-allowed disabled:opacity-40"
         disabled={Boolean(enrich.running)}
         onClick={() => {
           void fetch("/api/admin/players", {
@@ -213,11 +211,17 @@ export default function AdminPlayers() {
         Quick load 2026 players
       </button>
 
-      {loadingCoverage ? <DiscLoader message="Loading state coverage…" /> : null}
       <UsCoverageMap
         coverage={coverage}
         selected={filters.state}
         onSelect={(state) => setFilters((current) => ({ ...current, state, city: "" }))}
+        playerCount={playerCount}
+        loading={loadingCoverage}
+        updating={Boolean(enrich.running)}
+        updateDone={enrich.done ?? 0}
+        updateTotal={enrich.total ?? 0}
+        updatePlayer={enrich.current ?? ""}
+        updateState={enrich.state ?? ""}
       />
       {filters.state ? (
         <div className="mt-3 rounded-2xl border border-line bg-card p-4 text-sm">
@@ -235,7 +239,7 @@ export default function AdminPlayers() {
                 </p>
                 <button
                   type="button"
-                  className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+                  className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:cursor-not-allowed disabled:opacity-40"
                   disabled={Boolean(enrich.running) || stats.loaded === 0}
                   onClick={() => {
                     void fetch("/api/admin/players", {
@@ -247,7 +251,11 @@ export default function AdminPlayers() {
                       .catch(() => setMessage(`Could not start ${stats.name}.`));
                   }}
                 >
-                  {stats.loaded ? `Update ${stats.name}` : `No ${stats.name} players loaded yet`}
+                  {enrich.running
+                    ? "Update already running"
+                    : stats.loaded
+                      ? `Update ${stats.name}`
+                      : `No ${stats.name} players loaded yet`}
                 </button>
               </>
             );

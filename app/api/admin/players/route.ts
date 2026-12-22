@@ -1,6 +1,12 @@
 import { isAdminPdga } from "@/lib/admin";
 import { enrichOnePlayer, getEnrichStatus, startBacklogEnrichment } from "@/lib/enrichBacklog";
-import { backlogToProfile, listBacklogPlayersForState, listCoveragePlayers, listStatePlayers } from "@/lib/playerBacklog";
+import {
+  backlogToProfile,
+  getBacklogPlayer,
+  listBacklogPlayersForState,
+  listCoveragePlayers,
+  listStatePlayers,
+} from "@/lib/playerBacklog";
 import { ranksForSearch, type PlayerSort } from "@/lib/playerRank";
 import { startQuickLoad2026 } from "@/lib/quickLoad2026";
 import { EMPTY_FILTERS } from "@/lib/types";
@@ -9,6 +15,14 @@ import { stateFromHometown, US_STATES } from "@/lib/usStates";
 function adminFrom(request: Request) {
   const url = new URL(request.url);
   return isAdminPdga(url.searchParams.get("adminPdga"));
+}
+
+async function enrichPayload() {
+  const enrich = getEnrichStatus();
+  if (!enrich.running || enrich.state || !enrich.current) return enrich;
+  const pdgaNumber = enrich.current.match(/#(\d+)\s*$/)?.[1] ?? "";
+  const player = pdgaNumber ? await getBacklogPlayer(pdgaNumber) : null;
+  return { ...enrich, state: stateFromHometown(player?.hometown ?? "") };
 }
 
 export async function GET(request: Request) {
@@ -32,14 +46,14 @@ export async function GET(request: Request) {
       },
       sort === "rating" || sort === "followers" ? sort : "ranking",
     );
-    return Response.json({ players: matched.map(backlogToProfile), ranks, enrich: getEnrichStatus() });
+    return Response.json({ players: matched.map(backlogToProfile), ranks, enrich: await enrichPayload() });
   }
   if (state) {
     const players = (await listStatePlayers(state)).map((player) => {
       const profile = backlogToProfile(player);
       return { ...profile, ratingHistory: undefined };
     });
-    return Response.json({ players, enrich: getEnrichStatus() });
+    return Response.json({ players, enrich: await enrichPayload() });
   }
   const coverageRows = await listCoveragePlayers();
   const coverage = US_STATES.map((item) => {
@@ -58,7 +72,7 @@ export async function GET(request: Request) {
   return Response.json({
     players: [],
     playerCount: coverageRows.length,
-    enrich: getEnrichStatus(),
+    enrich: await enrichPayload(),
     coverage,
   });
 }

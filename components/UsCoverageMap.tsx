@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DiscLoader from "@/components/DiscLoader";
 import { US_STATES } from "@/lib/usStates";
 
 export type StateCoverage = {
@@ -35,6 +36,49 @@ function statsFor(abbr: string, coverage: StateCoverage[]): StateCoverage {
   };
 }
 
+function labelState(host: HTMLDivElement, abbr: string, lines: string[], updating: boolean) {
+  const shape = host.querySelector(`[data-code="${abbr.toLowerCase()}"]`) as SVGGraphicsElement | null;
+  const svg = host.querySelector("svg");
+  if (!shape || !svg || !lines.length) return;
+  const box = shape.getBBox();
+  const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2 - (lines.length - 1) * 5;
+  text.classList.add(updating ? "state-update-label" : "state-count-label");
+  text.setAttribute("x", String(x));
+  text.setAttribute("y", String(y));
+  text.setAttribute("text-anchor", "middle");
+  text.setAttribute("pointer-events", "none");
+  if (box.width < 28) text.setAttribute("font-size", "7");
+  lines.forEach((line, index) => {
+    const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+    tspan.setAttribute("x", String(x));
+    tspan.setAttribute("dy", index === 0 ? "0" : "1.1em");
+    tspan.textContent = line;
+    text.appendChild(tspan);
+  });
+  svg.appendChild(text);
+}
+
+function labelStates(
+  host: HTMLDivElement,
+  coverage: StateCoverage[],
+  updating: boolean,
+  updateState: string,
+  updatePlayer: string,
+) {
+  host.querySelectorAll(".state-count-label, .state-update-label").forEach((node) => node.remove());
+  for (const state of US_STATES) {
+    const stats = statsFor(state.abbr, coverage);
+    const active = updating && updateState === state.abbr;
+    const playerName = updatePlayer.replace(/\s+#\d+\s*$/, "");
+    const lines = active
+      ? ["Updating", playerName || "player", `${stats.loaded.toLocaleString()} loaded`, percent(stats.loaded, stats.members)]
+      : [`${stats.loaded.toLocaleString()}`, percent(stats.loaded, stats.members)];
+    labelState(host, state.abbr, lines, active);
+  }
+}
+
 function paintMap(host: HTMLDivElement, coverage: StateCoverage[], selected: string) {
   host.querySelectorAll("path, circle").forEach((node) => {
     const shape = node as SVGElement;
@@ -55,15 +99,37 @@ function paintMap(host: HTMLDivElement, coverage: StateCoverage[], selected: str
   });
 }
 
+function percent(part: number, whole: number) {
+  if (!whole) return "0%";
+  const value = (part / whole) * 100;
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)}%`;
+}
+
 export default function UsCoverageMap({
   coverage,
   selected,
   onSelect,
+  playerCount,
+  loading,
+  updating,
+  updateDone = 0,
+  updateTotal = 0,
+  updatePlayer = "",
+  updateState = "",
 }: {
   coverage: StateCoverage[];
   selected: string;
   onSelect: (abbr: string) => void;
+  playerCount: number;
+  loading?: boolean;
+  updating?: boolean;
+  updateDone?: number;
+  updateTotal?: number;
+  updatePlayer?: string;
+  updateState?: string;
 }) {
+  const members = coverage.reduce((sum, state) => sum + state.members, 0);
+  const loaded = playerCount || coverage.reduce((sum, state) => sum + state.loaded, 0);
   const host = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState("");
   const [error, setError] = useState("");
@@ -80,21 +146,32 @@ export default function UsCoverageMap({
     if (!node || !svg) return;
     node.innerHTML = svg;
     paintMap(node, coverage, selected);
-  }, [svg, coverage, selected]);
+    labelStates(node, coverage, Boolean(updating), updateState, updatePlayer);
+  }, [svg, coverage, selected, updating, updateState, updatePlayer]);
 
   return (
     <div className="mt-6 rounded-2xl border border-line bg-card p-4">
       {error ? <p className="text-sm text-muted">{error}</p> : null}
-      <div
-        ref={host}
-        className="us-coverage-map"
-        onClick={(event) => {
-          const node = (event.target as Element).closest("[data-code]");
-          const code = node?.getAttribute("data-code");
-          if (code) onSelect(code.toUpperCase());
-        }}
-      />
-      <p className="mt-3 text-xs text-muted">
+      <div className="us-coverage-map-wrap">
+        <div
+          ref={host}
+          className="us-coverage-map"
+          onClick={(event) => {
+            const node = (event.target as Element).closest("[data-code]");
+            const code = node?.getAttribute("data-code");
+            if (code) onSelect(code.toUpperCase());
+          }}
+        />
+        {loading || !svg ? (
+          <div className="us-coverage-map-loader">
+            <DiscLoader message="Loading state coverage…" />
+          </div>
+        ) : null}
+      </div>
+      <p className="mt-3 text-sm text-forest-dark">
+        {loaded.toLocaleString()} players loaded · {percent(loaded, members)} of 2025 members
+      </p>
+      <p className="mt-2 text-xs text-muted">
         Dark green means players are loaded from 2026 results. Gold means PDGA history is loaded. Bright green means those
         players also have a social search.
       </p>

@@ -8,6 +8,7 @@ import { stateFromHometown } from "@/lib/usStates";
 type EnrichStatus = {
   running: boolean;
   current: string;
+  state: string;
   done: number;
   total: number;
   message: string;
@@ -16,6 +17,7 @@ type EnrichStatus = {
 const status: EnrichStatus = {
   running: false,
   current: "",
+  state: "",
   done: 0,
   total: 0,
   message: "",
@@ -107,6 +109,7 @@ export function getEnrichStatus() {
 export function beginBacklogJob(message: string) {
   status.running = true;
   status.current = "";
+  status.state = "";
   status.done = 0;
   status.total = 0;
   status.message = message;
@@ -122,6 +125,7 @@ export function setBacklogProgress(patch: Partial<EnrichStatus>) {
 export function finishBacklogJob(message: string) {
   status.running = false;
   status.current = "";
+  status.state = "";
   status.message = message;
 }
 
@@ -150,6 +154,7 @@ function inState(hometown: string | undefined, state: string) {
 export async function startBacklogEnrichment(force = false, state = "") {
   if (status.running) return getEnrichStatus();
   beginBacklogJob(state ? `Starting ${state} update…` : "Starting backlog update…");
+  status.state = state;
 
   void (async () => {
     try {

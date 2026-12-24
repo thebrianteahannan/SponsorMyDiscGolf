@@ -43,6 +43,22 @@ export type Tournament = {
 export type PastTournament = Tournament & {
   place?: string;
   tier?: string;
+  points?: number;
+  division?: string;
+};
+
+export type SeasonDivisionPoints = {
+  division: string;
+  class: "pro" | "amateur" | "";
+  events: number;
+  points: number;
+};
+
+export type SeasonPoints = {
+  year: number;
+  amateurTotal: number;
+  proTotal: number;
+  byDivision: SeasonDivisionPoints[];
 };
 
 export type RatingHistoryEntry = {
@@ -80,6 +96,11 @@ export type PlayerProfile = {
   highestRating?: number;
   ratingHistory?: RatingHistoryEntry[];
   division: Division;
+  classification?: string;
+  membershipStatus?: string;
+  country?: string;
+  seasonPoints?: SeasonPoints;
+  previousSeasonPoints?: SeasonPoints;
   tournamentsPlayedThisYear: number;
   upcomingTournaments: Tournament[];
   pastTournaments?: PastTournament[];

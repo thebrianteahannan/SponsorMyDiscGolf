@@ -7,6 +7,7 @@ import PastTournamentList from "@/components/PastTournamentList";
 import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
+import WorldsQualificationCard from "@/components/WorldsQualificationCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import AdminPdgaUpdate from "@/components/AdminPdgaUpdate";
 import AdminProfileSocials from "@/components/AdminProfileSocials";
@@ -138,6 +139,8 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
         </section>
 
         <SponsorRatingCard player={player} />
+
+        <WorldsQualificationCard player={player} />
 
         <Section title="Accomplishments">
           <AccomplishmentList

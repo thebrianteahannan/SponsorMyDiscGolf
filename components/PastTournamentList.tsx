@@ -43,6 +43,8 @@ export default function PastTournamentList({
                 {event.location ? ` · ${event.location}` : ""}
                 {event.place ? ` · Place ${event.place}` : ""}
                 {event.tier ? ` · ${event.tier}` : ""}
+                {event.division ? ` · ${event.division}` : ""}
+                {event.points != null ? ` · ${event.points} pts` : ""}
               </p>
             </li>
           ))}

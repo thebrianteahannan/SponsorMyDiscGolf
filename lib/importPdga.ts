@@ -3,6 +3,7 @@ import type {
   PastTournament,
   PlayerProfile,
   RatingHistoryEntry,
+  SeasonPoints,
   SocialFollowers,
   SocialLinks,
   Tournament,
@@ -19,6 +20,11 @@ export type PdgaLookup = {
   highestRating?: number;
   ratingHistory?: RatingHistoryEntry[];
   division: Division | "";
+  classification?: string;
+  membershipStatus?: string;
+  country?: string;
+  seasonPoints?: SeasonPoints;
+  previousSeasonPoints?: SeasonPoints;
   tournamentsPlayedThisYear: number;
   tournamentsPlayedPreviousYear?: number;
   upcomingTournaments: Tournament[];
@@ -71,6 +77,11 @@ export function applyPdgaLookup(
     highestRating: data.highestRating || current.highestRating || data.rating || current.rating,
     ratingHistory: data.ratingHistory?.length ? data.ratingHistory : current.ratingHistory,
     division: data.division || current.division,
+    classification: data.classification || current.classification,
+    membershipStatus: data.membershipStatus || current.membershipStatus,
+    country: data.country || current.country,
+    seasonPoints: data.seasonPoints ?? current.seasonPoints,
+    previousSeasonPoints: data.previousSeasonPoints ?? current.previousSeasonPoints,
     tournamentsPlayedThisYear: data.tournamentsPlayedThisYear,
     upcomingTournaments: data.upcomingTournaments.length
       ? data.upcomingTournaments

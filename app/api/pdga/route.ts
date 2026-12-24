@@ -12,7 +12,11 @@ export async function POST(request: Request) {
 
   try {
     const cached = await getBacklogPlayer(number);
-    if (cached?.complete && (cached.ratingHistory?.length || cached.pastTournaments?.length)) {
+    if (
+      cached?.complete &&
+      (cached.ratingHistory?.length || cached.pastTournaments?.length) &&
+      cached.seasonPoints
+    ) {
       return Response.json({
         status: "done",
         message: "Loaded saved PDGA profile.",

@@ -115,7 +115,7 @@ function searchNeedle(query: string) {
   return query.trim().replace(/[%_,.()]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-export async function searchBacklogPlayers(state: string, query: string) {
+export async function searchBacklogPlayers(state: string, query: string): Promise<BacklogPlayer[]> {
   const needle = searchNeedle(query);
   if (!needle) return listBacklogPlayersForState(state);
   const pattern = encodeURIComponent(`*${needle}*`);
@@ -157,7 +157,7 @@ function stateListPlayer(row: StateListRow): BacklogPlayer {
     hometown: row.hometown ?? "",
     rating: Number(row.rating) || 0,
     highestRating: Number(row.highestRating) || undefined,
-    division: row.division ?? "",
+    division: (row.division ?? "") as BacklogPlayer["division"],
     bio: row.bio ?? "",
     photoUrl: row.photoUrl ?? "",
     tournamentsPlayedThisYear: Number(row.tournamentsPlayedThisYear) || 0,
@@ -224,7 +224,7 @@ export async function listAllRankPlayers() {
   return players;
 }
 
-export async function listBacklogPlayersForState(state: string, query = "") {
+export async function listBacklogPlayersForState(state: string, query = ""): Promise<BacklogPlayer[]> {
   if (query.trim()) return searchBacklogPlayers(state, query);
   if (state) return listStatePlayers(state);
   const needle = query.trim().toLowerCase();
@@ -287,7 +287,7 @@ export async function saveQuickPlayer(incoming: {
       name: current?.name || incoming.name,
       hometown: current?.hometown || incoming.hometown,
       rating: current?.rating || incoming.rating,
-      division: current?.division || incoming.division,
+      division: (current?.division || incoming.division) as BacklogPlayer["division"],
       tournamentsPlayedThisYear: Math.max(current?.tournamentsPlayedThisYear ?? 0, incoming.tournamentsPlayedThisYear),
     },
     false,
@@ -327,6 +327,11 @@ export async function saveBacklogPlayer(
     highestRating: incoming.highestRating ?? current?.highestRating,
     ratingHistory: incoming.ratingHistory ?? current?.ratingHistory,
     division: incoming.division || current?.division || "",
+    classification: incoming.classification ?? current?.classification,
+    membershipStatus: incoming.membershipStatus ?? current?.membershipStatus,
+    country: incoming.country ?? current?.country,
+    seasonPoints: incoming.seasonPoints ?? current?.seasonPoints,
+    previousSeasonPoints: incoming.previousSeasonPoints ?? current?.previousSeasonPoints,
     tournamentsPlayedThisYear: incoming.tournamentsPlayedThisYear ?? current?.tournamentsPlayedThisYear ?? 0,
     tournamentsPlayedPreviousYear: incoming.tournamentsPlayedPreviousYear ?? current?.tournamentsPlayedPreviousYear,
     upcomingTournaments: incoming.upcomingTournaments ?? current?.upcomingTournaments ?? [],
@@ -361,6 +366,11 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
     highestRating: player.highestRating,
     ratingHistory: player.ratingHistory,
     division,
+    classification: player.classification,
+    membershipStatus: player.membershipStatus,
+    country: player.country,
+    seasonPoints: player.seasonPoints,
+    previousSeasonPoints: player.previousSeasonPoints,
     tournamentsPlayedThisYear: player.tournamentsPlayedThisYear,
     upcomingTournaments: player.upcomingTournaments,
     pastTournaments: player.pastTournaments,

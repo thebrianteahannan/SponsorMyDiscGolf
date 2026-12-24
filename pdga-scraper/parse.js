@@ -1,3 +1,5 @@
+import { parseCountry, parseResults, parseSeasonTotals } from "./parsePoints.js";
+
 const DIVISIONS = ["MPO", "FPO", "MA1", "MA2", "MA3", "FA1", "FA2", "MJ18", "FJ18"];
 const MONTHS = {
   jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
@@ -261,19 +263,8 @@ function parseUpcoming(html) {
   });
 }
 
-function parseResults(html) {
-  return [
-    ...html.matchAll(
-      /<td class="place">([\s\S]*?)<\/td>\s*<td class="points">[\s\S]*?<\/td>\s*<td class="tournament"><a href="\/tour\/event\/(\d+)[^"]*"[^>]*>([\s\S]*?)<\/a><\/td>\s*<td class="tier">([\s\S]*?)<\/td>\s*<td class="dates"[^>]*>([\s\S]*?)<\/td>/gi,
-    ),
-  ].map((match) => ({
-    eventId: match[2],
-    place: decode(match[1]),
-    name: decode(match[3]),
-    tier: decode(match[4]),
-    date: parseResultDate(decode(match[5])),
-    location: "",
-  }));
+function parsePlayerResults(html) {
+  return parseResults(html, parseResultDate);
 }
 
 async function eventLocation(eventId) {
@@ -319,33 +310,39 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
   }
 
   const upcoming = await fillLocations(parseUpcoming(currentHtml));
-  const currentResults = parseResults(currentHtml);
-  const previousResults = parseResults(previousHtml);
+  const currentResults = parsePlayerResults(currentHtml);
+  const previousResults = parsePlayerResults(previousHtml);
   const careerResults = uniquePast([
     ...currentResults,
     ...previousResults,
-    ...extraHtml.flatMap((html) => parseResults(html)),
+    ...extraHtml.flatMap((html) => parsePlayerResults(html)),
   ]);
-  const past = uniquePast(await fillLocations([...currentResults, ...previousResults]))
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 30);
+  const past = uniquePast(await fillLocations([...currentResults, ...previousResults])).sort((a, b) =>
+    b.date.localeCompare(a.date),
+  );
   const name = parseName(currentHtml);
   const hometown = parseHometown(currentHtml);
   const rating = parseRating(currentHtml);
   const ratingHistory = parseRatingHistory(historyHtml);
   const highestRating = highestFromHistory(rating, ratingHistory);
   const classification = parseTextField(currentHtml, "classification");
+  const membershipStatus = parseTextField(currentHtml, "membership-status");
+  const country = parseCountry(currentHtml);
+  const seasonPoints = parseSeasonTotals(currentHtml);
+  const previousSeasonPoints = parseSeasonTotals(previousHtml);
   const careerEvents = parseNumberField(currentHtml, "career-events");
   const careerWins = parseNumberField(currentHtml, "career-wins");
   const careerEarnings = parseTextField(currentHtml, "career-earnings");
   const tournamentsPlayedThisYear = new Set(currentResults.map((event) => event.eventId)).size;
   const tournamentsPlayedPreviousYear = new Set(previousResults.map((event) => event.eventId)).size;
-  const pastTournaments = past.map(({ name, date, location, place, tier }) => ({
+  const pastTournaments = past.map(({ name, date, location, place, tier, points, division }) => ({
     name,
     date,
     location,
     place,
     tier,
+    points,
+    division,
   }));
 
   return {
@@ -367,6 +364,11 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
     highestRating,
     ratingHistory,
     division: parseBestDivision(currentHtml, classification),
+    classification,
+    membershipStatus,
+    country,
+    seasonPoints,
+    previousSeasonPoints,
     tournamentsPlayedThisYear,
     tournamentsPlayedPreviousYear,
     upcomingTournaments: upcoming.map(({ name, date, location }) => ({ name, date, location })),

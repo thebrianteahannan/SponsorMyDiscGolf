@@ -3,6 +3,7 @@
 import AccomplishmentList from "@/components/AccomplishmentList";
 import PastTournamentList from "@/components/PastTournamentList";
 import RatingHistoryList from "@/components/RatingHistoryList";
+import WorldsQualificationCard from "@/components/WorldsQualificationCard";
 import { formatDate } from "@/lib/format";
 import { emptyTournament } from "@/lib/blankProfile";
 import type { PlayerProfile, Tournament } from "@/lib/types";
@@ -20,6 +21,10 @@ export default function PdgaResultSections({
 }) {
   return (
     <>
+      <div className="mt-6">
+        <WorldsQualificationCard player={profile} />
+      </div>
+
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
         <h2 className="font-display text-2xl text-forest-dark">Accomplishments</h2>
         <div className="mt-3">

@@ -12,6 +12,21 @@ export type PdgaJob = {
     highestRating?: number;
     ratingHistory?: Array<{ date: string; rating: number; roundsUsed?: number }>;
     division: string;
+    classification?: string;
+    membershipStatus?: string;
+    country?: string;
+    seasonPoints?: {
+      year: number;
+      amateurTotal: number;
+      proTotal: number;
+      byDivision: Array<{ division: string; class: "pro" | "amateur" | ""; events: number; points: number }>;
+    };
+    previousSeasonPoints?: {
+      year: number;
+      amateurTotal: number;
+      proTotal: number;
+      byDivision: Array<{ division: string; class: "pro" | "amateur" | ""; events: number; points: number }>;
+    };
     tournamentsPlayedThisYear: number;
     tournamentsPlayedPreviousYear?: number;
     upcomingTournaments: Array<{ name: string; date: string; location: string }>;
@@ -21,6 +36,8 @@ export type PdgaJob = {
       location: string;
       place?: string;
       tier?: string;
+      points?: number;
+      division?: string;
     }>;
   };
   error?: string;

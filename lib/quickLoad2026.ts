@@ -26,7 +26,7 @@ function mergeQuickPlayer(incoming: LivePlayer, year: number): BacklogPlayer {
     name: incoming.name,
     hometown: incoming.hometown,
     rating: incoming.rating,
-    division: incoming.division,
+    division: incoming.division as BacklogPlayer["division"],
     tournamentsPlayedThisYear: year === 2026 ? 1 : 0,
     upcomingTournaments: [],
     pastTournaments: [],

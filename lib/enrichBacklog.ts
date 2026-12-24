@@ -27,8 +27,12 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function needsPdgaHistory(player: { ratingHistory?: unknown[]; pastTournaments?: unknown[] }) {
-  return !player.ratingHistory?.length || !player.pastTournaments?.length;
+function needsPdgaHistory(player: {
+  ratingHistory?: unknown[];
+  pastTournaments?: unknown[];
+  seasonPoints?: unknown;
+}) {
+  return !player.ratingHistory?.length || !player.pastTournaments?.length || !player.seasonPoints;
 }
 
 function playedThisYear(player: { tournamentsPlayedThisYear?: number }) {

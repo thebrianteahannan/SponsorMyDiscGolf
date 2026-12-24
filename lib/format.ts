@@ -24,6 +24,7 @@ const INTEREST_LABELS: Record<string, string> = {
   carmaintenance: "Car Maintenance",
   hotel: "Hotel / Airbnb",
   registrationfees: "Registration Fees",
+  food: "Food",
 };
 
 export function interestLabel(value: string) {

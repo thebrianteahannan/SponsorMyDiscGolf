@@ -49,10 +49,23 @@ function seasonForYear(player: PlayerProfile, year: number): SeasonPoints | unde
   return undefined;
 }
 
+function uniqueDivisions(values: string[]) {
+  return [...new Set(values.map((value) => value.toUpperCase()).filter(Boolean))];
+}
+
 function divisionsPlayed(player: PlayerProfile, year: number) {
   const fromSeason = seasonForYear(player, year)?.byDivision.map((row) => row.division) ?? [];
   const fromEvents = yearEvents(player, year).map((event) => event.division || "");
-  return [...new Set([...fromSeason, ...fromEvents].map((value) => value.toUpperCase()).filter(Boolean))];
+  return uniqueDivisions([...fromSeason, ...fromEvents]);
+}
+
+function knownDivisions(player: PlayerProfile) {
+  const fromSeasons = [
+    ...(player.seasonPoints?.byDivision ?? []),
+    ...(player.previousSeasonPoints?.byDivision ?? []),
+  ].map((row) => row.division);
+  const fromEvents = (player.pastTournaments ?? []).map((event) => event.division || "");
+  return uniqueDivisions([...fromSeasons, ...fromEvents]);
 }
 
 function mastersAge(division: string) {
@@ -66,13 +79,16 @@ function juniorAge(division: string) {
 }
 
 function inferAge(player: PlayerProfile, year: number): AgeGuess {
-  const divisions = divisionsPlayed(player, year);
+  const yearDivisions = divisionsPlayed(player, year);
+  const historyDivisions = knownDivisions(player);
   const female =
-    divisions.some((division) => division.startsWith("F")) || player.division.startsWith("F");
+    yearDivisions.some((division) => division.startsWith("F")) ||
+    historyDivisions.some((division) => division.startsWith("F")) ||
+    player.division.startsWith("F");
   const pro = /professional/i.test(player.classification ?? "") || player.division === "MPO" || player.division === "FPO";
-  const mastersFloor = Math.max(0, ...divisions.map(mastersAge));
-  const juniorCaps = divisions.map(juniorAge).filter(Boolean);
-  const juniorCap = juniorCaps.length ? Math.min(...juniorCaps) : 0;
+  const mastersFloor = Math.max(0, ...historyDivisions.map(mastersAge));
+  const juniorCaps = yearDivisions.map(juniorAge).filter(Boolean);
+  const juniorCap = mastersFloor ? 0 : juniorCaps.length ? Math.min(...juniorCaps) : 0;
   return {
     female,
     pro,
@@ -255,7 +271,9 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
             primaryAge
               ? "Primary Amateur Worlds invites count all amateur points."
               : "A secondary MA1/FA1 invite counts only points earned while playing that division.",
-            age.unknown ? "Age is unknown, so Amateur Worlds is shown as a possible track." : "",
+            age.unknown
+              ? "Age is unknown from divisions played. Primary Worlds is Junior at 18 or younger, Amateur at 19-39, or Masters at 40 or older."
+              : "",
           ].filter(Boolean),
         },
         events,
@@ -264,8 +282,8 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
     );
   }
 
-  if (age.mastersFloor || age.unknown) {
-    const division = mastersDivision(age.female, age.pro, age.mastersFloor || 40);
+  if (age.mastersFloor) {
+    const division = mastersDivision(age.female, age.pro, age.mastersFloor);
     const needed = MASTERS_POINTS_2027[division] ?? 0;
     const autoDivision = MASTERS_AUTO_2027.has(division);
     const autoCountry = !age.pro && (country === "canada" || country === "international");
@@ -290,9 +308,7 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
           pointsNeeded: autoDivision || autoCountry ? 0 : Math.max(0, needed - points),
           notes: [
             ...notesBase,
-            age.mastersFloor
-              ? `Oldest masters division played suggests age ${age.mastersFloor}+. An older primary division can have a lower points bar.`
-              : "Age is unknown, so Masters Worlds is shown using the 40+ points line.",
+            `Oldest masters division played suggests age ${age.mastersFloor}+. An older primary division can have a lower points bar.`,
           ],
         },
         events,
@@ -301,8 +317,8 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
     );
   }
 
-  if (!age.pro && (age.juniorCap || age.unknown)) {
-    const division = juniorDivision(age.female, age.juniorCap || 18);
+  if (!age.pro && age.juniorCap) {
+    const division = juniorDivision(age.female, age.juniorCap);
     const needed = JUNIOR_POINTS_2027[division] ?? 0;
     const auto = JUNIOR_AUTO_2027.has(division) || country === "canada" || country === "international";
     const points = classPoints(player, qualifyingYear, false);
@@ -326,9 +342,7 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
           pointsNeeded: auto ? 0 : Math.max(0, needed - points),
           notes: [
             ...notesBase,
-            age.juniorCap
-              ? `Junior division played suggests PDGA age ${age.juniorCap} or younger.`
-              : "Age is unknown, so Junior Worlds is shown as a possible track.",
+            `Junior division played suggests PDGA age ${age.juniorCap} or younger.`,
           ],
         },
         events,

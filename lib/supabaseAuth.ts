@@ -30,6 +30,15 @@ export async function getAuthUser(token: string) {
   return (await response.json()) as { id: string; email?: string };
 }
 
+export async function getAuthEmailByUserId(userId: string) {
+  try {
+    const user = await supabaseAuth<{ email?: string }>(`/admin/users/${encodeURIComponent(userId)}`);
+    return user.email?.trim().toLowerCase() || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function findPlayerByUserId(userId: string) {
   const rows = await supabaseRest<Array<{ pdga_number: string; email: string | null; data: unknown }>>(
     `/rest/v1/players?user_id=eq.${encodeURIComponent(userId)}&select=pdga_number,email,data`,

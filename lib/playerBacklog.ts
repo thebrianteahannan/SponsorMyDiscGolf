@@ -8,6 +8,7 @@ import {
 } from "@/lib/types";
 import type { PdgaLookup } from "@/lib/importPdga";
 import { backlogToRow, rowToBacklog, type PlayerRow } from "@/lib/playerMap";
+import { getAuthEmailByUserId } from "@/lib/supabaseAuth";
 import { supabaseRest } from "@/lib/supabaseRest";
 import { stateByAbbr, stateFromHometown } from "@/lib/usStates";
 
@@ -25,6 +26,12 @@ export type BacklogPlayer = PdgaLookup & {
   featured?: boolean;
   userId?: string;
 };
+
+function keptContactEmail(incoming?: string, current?: string) {
+  const next = incoming?.trim() ?? "";
+  if (next.includes("@")) return next.toLowerCase();
+  return current?.trim() || undefined;
+}
 
 function slugify(name: string) {
   return name
@@ -320,7 +327,7 @@ export async function saveBacklogPlayer(
     slug: current?.slug || `${slugify(name) || "player"}-${number}`,
     name,
     hometown: incoming.hometown ?? current?.hometown ?? "",
-    contactEmail: incoming.contactEmail ?? current?.contactEmail,
+    contactEmail: keptContactEmail(incoming.contactEmail, current?.contactEmail),
     photoUrl: incoming.photoUrl ?? current?.photoUrl,
     bio: incoming.bio ?? current?.bio,
     rating: incoming.rating ?? current?.rating ?? 0,
@@ -399,7 +406,7 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
     hometown: profile.hometown || current.hometown,
     bio: profile.bio || current.bio,
     photoUrl: profile.photoUrl || current.photoUrl,
-    contactEmail: profile.contactEmail,
+    contactEmail: keptContactEmail(profile.contactEmail, current.contactEmail),
     socials: profile.socials,
     socialFollowers: profile.socialFollowers,
     sponsorshipInterests: profile.sponsorshipInterests,
@@ -455,5 +462,8 @@ export async function savePlayerSocials(
 
 export async function findProfileEmailByPdga(pdgaNumber: string) {
   const player = await getBacklogPlayer(pdgaNumber);
-  return player?.hasProfile ? player.contactEmail ?? null : null;
+  if (!player?.hasProfile) return null;
+  if (player.contactEmail?.includes("@")) return player.contactEmail;
+  if (player.userId) return getAuthEmailByUserId(player.userId);
+  return null;
 }

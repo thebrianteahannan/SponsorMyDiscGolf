@@ -20,7 +20,8 @@ export function rowToBacklog(row: PlayerRow): BacklogPlayer {
     complete: row.complete,
     hasProfile: row.has_profile,
     socialsSearched: row.socials_searched,
-    contactEmail: row.email ?? row.data.contactEmail,
+    userId: row.user_id ?? row.data.userId,
+    contactEmail: row.email || row.data.contactEmail,
     updatedAt: row.updated_at,
   };
 }
@@ -30,7 +31,7 @@ export function backlogToRow(player: BacklogPlayer, userId?: string | null): Pla
     pdga_number: player.pdgaNumber,
     slug: player.slug,
     user_id: userId ?? null,
-    email: player.contactEmail ?? null,
+    email: player.contactEmail || null,
     has_profile: Boolean(player.hasProfile),
     complete: Boolean(player.complete),
     socials_searched: Boolean(player.socialsSearched),

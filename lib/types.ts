@@ -26,6 +26,7 @@ export const SPONSORSHIP_INTERESTS = [
   "carmaintenance",
   "hotel",
   "registrationfees",
+  "food",
 ] as const;
 
 export const PAYMENT_METHODS = ["venmo", "paypal", "cashapp", "zelle"] as const;

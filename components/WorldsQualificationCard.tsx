@@ -51,10 +51,18 @@ export default function WorldsQualificationCard({ player }: { player: PlayerProf
             ) : null}
             {track.recipes.length ? (
               <div className="mt-3">
-                <p className="text-sm font-semibold text-forest-dark">What you still need to do</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-                  {track.recipes.map((recipe) => (
-                    <li key={recipe.text}>{recipe.text}</li>
+                <p className="text-sm font-semibold text-forest-dark">Do any one of these</p>
+                <p className="mt-1 text-sm text-muted">
+                  Each option is enough on its own.
+                </p>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {track.recipes.map((recipe, index) => (
+                    <li key={recipe.text}>
+                      {index > 0 ? (
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gold">or</p>
+                      ) : null}
+                      <p className="rounded-lg border border-line bg-card px-3 py-2">{recipe.text}</p>
+                    </li>
                   ))}
                 </ul>
                 {player.upcomingTournaments.length ? (

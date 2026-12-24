@@ -1,9 +1,14 @@
 import { beginBacklogJob, finishBacklogJob, getEnrichStatus, setBacklogProgress } from "@/lib/enrichBacklog";
 import { listYearEvents, playersFromEvent, type LivePlayer } from "@/lib/pdgaLive";
-import { listBacklogPlayers, writeQuickPlayers, type BacklogPlayer } from "@/lib/playerBacklog";
+import { listCoveragePlayers, writeQuickPlayers, type BacklogPlayer } from "@/lib/playerBacklog";
+import { readQuickLoadProgress, writeLastQuickLoadAt, writeQuickLoadProgress } from "@/lib/quickLoadStore";
 import { stateFromHometown } from "@/lib/usStates";
 
-const YEAR = 2026;
+let stopRequested = false;
+
+export function requestQuickLoadStop() {
+  stopRequested = true;
+}
 
 function slugify(name: string) {
   return name
@@ -13,107 +18,133 @@ function slugify(name: string) {
     .replace(/(^-|-$)/g, "");
 }
 
-function mergeQuickPlayer(current: BacklogPlayer | undefined, incoming: LivePlayer, events: number): BacklogPlayer {
+function mergeQuickPlayer(incoming: LivePlayer, year: number): BacklogPlayer {
   const now = new Date().toISOString();
-  if (current?.complete) {
-    return {
-      ...current,
-      tournamentsPlayedThisYear: Math.max(current.tournamentsPlayedThisYear ?? 0, events),
-      updatedAt: now,
-    };
-  }
-  const name = current?.name || incoming.name;
   return {
     pdgaNumber: incoming.pdgaNumber,
-    slug: current?.slug || `${slugify(name) || "player"}-${incoming.pdgaNumber}`,
-    name,
-    hometown: current?.hometown || incoming.hometown,
-    rating: current?.rating || incoming.rating,
-    division: current?.division || incoming.division,
-    tournamentsPlayedThisYear: Math.max(current?.tournamentsPlayedThisYear ?? 0, events),
-    upcomingTournaments: current?.upcomingTournaments ?? [],
-    pastTournaments: current?.pastTournaments ?? [],
-    complete: Boolean(current?.complete),
-    hasProfile: current?.hasProfile,
-    socials: current?.socials,
-    socialFollowers: current?.socialFollowers,
-    socialsSearched: current?.socialsSearched,
-    paymentMethods: current?.paymentMethods,
-    featured: current?.featured,
-    userId: current?.userId,
-    contactEmail: current?.contactEmail,
-    photoUrl: current?.photoUrl,
-    bio: current?.bio,
+    slug: `${slugify(incoming.name) || "player"}-${incoming.pdgaNumber}`,
+    name: incoming.name,
+    hometown: incoming.hometown,
+    rating: incoming.rating,
+    division: incoming.division,
+    tournamentsPlayedThisYear: year === 2026 ? 1 : 0,
+    upcomingTournaments: [],
+    pastTournaments: [],
+    complete: false,
     updatedAt: now,
   };
 }
 
-export async function startQuickLoad2026() {
+async function noteProgress(year: number, patch: { done?: number; total?: number; saved?: number; message?: string; current?: string; eventIds?: string[] }) {
+  setBacklogProgress(patch);
+  await writeQuickLoadProgress(year, {
+    running: true,
+    ...(patch.done !== undefined ? { done: patch.done } : {}),
+    ...(patch.total !== undefined ? { total: patch.total } : {}),
+    ...(patch.saved !== undefined ? { saved: patch.saved } : {}),
+    ...(patch.message !== undefined ? { message: patch.message } : {}),
+    ...(patch.eventIds !== undefined ? { eventIds: patch.eventIds } : {}),
+  }).catch(() => undefined);
+}
+
+async function runQuickLoad(year: number) {
+  const savedProgress = await readQuickLoadProgress(year);
+  let events = savedProgress.eventIds;
+  let done = savedProgress.finishedAt ? 0 : savedProgress.done;
+  let saved = savedProgress.finishedAt ? 0 : savedProgress.saved;
+  if (!events.length || savedProgress.finishedAt) {
+    events = await listYearEvents(year, (count) => {
+      void noteProgress(year, { message: `Listing ${year} tournaments… ${count} found.` });
+    });
+    done = 0;
+    saved = 0;
+    await noteProgress(year, {
+      done,
+      total: events.length,
+      saved,
+      eventIds: events,
+      message: `Found ${events.length} tournaments from ${year}.`,
+    });
+  } else {
+    await noteProgress(year, {
+      done,
+      total: events.length,
+      saved,
+      message: `Continuing ${year} load from tournament ${done + 1} of ${events.length}.`,
+    });
+  }
+
+  const existing = new Set((await listCoveragePlayers()).map((player) => player.pdga_number));
+  const pending: BacklogPlayer[] = [];
+  const flush = async () => {
+    if (!pending.length) return;
+    await writeQuickPlayers(pending.splice(0, pending.length));
+  };
+
+  for (let index = done; index < events.length; index += 1) {
+    if (stopRequested) {
+      await writeQuickLoadProgress(year, {
+        running: false,
+        done,
+        total: events.length,
+        saved,
+        message: `Load stopped at ${done} of ${events.length}.`,
+      }).catch(() => undefined);
+      finishBacklogJob(`Load stopped at ${done} of ${events.length}.`);
+      return;
+    }
+    const tournId = events[index];
+    try {
+      const players = await playersFromEvent(tournId);
+      for (const player of players) {
+        if (!stateFromHometown(player.hometown) || existing.has(player.pdgaNumber)) continue;
+        existing.add(player.pdgaNumber);
+        saved += 1;
+        pending.push(mergeQuickPlayer(player, year));
+      }
+      await flush();
+    } catch (error) {
+      await noteProgress(year, {
+        message: error instanceof Error ? error.message : "Could not read that tournament.",
+      });
+    }
+    done = index + 1;
+    if (done === events.length || done % 5 === 0) {
+      await noteProgress(year, {
+        done,
+        total: events.length,
+        saved,
+        current: `Tournament ${tournId}`,
+        message: `Saved ${saved} new US players from ${year} results.`,
+      });
+    } else {
+      setBacklogProgress({
+        done,
+        total: events.length,
+        current: `Tournament ${tournId}`,
+        message: `Saved ${saved} new US players from ${year} results.`,
+      });
+    }
+  }
+
+  await flush();
+  await writeLastQuickLoadAt(year);
+  finishBacklogJob(`Quick load finished. ${saved} new players saved from ${year} tournaments.`);
+}
+
+export async function startQuickLoad(year: number) {
   if (getEnrichStatus().running) return getEnrichStatus();
-  beginBacklogJob("Listing 2026 tournaments…");
+  stopRequested = false;
+  beginBacklogJob(`Listing ${year} tournaments…`);
+  await writeQuickLoadProgress(year, { running: true, message: `Listing ${year} tournaments…` }).catch(() => undefined);
 
   void (async () => {
     try {
-      const events = await listYearEvents(YEAR, (count) => {
-        setBacklogProgress({ message: `Listing 2026 tournaments… ${count} found.` });
-      });
-      const existing = new Map((await listBacklogPlayers()).map((player) => [player.pdgaNumber, player]));
-      const seen = new Map<string, LivePlayer & { events: number }>();
-      const pending: BacklogPlayer[] = [];
-      let saved = 0;
-      let done = 0;
-      setBacklogProgress({ total: events.length, message: `Found ${events.length} tournaments from ${YEAR}.` });
-
-      const flush = async () => {
-        if (!pending.length) return;
-        await writeQuickPlayers(pending.splice(0, pending.length));
-      };
-
-      let index = 0;
-      async function readNext() {
-        while (index < events.length) {
-          const tournId = events[index];
-          index += 1;
-          try {
-            const players = await playersFromEvent(tournId);
-            for (const player of players) {
-              if (!stateFromHometown(player.hometown)) continue;
-              const currentSeen = seen.get(player.pdgaNumber);
-              if (currentSeen) {
-                currentSeen.events += 1;
-                if (!currentSeen.rating && player.rating) currentSeen.rating = player.rating;
-                if (!currentSeen.hometown && player.hometown) currentSeen.hometown = player.hometown;
-                continue;
-              }
-              seen.set(player.pdgaNumber, { ...player, events: 1 });
-              if (!existing.has(player.pdgaNumber)) saved += 1;
-              pending.push(mergeQuickPlayer(existing.get(player.pdgaNumber), player, 1));
-            }
-            await flush();
-          } catch (error) {
-            setBacklogProgress({
-              message: error instanceof Error ? error.message : "Could not read that tournament.",
-            });
-          }
-          done += 1;
-          setBacklogProgress({
-            done,
-            current: `Tournament ${tournId}`,
-            message: `Saved ${saved} new US players from ${YEAR} results.`,
-          });
-        }
-      }
-      await readNext();
-
-      await flush();
-      setBacklogProgress({ message: "Updating 2026 tournament counts…" });
-      const counted = [...seen.values()].map((player) =>
-        mergeQuickPlayer(existing.get(player.pdgaNumber), player, player.events),
-      );
-      await writeQuickPlayers(counted);
-      finishBacklogJob(`Quick load finished. ${saved} new players saved from ${YEAR} tournaments.`);
+      await runQuickLoad(year);
     } catch (error) {
-      finishBacklogJob(error instanceof Error ? error.message : "Quick load failed.");
+      const message = error instanceof Error ? error.message : "Quick load failed.";
+      await writeQuickLoadProgress(year, { running: false, message }).catch(() => undefined);
+      finishBacklogJob(message);
     }
   })();
 

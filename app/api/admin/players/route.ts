@@ -8,7 +8,8 @@ import {
   listStatePlayers,
 } from "@/lib/playerBacklog";
 import { ranksForSearch, type PlayerSort } from "@/lib/playerRank";
-import { startQuickLoad2026 } from "@/lib/quickLoad2026";
+import { requestQuickLoadStop, startQuickLoad } from "@/lib/quickLoad2026";
+import { readQuickLoadProgress } from "@/lib/quickLoadStore";
 import { EMPTY_FILTERS } from "@/lib/types";
 import { stateFromHometown, US_STATES } from "@/lib/usStates";
 
@@ -19,10 +20,17 @@ function adminFrom(request: Request) {
 
 async function enrichPayload() {
   const enrich = getEnrichStatus();
-  if (!enrich.running || enrich.state || !enrich.current) return enrich;
-  const pdgaNumber = enrich.current.match(/#(\d+)\s*$/)?.[1] ?? "";
-  const player = pdgaNumber ? await getBacklogPlayer(pdgaNumber) : null;
-  return { ...enrich, state: stateFromHometown(player?.hometown ?? "") };
+  if (enrich.running) {
+    if (enrich.state || !enrich.current) return enrich;
+    const pdgaNumber = enrich.current.match(/#(\d+)\s*$/)?.[1] ?? "";
+    const player = pdgaNumber ? await getBacklogPlayer(pdgaNumber) : null;
+    return { ...enrich, state: stateFromHometown(player?.hometown ?? "") };
+  }
+  const saved = await readQuickLoadProgress(2025);
+  if (saved.message && !saved.finishedAt) {
+    return { ...enrich, message: `Load stopped. ${saved.message}` };
+  }
+  return enrich;
 }
 
 export async function GET(request: Request) {
@@ -84,6 +92,8 @@ export async function POST(request: Request) {
     force?: boolean;
     state?: string;
     quickLoad?: boolean;
+    quickLoadYear?: number;
+    stopQuickLoad?: boolean;
   };
   if (!isAdminPdga(body.adminPdga)) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
@@ -101,8 +111,14 @@ export async function POST(request: Request) {
     }
   }
 
-  if (body.quickLoad) {
-    const enrich = await startQuickLoad2026();
+  if (body.stopQuickLoad) {
+    requestQuickLoadStop();
+    return Response.json({ ok: true, enrich: getEnrichStatus() });
+  }
+
+  if (body.quickLoad || body.quickLoadYear) {
+    const year = body.quickLoadYear === 2025 ? 2025 : 2026;
+    const enrich = await startQuickLoad(year);
     return Response.json({ ok: true, enrich });
   }
 

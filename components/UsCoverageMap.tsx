@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import DiscLoader from "@/components/DiscLoader";
 import { US_STATES } from "@/lib/usStates";
 
@@ -117,6 +118,7 @@ export default function UsCoverageMap({
   updateTotal = 0,
   updatePlayer = "",
   updateState = "",
+  progressMessage = "",
 }: {
   coverage: StateCoverage[];
   selected: string;
@@ -128,6 +130,7 @@ export default function UsCoverageMap({
   updateTotal?: number;
   updatePlayer?: string;
   updateState?: string;
+  progressMessage?: string;
 }) {
   const members = coverage.reduce((sum, state) => sum + state.members, 0);
   const loaded = playerCount || coverage.reduce((sum, state) => sum + state.loaded, 0);
@@ -169,12 +172,18 @@ export default function UsCoverageMap({
           </div>
         ) : null}
       </div>
+      {progressMessage ? <p className="mt-3 text-sm text-neon">{progressMessage}</p> : null}
       <p className="mt-3 text-sm text-forest-dark">
         {loaded.toLocaleString()} players loaded · {percent(loaded, members)} of 2025 members
       </p>
       <p className="mt-2 text-xs text-muted">
         Slate means players are loaded from 2026 results. Bronze means PDGA history is loaded. Green means those players
         also have a social search.
+      </p>
+      <p className="mt-3 text-sm">
+        <Link href="/admin/socials" className="text-forest hover:text-neon">
+          Find popular social golfers
+        </Link>
       </p>
     </div>
   );

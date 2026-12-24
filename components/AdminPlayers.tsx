@@ -136,7 +136,14 @@ export default function AdminPlayers() {
   useEffect(() => {
     if (!enrich.running) return;
     const timer = window.setInterval(() => {
-      void loadPlayers().catch(() => undefined);
+      void fetch(`/api/admin/players?adminPdga=${encodeURIComponent(adminPdga)}`)
+        .then((response) => response.json())
+        .then((data: { coverage?: StateCoverage[]; playerCount?: number; enrich?: EnrichStatus }) => {
+          if (data.coverage) setCoverage(data.coverage);
+          if (data.playerCount !== undefined) setPlayerCount(data.playerCount);
+          if (data.enrich) setEnrich(data.enrich);
+        })
+        .catch(() => undefined);
     }, 4000);
     return () => window.clearInterval(timer);
   }, [enrich.running, adminPdga]);
@@ -185,11 +192,6 @@ export default function AdminPlayers() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <h1 className="font-display text-4xl text-forest-dark">Admin players</h1>
-      <p className="mt-3 text-sm">
-        <Link href="/admin/socials" className="text-forest hover:text-neon">
-          Find popular social golfers
-        </Link>
-      </p>
       <p className="mt-3 text-sm text-muted">
         {enrich.running
           ? `Updating backlog: ${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}${enrich.message ? ` · ${enrich.message}` : ""}`
@@ -199,22 +201,6 @@ export default function AdminPlayers() {
         {playerCount.toLocaleString()} players loaded. Click a state to see its players.
       </p>
       {message ? <p className="mt-2 text-sm text-neon">{message}</p> : null}
-      <button
-        type="button"
-        className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:cursor-not-allowed disabled:opacity-40"
-        disabled={Boolean(enrich.running)}
-        onClick={() => {
-          void fetch("/api/admin/players", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ adminPdga, quickLoad: true }),
-          })
-            .then(() => loadPlayers())
-            .catch(() => setMessage("Could not start the 2026 quick load."));
-        }}
-      >
-        Quick load 2026 players
-      </button>
 
       <UsCoverageMap
         coverage={coverage}
@@ -227,6 +213,11 @@ export default function AdminPlayers() {
         updateTotal={enrich.total ?? 0}
         updatePlayer={enrich.current ?? ""}
         updateState={enrich.state ?? ""}
+        progressMessage={
+          enrich.running
+            ? `${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}${enrich.message ? ` · ${enrich.message}` : ""}`
+            : ""
+        }
       />
       {filters.state ? (
         <div className="mt-3 rounded-2xl border border-line bg-card p-4 text-sm">

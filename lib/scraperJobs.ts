@@ -7,7 +7,9 @@ export type ScraperJobKind =
   | "directory"
   | "socials"
   | "social-discover"
-  | "social-catalog";
+  | "social-catalog"
+  | "quick-load-2026"
+  | "quick-load-2025";
 export type ScraperJobStatus = "queued" | "running" | "done" | "error";
 
 export type ScraperJob<T = unknown> = {

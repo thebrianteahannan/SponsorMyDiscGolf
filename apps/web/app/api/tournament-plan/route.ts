@@ -3,7 +3,8 @@ import { EMPTY_PLAN, validateDesired, type TournamentPlanData } from "@/lib/desi
 import { getBacklogBySlug } from "@/lib/playerBacklog";
 import { findPlayerByUserId, getAuthUser } from "@/lib/supabaseAuth";
 import { supabaseRest } from "@/lib/supabaseRest";
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
+import { readRecord, type Claim } from "@/lib/securityStore";
 
 const KIND = "tournament-plan";
 
@@ -40,8 +41,7 @@ export async function GET(request: Request) {
     if (!player) return Response.json({ error: "Player not found." }, { status: 404 });
     if (!player.userId) return Response.json({ plan: EMPTY_PLAN }, { headers: noStore });
     if (!player.hasProfile && user?.id !== player.userId) {
-      const viewer = user ? await findPlayerByUserId(user.id) : null;
-      if (!viewer || !isAdminPdga(viewer.pdga_number)) {
+      if (!(await requestAdmin(request))) {
         return Response.json({ error: "Player not found." }, { status: 404 });
       }
     }
@@ -56,7 +56,11 @@ export async function POST(request: Request) {
     const user = await authUser(request);
     if (!user) return Response.json({ error: "Log in to save your tournament plan." }, { status: 401 });
     const player = await findPlayerByUserId(user.id);
-    if (!player) return Response.json({ error: "Create a profile before saving tournaments." }, { status: 400 });
+    if (!player) return Response.json({ error: "Create a player profile before saving tournaments." }, { status: 400 });
+    const claim = await readRecord<Claim>("claim", user.id);
+    if (claim && (claim.status === "frozen" || claim.status === "removed" || claim.pdgaNumber !== player.pdga_number)) {
+      return Response.json({ error: "This profile cannot be changed." }, { status: 403 });
+    }
     const body = (await request.json()) as {
       action?: string;
       tournament?: unknown;

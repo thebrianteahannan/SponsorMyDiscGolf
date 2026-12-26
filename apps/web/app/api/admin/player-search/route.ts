@@ -1,9 +1,9 @@
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
 import { listBacklogPlayers } from "@/lib/playerBacklog";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  if (!isAdminPdga(url.searchParams.get("adminPdga"))) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
 

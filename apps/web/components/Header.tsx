@@ -74,6 +74,14 @@ export default function Header() {
               >
                 Socials
               </Link>
+              <Link
+                href="/admin/verification"
+                className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
+                  pathname === "/admin/verification" ? "text-neon" : "text-muted hover:text-neon"
+                }`}
+              >
+                Payment review
+              </Link>
             </>
           ) : null}
           {user ? (
@@ -146,6 +154,13 @@ export default function Header() {
                   onClick={() => setOpen(false)}
                 >
                   Socials
+                </Link>
+                <Link
+                  href="/admin/verification"
+                  className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
+                  onClick={() => setOpen(false)}
+                >
+                  Payment review
                 </Link>
               </>
             ) : null}

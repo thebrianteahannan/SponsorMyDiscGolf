@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import AccountSecurity from "@/components/AccountSecurity";
+import { securityRequest } from "@/lib/securityClient";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
 import ProfileSectionNav from "@/components/ProfileSectionNav";
@@ -14,6 +16,22 @@ export default function ProfileDashboard() {
   useBrowserStorage();
   const [user, setUser] = useState<UserAccount | null>(() => getCurrentUser());
   const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
+  const [verification, setVerification] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    void securityRequest<{ status: string }>("/api/security")
+      .then((data) => {
+        if (active) setVerification(data.status);
+      })
+      .catch(() => {
+        if (active) setVerification("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const sync = () => {
@@ -52,13 +70,18 @@ export default function ProfileDashboard() {
 
   return (
     <div>
-      <ProfileSectionNav />
+      {verification === "approved" ? <ProfileSectionNav /> : null}
       <MessageInbox inquiries={inquiries} userId={user.id} />
-      <ProfileForm key={user.id} existing={user.profile} />
-      <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
-        <p className="mb-4 text-sm text-muted">Changes to your tournament plan save automatically.</p>
-        <ProfileTournamentPlan key={user.id} player={user.profile} isOwner showScheduled={false} />
-      </div>
+      <AccountSecurity key={`security-${user.id}`} />
+      {verification && verification !== "frozen" && verification !== "removed" && verification !== "error" ? (
+        <ProfileForm key={user.id} existing={user.profile} />
+      ) : null}
+      {verification === "approved" ? (
+        <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
+          <p className="mb-4 text-sm text-muted">Changes to your tournament plan save automatically.</p>
+          <ProfileTournamentPlan key={user.id} player={user.profile} isOwner showScheduled={false} />
+        </div>
+      ) : null}
     </div>
   );
 }

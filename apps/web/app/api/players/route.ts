@@ -1,4 +1,5 @@
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
+import { publicPlayers } from "@/lib/claims";
 import { getAuthUser } from "@/lib/supabaseAuth";
 import {
   backlogToProfile,
@@ -21,18 +22,18 @@ async function privileged(request: Request, player: BacklogPlayer, admin: boolea
 
 async function playerResponse(request: Request, player: BacklogPlayer | null, admin: boolean) {
   if (!player) return Response.json({ error: "Player not found." }, { status: 404 });
-  const profile = backlogToProfile(player);
-  if (player.hasProfile) return Response.json({ player: profile });
-  if (await privileged(request, player, admin)) return Response.json({ player: profile });
+  const [publicProfile] = await publicPlayers([player]);
+  if (player.hasProfile) return Response.json({ player: publicProfile }, { headers: { "Cache-Control": "private, no-store" } });
+  if (await privileged(request, player, admin)) return Response.json({ player: backlogToProfile(player) }, { headers: { "Cache-Control": "private, no-store" } });
   if (player.userId) return Response.json({ error: "Player not found." }, { status: 404 });
-  return Response.json({ player: { ...profile, contactEmail: "", paymentMethods: undefined } });
+  return Response.json({ player: { ...publicProfile, contactEmail: "", paymentMethods: undefined } });
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const slug = url.searchParams.get("slug")?.trim() ?? "";
   const pdgaNumber = url.searchParams.get("pdgaNumber")?.replace(/\D/g, "") ?? "";
-  const admin = isAdminPdga(url.searchParams.get("adminPdga"));
+  const admin = Boolean(await requestAdmin(request));
 
   if (slug && url.searchParams.get("taken") === "1") {
     const player = await getBacklogBySlug(slug);
@@ -84,6 +85,6 @@ export async function GET(request: Request) {
     return playerResponse(request, await getBacklogPlayer(pdgaNumber), admin);
   }
 
-  const players = (await listPublicPlayers()).map(backlogToProfile);
-  return Response.json({ players });
+  const players = await publicPlayers(await listPublicPlayers());
+  return Response.json({ players }, { headers: { "Cache-Control": "private, no-store" } });
 }

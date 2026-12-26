@@ -12,6 +12,7 @@ import { isAdminPdga } from "@/lib/admin";
 import { filterPlayers, getCurrentUser, refreshCurrentUser } from "@/lib/storage";
 import { sponsorScore, totalFollowers } from "@/lib/sponsorScore";
 import { EMPTY_FILTERS, EMPTY_SOCIALS, type PlayerFilters, type PlayerProfile, type SocialLinks } from "@/lib/types";
+import { adminFetch } from "@/lib/adminFetch";
 
 type PlayerSort = "ranking" | "rating" | "followers";
 
@@ -96,7 +97,7 @@ export default function AdminPlayers() {
     }
     setSearching(Boolean(filters.state || searchQuery.trim()));
     if (filters.state || searchQuery.trim()) setPlayers([]);
-    const response = await fetch(`/api/admin/players?${params.toString()}`);
+    const response = await adminFetch(`/api/admin/players?${params.toString()}`);
     const data = (await response.json()) as {
       players?: PlayerProfile[];
       ranks?: Record<string, number>;
@@ -133,7 +134,7 @@ export default function AdminPlayers() {
   useEffect(() => {
     if (!enrich.running) return;
     const timer = window.setInterval(() => {
-      void fetch(`/api/admin/players?adminPdga=${encodeURIComponent(adminPdga)}`)
+      void adminFetch(`/api/admin/players?adminPdga=${encodeURIComponent(adminPdga)}`)
         .then((response) => response.json())
         .then((data: { coverage?: StateCoverage[]; playerCount?: number; enrich?: EnrichStatus }) => {
           if (data.coverage) setCoverage(data.coverage);
@@ -147,7 +148,7 @@ export default function AdminPlayers() {
 
   async function refreshPlayer(player: PlayerProfile) {
     setMessage(`Updating ${player.name}…`);
-    const response = await fetch("/api/admin/players", {
+    const response = await adminFetch("/api/admin/players", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ adminPdga, pdgaNumber: player.pdgaNumber }),
@@ -163,7 +164,7 @@ export default function AdminPlayers() {
 
   async function saveSocials() {
     if (!selected) return;
-    const response = await fetch("/api/admin/socials", {
+    const response = await adminFetch("/api/admin/socials", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ adminPdga, pdgaNumber: selected.pdgaNumber, socials }),
@@ -233,7 +234,7 @@ export default function AdminPlayers() {
                   className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:cursor-not-allowed disabled:opacity-40"
                   disabled={Boolean(enrich.running) || stats.loaded === 0}
                   onClick={() => {
-                    void fetch("/api/admin/players", {
+                    void adminFetch("/api/admin/players", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ adminPdga, state: stats.abbr }),

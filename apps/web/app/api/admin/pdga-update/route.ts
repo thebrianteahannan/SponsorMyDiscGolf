@@ -1,11 +1,11 @@
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
 import type { PdgaLookup } from "@/lib/importPdga";
 import { getPdgaJob, startPdgaJob } from "@/lib/pdga";
 import { backlogToProfile, getBacklogPlayer, saveBacklogPlayer } from "@/lib/playerBacklog";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { adminPdga?: string; pdgaNumber?: string };
-  if (!isAdminPdga(body.adminPdga)) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
   const pdgaNumber = body.pdgaNumber?.replace(/\D/g, "") ?? "";
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  if (!isAdminPdga(url.searchParams.get("adminPdga"))) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
   const jobId = url.searchParams.get("jobId")?.trim() ?? "";

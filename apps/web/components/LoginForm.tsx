@@ -3,12 +3,14 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
-import { loginUser } from "@/lib/storage";
+import { AuthFlowError, loginUser } from "@/lib/storage";
 
 export default function LoginForm() {
   useBrowserStorage();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [mfa, setMfa] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,10 +24,13 @@ export default function LoginForm() {
     }
 
     setPending(true);
+    setError("");
     try {
-      await loginUser(email, password);
+      await loginUser(email, password, String(form.get("code") ?? "").trim());
       window.location.assign("/profile");
     } catch (err) {
+      if (err instanceof AuthFlowError && err.details.mfaRequired) setMfa(true);
+      if (err instanceof AuthFlowError && err.details.confirmationRequired) setConfirmEmail(err.details.email || email);
       setError(err instanceof Error ? err.message : "Could not log in.");
     } finally {
       setPending(false);
@@ -55,7 +60,29 @@ export default function LoginForm() {
             className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
           />
         </label>
+        {mfa ? (
+          <label className="block text-sm">
+            Authenticator code
+            <input
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
+            />
+          </label>
+        ) : null}
         {error ? <p className="text-sm text-[#ff8f8f]">{error}</p> : null}
+        {confirmEmail ? (
+          <Link
+            href="/verify-email"
+            onClick={() => window.sessionStorage.setItem("smdg-confirm-email", JSON.stringify({ email: confirmEmail }))}
+            className="block text-sm font-semibold text-forest"
+          >
+            Confirm your email
+          </Link>
+        ) : null}
         <button
           type="submit"
           disabled={pending}

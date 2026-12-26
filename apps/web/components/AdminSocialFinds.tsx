@@ -7,6 +7,7 @@ import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { isAdminPdga } from "@/lib/admin";
 import { getCurrentUser, refreshCurrentUser } from "@/lib/storage";
 import type { SocialFindAccount, SocialFindCatalog } from "@/lib/socialFindTypes";
+import { adminFetch } from "@/lib/adminFetch";
 
 function networkLabel(network: string) {
   if (network === "youtube") return "YouTube";
@@ -84,7 +85,7 @@ export default function AdminSocialFinds() {
   }, []);
 
   async function loadCatalog() {
-    const response = await fetch(`/api/admin/social-find?adminPdga=${encodeURIComponent(adminPdga)}`);
+    const response = await adminFetch(`/api/admin/social-find?adminPdga=${encodeURIComponent(adminPdga)}`);
     const data = (await response.json()) as SocialFindCatalog & { error?: string };
     if (!response.ok) throw new Error(data.error ?? "Could not load social finds.");
     setCatalog(data);
@@ -127,7 +128,7 @@ export default function AdminSocialFinds() {
           disabled={catalog.running}
           onClick={() => {
             setError("");
-            void fetch("/api/admin/social-find", {
+            void adminFetch("/api/admin/social-find", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ adminPdga }),

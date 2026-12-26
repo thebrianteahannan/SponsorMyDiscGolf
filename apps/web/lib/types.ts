@@ -118,6 +118,7 @@ export type PlayerProfile = {
   favoriteBrands?: string[];
   favoriteBrandsByItem?: import("@/lib/brandItems").FavoriteBrandsByItem;
   paymentMethods?: PaymentMethods;
+  verified?: boolean;
   contactEmail: string;
   featured: boolean;
   isUserProfile?: boolean;

@@ -1,4 +1,4 @@
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
 import { adminSearchNeedle, searchAdminPlayers, warmAdminPlayerSearch } from "@/lib/adminPlayerSearch";
 import { enrichOnePlayer, getEnrichStatus, startBacklogEnrichment } from "@/lib/enrichBacklog";
 import {
@@ -14,9 +14,8 @@ import { readQuickLoadProgress } from "@/lib/quickLoadStore";
 import { EMPTY_FILTERS, type PlayerProfile } from "@/lib/types";
 import { stateFromHometown, US_STATES } from "@/lib/usStates";
 
-function adminFrom(request: Request) {
-  const url = new URL(request.url);
-  return isAdminPdga(url.searchParams.get("adminPdga"));
+async function adminFrom(request: Request) {
+  return Boolean(await requestAdmin(request));
 }
 
 async function enrichPayload() {
@@ -49,7 +48,7 @@ async function searchEnrichPayload() {
 
 export async function GET(request: Request) {
   const response = await getPlayers(request);
-  if (adminFrom(request) || !response.ok) return response;
+  if ((await adminFrom(request)) || !response.ok) return response;
   const data = (await response.json()) as {
     players?: PlayerProfile[];
     enrich?: unknown;
@@ -148,7 +147,7 @@ export async function POST(request: Request) {
     quickLoadYear?: number;
     stopQuickLoad?: boolean;
   };
-  if (!isAdminPdga(body.adminPdga)) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
 

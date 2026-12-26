@@ -1,4 +1,5 @@
 import { supabaseAuth, supabaseRest } from "@/lib/supabaseRest";
+import { tokenClaims, verifiedFactor, type SecurityUser } from "@/lib/securityAuth";
 
 export async function createAuthUser(email: string, password: string) {
   return supabaseAuth<{ id: string; email?: string }>("/admin/users", {
@@ -27,7 +28,12 @@ export async function getAuthUser(token: string) {
     cache: "no-store",
   });
   if (!response.ok) return null;
-  return (await response.json()) as { id: string; email?: string };
+  const user = (await response.json()) as SecurityUser;
+  if (verifiedFactor(user) && tokenClaims(token).aal !== "aal2") return null;
+  const { readRecord } = await import("@/lib/securityStore");
+  const claim = await readRecord<import("@/lib/securityStore").Claim>("claim", user.id);
+  if (claim && claim.status === "removed") return null;
+  return user as { id: string; email?: string };
 }
 
 export async function getAuthEmailByUserId(userId: string) {

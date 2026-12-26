@@ -9,7 +9,7 @@ import LocationPicker from "@/components/LocationPicker";
 import { locationRegion } from "@/lib/regions";
 import PdgaNumberField from "@/components/PdgaNumberField";
 import PdgaResultSections, { addEmptyTournament, PdgaStatsCard } from "@/components/PdgaResultSections";
-import ProfilePaymentMethods from "@/components/ProfilePaymentMethods";
+import RegistrationOptions, { readRegistrationOptions } from "@/components/RegistrationOptions";
 import ProfilePhotoField from "@/components/ProfilePhotoField";
 import { safePlayerPhoto } from "@/lib/playerPhoto";
 import ProfileVisibility from "@/components/ProfileVisibility";
@@ -26,7 +26,7 @@ import {
   type Tournament,
 } from "@/lib/types";
 import { interestLabel } from "@/lib/format";
-import { filledPaymentMethods, normalizePaymentMethods } from "@/lib/payments";
+import { normalizePaymentMethods } from "@/lib/payments";
 import { applyPdgaLookup, importPdgaProfile } from "@/lib/importPdga";
 import { isPlausibleEmail } from "@/lib/publicEmail";
 import {
@@ -61,7 +61,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   const lookupFailed = !loadingPdga && Boolean(pdgaMessage) && !pdgaLoaded;
   const showDetails = Boolean(existing) || pdgaLoaded || lookupFailed;
   const socialSearch = useProfileSocialSearch(profile, setProfile, existing);
-  const paymentsAtTop = Boolean(existing) && filledPaymentMethods(existing?.paymentMethods).length === 0;
   const autosave = useProfileAutosave(profile, existing, pdgaLoaded && !loadingPdga);
 
   function update<K extends keyof PlayerProfile>(key: K, value: PlayerProfile[K]) {
@@ -218,6 +217,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       return;
     }
 
+    const registrationOptions = readRegistrationOptions(event.currentTarget as HTMLFormElement);
     if (!existing) {
       if (password.length < 6) {
         setError("Choose a password with at least 6 characters.");
@@ -255,8 +255,8 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
     setPending(true);
     try {
-      await registerUser(nextProfile.contactEmail, password, nextProfile);
-      router.push(`/players/${slug}`);
+      const user = await registerUser(nextProfile.contactEmail, password, nextProfile, registrationOptions);
+      router.push(registrationOptions.recovery || !user.profile.hasProfile ? "/profile" : `/players/${user.profile.slug || slug}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your profile.");
     } finally {
@@ -265,14 +265,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   }
   return (
     <form onSubmit={handleSubmit} className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      {paymentsAtTop ? (
-        <ProfilePaymentMethods
-          profile={profile}
-          flushTop
-          onChange={(methods) => update("paymentMethods", methods)}
-        />
-      ) : null}
-      <h1 className={`font-display text-4xl text-forest-dark ${paymentsAtTop ? "mt-8" : ""}`}>
+      <h1 className="font-display text-4xl text-forest-dark">
         {existing ? "Edit your profile" : "Create your profile"}
       </h1>
       <p className="mt-2 text-muted">
@@ -284,6 +277,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       <div data-profile-section="Basic information" className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
         <ProfileVisibility checked={Boolean(profile.hasProfile)} onChange={(checked) => update("hasProfile", checked)} autosave={Boolean(existing)} />
         <PdgaNumberField
+          locked={Boolean(existing)}
           value={profile.pdgaNumber}
           pdgaLoaded={pdgaLoaded}
           onChange={(value) => update("pdgaNumber", value)}
@@ -409,18 +403,11 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
             <SponsorRatingCard player={profile} />
           </div>
 
-          {existing && !paymentsAtTop ? (
-            <ProfilePaymentMethods
-              profile={profile}
-              onChange={(methods) => update("paymentMethods", methods)}
-            />
-          ) : null}
-
           <section className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
             <h2 className="font-display text-2xl text-forest-dark">{existing ? "Contact email" : "Login"}</h2>
             <p className="text-sm text-muted">
               {existing
-                ? "Required. Sponsors and your login use this email."
+                ? "Sponsors use this email. Change it securely in Account security."
                 : "Required. This email and password are how you log back in to edit your profile."}
             </p>
             <FormField
@@ -432,6 +419,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
                 update("contactEmail", value);
               }}
               required
+              readOnly={Boolean(existing)}
             />
             {socialSearch.suggestedEmail && !profile.contactEmail.trim() ? (
               <div className="rounded-xl bg-inset px-3 py-2">
@@ -456,6 +444,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
                 </div>
               </div>
             ) : null}
+            {existing ? null : <RegistrationOptions division={profile.division} />}
             {existing ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
@@ -483,7 +472,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               disabled={pending}
               className="mt-6 rounded-full bg-neon px-5 py-3 font-sport text-sm font-bold uppercase tracking-[0.12em] text-desk hover:bg-[#6bff92]"
             >
-              {pending ? "Saving…" : "Create profile and login"}
+              {pending ? "Saving…" : "Create account"}
             </button>
           )}
         </>

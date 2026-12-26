@@ -1,10 +1,10 @@
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
 import { backlogToProfile, publishProfile } from "@/lib/playerBacklog";
 import type { PlayerProfile } from "@/lib/types";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { adminPdga?: string; profile?: PlayerProfile };
-  if (!isAdminPdga(body.adminPdga)) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
 

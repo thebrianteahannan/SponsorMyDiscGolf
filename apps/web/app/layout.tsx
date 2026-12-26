@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Oswald, Outfit, Rajdhani } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import EmailConfirmationRedirect from "@/components/EmailConfirmationRedirect";
 import "./globals.css";
 
 const oswald = Oswald({
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<div className="h-[61px] border-b border-line bg-desk" />}>
           <Header />
         </Suspense>
+        <EmailConfirmationRedirect />
         <main className="flex-1">{children}</main>
         <Footer />
       </body>

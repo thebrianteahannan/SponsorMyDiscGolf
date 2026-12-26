@@ -3,6 +3,7 @@
 import { useState } from "react";
 import SocialField from "@/components/SocialField";
 import { EMPTY_SOCIALS, type PlayerProfile, type SocialFollowers, type SocialLinks } from "@/lib/types";
+import { adminFetch } from "@/lib/adminFetch";
 
 const NETWORKS = Object.keys(EMPTY_SOCIALS) as Array<keyof SocialLinks>;
 
@@ -29,7 +30,7 @@ export default function AdminProfileSocials({
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch("/api/admin/socials", {
+      const response = await adminFetch("/api/admin/socials", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ adminPdga, pdgaNumber: player.pdgaNumber, socials: nextSocials }),

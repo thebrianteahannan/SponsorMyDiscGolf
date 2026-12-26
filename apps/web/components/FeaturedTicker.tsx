@@ -30,7 +30,7 @@ export default function FeaturedTicker({ data }: { data: Pick<FeaturedResponse, 
 
   return (
     <div
-      className="grid overflow-hidden rounded-2xl"
+      className="grid -mt-1 overflow-hidden rounded-2xl pt-1"
       aria-roledescription="carousel"
       aria-label="Featured players"
       onMouseEnter={() => setHovered(true)}

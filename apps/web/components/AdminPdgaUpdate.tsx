@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { PlayerProfile } from "@/lib/types";
+import { adminFetch } from "@/lib/adminFetch";
 
 export default function AdminPdgaUpdate({
   pdgaNumber,
@@ -20,7 +21,7 @@ export default function AdminPdgaUpdate({
     setBusy(true);
     setMessage("Queuing PDGA update…");
     try {
-      const startResponse = await fetch("/api/admin/pdga-update", {
+      const startResponse = await adminFetch("/api/admin/pdga-update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ adminPdga, pdgaNumber }),
@@ -33,7 +34,7 @@ export default function AdminPdgaUpdate({
 
       for (let attempt = 0; attempt < 180; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 1000));
-        const pollResponse = await fetch(
+        const pollResponse = await adminFetch(
           `/api/admin/pdga-update?adminPdga=${encodeURIComponent(adminPdga)}&jobId=${encodeURIComponent(startData.id)}`,
         );
         const job = (await pollResponse.json()) as {

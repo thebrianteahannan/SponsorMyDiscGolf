@@ -48,7 +48,9 @@ export async function refreshCurrentUser() {
     logoutUser();
     return null;
   }
-  saveSession(data.user, token);
+  const latestToken = getAccessToken();
+  if (!latestToken) return null;
+  saveSession(data.user, latestToken);
   return data.user;
 }
 
@@ -81,27 +83,61 @@ export async function emailTaken(email: string) {
   return Boolean(data.taken);
 }
 
-export async function registerUser(email: string, password: string, profile: PlayerProfile) {
+export type RegistrationOptions = {
+  recovery?: boolean;
+  junior?: boolean;
+  guardian?: { name: string; email: string };
+};
+
+export class AuthFlowError extends Error {
+  constructor(message: string, public details: { mfaRequired?: boolean; confirmationRequired?: boolean; claimed?: boolean; email?: string }) {
+    super(message);
+  }
+}
+
+export async function registerUser(email: string, password: string, profile: PlayerProfile, options: RegistrationOptions = {}) {
   const response = await fetch("/api/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, profile }),
+    body: JSON.stringify({ email, password, profile, ...options }),
   });
-  const data = (await response.json()) as { user?: UserAccount; session?: { access_token?: string }; error?: string };
+  const data = (await response.json()) as { user?: UserAccount; session?: { access_token?: string }; error?: string; claimed?: boolean };
   if (!response.ok || !data.user || !data.session?.access_token) {
-    throw new Error(data.error ?? "Could not create that account.");
+    throw new AuthFlowError(data.error ?? "Could not create that account.", { claimed: data.claimed });
   }
   saveSession(data.user, data.session.access_token);
   return data.user;
 }
 
-export async function loginUser(email: string, password: string) {
+export function storeVerifiedSession(user: UserAccount, token: string) {
+  saveSession(user, token);
+}
+
+export function updateAccessToken(token: string) {
+  window.localStorage.setItem(SESSION_KEY, token);
+}
+
+export async function loginUser(email: string, password: string, code?: string) {
   const response = await fetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ login: email, password }),
+    body: JSON.stringify({ login: email, password, code }),
   });
-  const data = (await response.json()) as { user?: UserAccount; session?: { access_token?: string }; error?: string };
+  const data = (await response.json()) as {
+    user?: UserAccount;
+    session?: { access_token?: string };
+    error?: string;
+    mfaRequired?: boolean;
+    confirmationRequired?: boolean;
+    email?: string;
+  };
+  if (data.mfaRequired || data.confirmationRequired) {
+    throw new AuthFlowError(data.error ?? "", {
+      mfaRequired: data.mfaRequired,
+      confirmationRequired: data.confirmationRequired,
+      email: data.email,
+    });
+  }
   if (!response.ok || !data.user || !data.session?.access_token) {
     throw new Error(data.error ?? "Email or password is incorrect.");
   }

@@ -1,4 +1,4 @@
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
 import { getBacklogPlayer, savePlayerSocials } from "@/lib/playerBacklog";
 import { lookupSocialFollowers } from "@/lib/socialLookup";
 import { EMPTY_FOLLOWERS, EMPTY_SOCIALS, type SocialFollowers, type SocialLinks } from "@/lib/types";
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     pdgaNumber?: string;
     socials?: Partial<SocialLinks>;
   };
-  if (!isAdminPdga(body.adminPdga)) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
   const pdgaNumber = body.pdgaNumber?.replace(/\D/g, "") ?? "";

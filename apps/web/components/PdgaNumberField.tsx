@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import FormField from "@/components/FormField";
 import { isAdminPdga } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/storage";
+import { adminFetch } from "@/lib/adminFetch";
 
 type PlayerMatch = {
   name: string;
@@ -19,12 +20,14 @@ export default function PdgaNumberField({
   onChange,
   onBlur,
   onPick,
+  locked = false,
 }: {
   value: string;
   pdgaLoaded: boolean;
   onChange: (value: string) => void;
   onBlur: () => void;
   onPick?: (pdgaNumber: string) => void;
+  locked?: boolean;
 }) {
   const pdgaNumber = value.replace(/\D/g, "");
   const nameQuery = /[a-z]/i.test(value) ? value.trim() : "";
@@ -80,7 +83,7 @@ export default function PdgaNumberField({
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void fetch(
+      void adminFetch(
         `/api/admin/player-search?q=${encodeURIComponent(nameQuery)}&adminPdga=${encodeURIComponent(adminPdga)}`,
         { signal: controller.signal },
       )
@@ -103,6 +106,7 @@ export default function PdgaNumberField({
     <>
       <FormField
         label="PDGA number"
+        readOnly={locked}
         value={value}
         onChange={onChange}
         onBlur={onBlur}

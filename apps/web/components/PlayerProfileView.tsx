@@ -7,6 +7,7 @@ import { FavoriteBrandsDisplay } from "@/components/FavoriteBrandsField";
 import Link from "next/link";
 import AccomplishmentList from "@/components/AccomplishmentList";
 import ContactForm from "@/components/ContactForm";
+import ReportImpersonation from "@/components/ReportImpersonation";
 import PastTournamentList from "@/components/PastTournamentList";
 import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
@@ -87,6 +88,9 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           <Link href="/players" className="mt-4 inline-block font-semibold text-forest">
             Back to seeking sponsors
           </Link>
+          <div className="mt-6">
+            <ReportImpersonation pdgaNumber="" slug={slug} />
+          </div>
         </div>
       </div>
     );
@@ -111,6 +115,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
             <div className="flex-1">
               <p className="text-sm uppercase tracking-wide text-gold">{player.division}</p>
               <h1 className="font-display text-4xl text-forest-dark">{player.name}</h1>
+              {player.verified ? <p className="mt-1 text-sm font-semibold text-neon">✓ Verified PDGA player</p> : null}
               <p className="text-muted"><LocationRegion location={player.hometown} region={player.region} /></p>
               {player.hasProfile ? (
                 <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-neon">
@@ -288,6 +293,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           )}
         </Section>
         <ContactForm player={player} />
+        <ReportImpersonation key={player.pdgaNumber} pdgaNumber={player.pdgaNumber} slug={player.slug} />
       </aside>
       </div>
     </div>

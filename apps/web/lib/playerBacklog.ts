@@ -412,8 +412,11 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
 export async function publishProfile(profile: PlayerProfile, userId?: string) {
   const number = profile.pdgaNumber.replace(/\D/g, "");
   if (!number) return null;
+  const owner = await getBacklogPlayer(number);
+  if (owner?.userId && userId && owner.userId !== userId) throw new Error("This PDGA number is already claimed by another account.");
+  profile = { ...profile, paymentMethods: owner?.paymentMethods ?? { venmo: "", paypal: "", cashapp: "", zelle: "" } };
   const { resolvePublishedPhoto } = await import("@/lib/publishPhoto");
-  const photo = await resolvePublishedPhoto(profile, await getBacklogPlayer(number), userId);
+  const photo = await resolvePublishedPhoto(profile, owner, userId);
   await saveBacklogPlayer(number, { ...profile, photoUrl: photo.photoUrl }, Boolean(profile.ratingHistory?.length || profile.pastTournaments?.length));
   const current = await getBacklogPlayer(number);
   if (!current) return null;
@@ -491,7 +494,6 @@ export async function savePlayerSocials(
 export async function findProfileEmailByPdga(pdgaNumber: string) {
   const player = await getBacklogPlayer(pdgaNumber);
   if (!player || (!player.hasProfile && !player.userId)) return null;
-  if (player.contactEmail?.includes("@")) return player.contactEmail;
   if (player.userId) return getAuthEmailByUserId(player.userId);
-  return null;
+  return player.contactEmail?.includes("@") ? player.contactEmail : null;
 }

@@ -1,10 +1,10 @@
-import { isAdminPdga } from "@/lib/admin";
+import { requestAdmin } from "@/lib/securityAuth";
 import { enqueueScraperJob } from "@/lib/scraperJobs";
 import { queuedSocialFindJob, readSocialFindCatalog, writeSocialFindCatalog } from "@/lib/socialFindStore";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  if (!isAdminPdga(url.searchParams.get("adminPdga"))) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
   try {
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { adminPdga?: string };
-  if (!isAdminPdga(body.adminPdga)) {
+  if (!(await requestAdmin(request))) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
   }
   try {

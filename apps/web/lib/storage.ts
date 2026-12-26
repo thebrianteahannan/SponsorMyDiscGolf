@@ -1,4 +1,5 @@
 import { sponsorScore } from "@/lib/sponsorScore";
+import { locationRegion, normalizeCity } from "@/lib/regions";
 import { US_STATES } from "@/lib/usStates";
 import { normalizePaymentMethods } from "@/lib/payments";
 import type { ContactInquiry, PlayerFilters, PlayerProfile, UserAccount } from "@/lib/types";
@@ -159,10 +160,13 @@ export function filterPlayers(players: PlayerProfile[], filters: PlayerFilters) 
     .filter((player) => {
       const haystack = `${player.name} ${player.hometown} ${player.bio} ${player.pdgaNumber}`.toLowerCase();
       const place = hometownParts(player.hometown);
-      if (query && !haystack.includes(query)) return false;
+      const region = filters.region || location || query ? locationRegion(player.hometown, player.region) : null;
+      const regionName = region && !region.id.endsWith("-other") ? region.name.toLowerCase() : "";
+      if (query && !haystack.includes(query) && !regionName.includes(query)) return false;
       if (filters.division && player.division !== filters.division) return false;
-      if (location && !player.hometown.toLowerCase().includes(location)) return false;
-      if (city && place.city.toLowerCase() !== city) return false;
+      if (location && !player.hometown.toLowerCase().includes(location) && !regionName.includes(location)) return false;
+      if (filters.region && region?.id !== filters.region) return false;
+      if (city && place.city.toLowerCase() !== city && !(normalizeCity(place.city) === normalizeCity(city))) return false;
       if (state && place.state !== state) return false;
       if (filters.minRating && player.rating < minRating) return false;
       if (filters.minTournaments && player.tournamentsPlayedThisYear < minTournaments) {

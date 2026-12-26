@@ -1,5 +1,8 @@
 "use client";
 
+import LocationPicker from "@/components/LocationPicker";
+import LocationRegion from "@/components/LocationRegion";
+
 import { useEffect, useRef, useState } from "react";
 import {
   EXPENSE_CATEGORIES,
@@ -158,10 +161,7 @@ export default function DesiredTournamentEditor({
               Tournament name
               <input className={inputClass} maxLength={300} value={event.name} onChange={(e) => setEvent({ ...event, name: e.target.value })} />
             </label>
-            <label className="block text-sm">
-              Location
-              <input className={inputClass} maxLength={300} value={event.location} onChange={(e) => setEvent({ ...event, location: e.target.value })} />
-            </label>
+            <LocationPicker label="Location" value={event.location} onChange={(location) => setEvent({ ...event, location })} />
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 Start date
@@ -181,7 +181,7 @@ export default function DesiredTournamentEditor({
         ) : (
           <div className="rounded-xl bg-inset px-4 py-3">
             <p className="font-semibold">{event.name}</p>
-            <p className="text-sm text-muted">{event.location}</p>
+            <p className="text-sm text-muted"><LocationRegion location={event.location} /></p>
           </div>
         )}
 

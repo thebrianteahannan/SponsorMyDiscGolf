@@ -3,7 +3,10 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import DiscLoader from "@/components/DiscLoader";
+import FavoriteBrandsField from "@/components/FavoriteBrandsField";
 import FormField from "@/components/FormField";
+import LocationPicker from "@/components/LocationPicker";
+import { locationRegion } from "@/lib/regions";
 import PdgaNumberField from "@/components/PdgaNumberField";
 import PdgaResultSections, { addEmptyTournament, PdgaStatsCard } from "@/components/PdgaResultSections";
 import ProfilePaymentMethods from "@/components/ProfilePaymentMethods";
@@ -278,7 +281,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           : "Creating a profile also creates your login. Once you're in, you can see how to improve your sponsor rating, then edit your profile and read messages."}
       </p>
 
-      <div className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
+      <div data-profile-section="Basic information" className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
         <ProfileVisibility checked={Boolean(profile.hasProfile)} onChange={(checked) => update("hasProfile", checked)} autosave={Boolean(existing)} />
         <PdgaNumberField
           value={profile.pdgaNumber}
@@ -299,7 +302,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         {showDetails ? (
           <>
             <FormField label="Name" value={profile.name} onChange={(value) => update("name", value)} />
-            <FormField label="Hometown" value={profile.hometown} onChange={(value) => update("hometown", value)} />
+            <LocationPicker label="Hometown" value={profile.hometown} region={profile.region} onChange={(hometown, region) => setProfile((current) => ({ ...current, hometown, region: region === locationRegion(hometown)?.id ? "" : region }))} />
             <ProfilePhotoField profile={profile} setProfile={setProfile} />
             <label className="block text-sm">
               Bio
@@ -340,12 +343,17 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         </section>
       ) : null}
 
+      {showDetails ? (
+        <FavoriteBrandsField profile={profile} setProfile={setProfile} />
+      ) : null}
+
       {showDetails && pdgaLoaded ? (
         <PdgaResultSections
           profile={profile}
           existing={Boolean(existing)}
           onAddEvent={() => update("upcomingTournaments", addEmptyTournament(profile))}
           onTournamentChange={updateTournament}
+          onWorldsInterestChange={(checked) => update("interestedInWorlds", checked)}
         />
       ) : null}
 

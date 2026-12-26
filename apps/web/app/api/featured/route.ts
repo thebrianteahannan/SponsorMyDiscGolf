@@ -1,4 +1,5 @@
-import { featuredWeek, featuredWeeks, getFeaturedWeek } from "@/lib/weeklyFeatured";
+import { featuredWeek, featuredWeeks, getFeaturedWeek, getLocalFeatured } from "@/lib/weeklyFeatured";
+import { regionById } from "@/lib/regions";
 import { US_STATES } from "@/lib/usStates";
 import { backlogToProfile } from "@/lib/playerBacklog";
 import { rowToBacklog, type PlayerRow } from "@/lib/playerMap";
@@ -22,8 +23,13 @@ export async function GET(request: Request) {
   try {
     const snapshot = await getFeaturedWeek(week);
     if (!snapshot) return Response.json({ error: "No featured players were saved for that week." }, { status: 404 });
-    const players = state ? snapshot.states[state] ?? [] : snapshot.national;
-    const groups = state ? snapshot.split?.states[state] : snapshot.split?.national;
+    const region = url.searchParams.get("region") ?? "";
+    const city = url.searchParams.get("city") ?? "";
+    const local = region || city
+      ? await getLocalFeatured(week, { state: state || regionById(region)?.state || "", region, city })
+      : null;
+    const players = local ? local.players : state ? snapshot.states[state] ?? [] : snapshot.national;
+    const groups = local ? local.groups : state ? snapshot.split?.states[state] : snapshot.split?.national;
     const ids = [
       ...new Set(
         [...players, ...(groups ? [...groups.pro, ...groups.amateur] : [])]
@@ -70,6 +76,7 @@ export async function GET(request: Request) {
           name: source.name,
           photoUrl: source.photoUrl,
           hometown: source.hometown,
+          region: source.region,
           bio: source.bio,
           pdgaNumber: source.pdgaNumber,
           rating: source.rating,

@@ -1,3 +1,4 @@
+import LocationRegion from "@/components/LocationRegion";
 import Link from "next/link";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import PlayerCard from "@/components/PlayerCard";
@@ -23,7 +24,7 @@ export default function FeaturedPlayerCard({ player, rank }: { player: FeaturedP
         <div className="min-w-0">
           <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">#{rank}</p>
           <h3 className="font-display text-xl text-ink">{player.name}</h3>
-          <p className="text-sm text-muted">{player.hometown}</p>
+          <p className="text-sm text-muted"><LocationRegion location={player.hometown} /></p>
         </div>
       </div>
       <ul className="mt-4 space-y-1 text-sm text-ink/80">

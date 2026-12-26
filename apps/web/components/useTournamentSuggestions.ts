@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@/lib/storage";
-import { tournamentSuggester, type SuggestedTournament, type SuggestionProfile } from "@/lib/tournamentSuggestions";
+import type { SuggestedTournament, SuggestionProfile } from "@/lib/tournamentSuggestions";
+import type { FoundTournament } from "@/lib/desiredTournaments";
 
 type Data = { key: string; tournaments: SuggestedTournament[]; profile: SuggestionProfile | null; error: string };
 
@@ -10,7 +11,6 @@ export function useTournamentSuggestions(enabled: boolean, filters: Record<strin
   const params = new URLSearchParams(filters).toString();
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<Data | null>(null);
-  const [profile, setProfile] = useState<SuggestionProfile | null>(null);
   const key = `${params}#${retry}`;
 
   useEffect(() => {
@@ -26,7 +26,6 @@ export function useTournamentSuggestions(enabled: boolean, filters: Record<strin
         const result = (await response.json()) as { tournaments?: SuggestedTournament[]; profile?: SuggestionProfile | null; error?: string };
         if (!response.ok) throw new Error(result.error || "Could not load suggested tournaments.");
         if (controller.signal.aborted) return;
-        setProfile(result.profile ?? null);
         setData({ key: `${params}#${retry}`, tournaments: result.tournaments ?? [], profile: result.profile ?? null, error: "" });
       })
       .catch((error: unknown) => {
@@ -42,10 +41,15 @@ export function useTournamentSuggestions(enabled: boolean, filters: Record<strin
     return () => controller.abort();
   }, [enabled, params, retry]);
 
-  const suggest = useMemo(() => (profile ? tournamentSuggester(profile) : null), [profile]);
   const current = data?.key === key ? data : null;
+  const tournaments = useMemo(() => (current?.tournaments ?? []).slice(0, 8), [current]);
+  const suggest = useMemo(() => {
+    if (!current?.profile) return null;
+    const byId = new Map(tournaments.map((event) => [event.id, event.suggestion]));
+    return (event: FoundTournament) => byId.get(event.id) ?? null;
+  }, [current, tournaments]);
   return {
-    tournaments: current?.tournaments ?? [],
+    tournaments,
     loading: enabled && !current,
     error: current?.error ?? "",
     suggest,

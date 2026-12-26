@@ -23,6 +23,9 @@ export type BacklogPlayer = PdgaLookup & {
   socialFollowers?: SocialFollowers;
   socialsSearched?: boolean;
   sponsorshipInterests?: PlayerProfile["sponsorshipInterests"];
+  interestedInWorlds?: boolean; region?: string;
+  favoriteBrands?: string[];
+  favoriteBrandsByItem?: PlayerProfile["favoriteBrandsByItem"];
   paymentMethods?: PlayerProfile["paymentMethods"];
   featured?: boolean;
   userId?: string;
@@ -143,7 +146,7 @@ type StateListRow = {
   socials_searched: boolean;
   name: string | null;
   hometown: string | null;
-  rating: string | null;
+  rating: string | null; region?: string | null;
   highestRating: string | null;
   division: string | null;
   bio: string | null;
@@ -158,14 +161,14 @@ type StateListRow = {
 };
 
 const STATE_LIST_SELECT =
-  "pdga_number,slug,has_profile,socials_searched,name:data->>name,hometown:data->>hometown,rating:data->>rating,highestRating:data->>highestRating,division:data->>division,bio:data->>bio,photoUrl:data->>photoUrl,photoChoice:data->photoChoice,user_id,tournamentsPlayedThisYear:data->>tournamentsPlayedThisYear,upcomingTournaments:data->upcomingTournaments,pastTournaments:data->pastTournaments,socials:data->socials,socialFollowers:data->socialFollowers";
+  "pdga_number,slug,has_profile,socials_searched,name:data->>name,hometown:data->>hometown,region:data->>region,rating:data->>rating,highestRating:data->>highestRating,division:data->>division,bio:data->>bio,photoUrl:data->>photoUrl,photoChoice:data->photoChoice,user_id,tournamentsPlayedThisYear:data->>tournamentsPlayedThisYear,upcomingTournaments:data->upcomingTournaments,pastTournaments:data->pastTournaments,socials:data->socials,socialFollowers:data->socialFollowers";
 
 function stateListPlayer(row: StateListRow): BacklogPlayer {
   return {
     pdgaNumber: row.pdga_number,
     slug: row.slug,
     name: row.name ?? "",
-    hometown: row.hometown ?? "",
+    hometown: row.hometown ?? "", ...(row.region ? { region: row.region } : {}),
     rating: Number(row.rating) || 0,
     highestRating: Number(row.highestRating) || undefined,
     division: (row.division ?? "") as BacklogPlayer["division"],
@@ -356,6 +359,9 @@ export async function saveBacklogPlayer(
     socialFollowers: current?.socialFollowers,
     socialsSearched: current?.socialsSearched,
     sponsorshipInterests: current?.sponsorshipInterests,
+    interestedInWorlds: current?.interestedInWorlds, region: current?.region,
+    favoriteBrands: current?.favoriteBrands,
+    favoriteBrandsByItem: current?.favoriteBrandsByItem,
     paymentMethods: incoming.paymentMethods ?? current?.paymentMethods,
     featured: current?.featured,
     userId: current?.userId,
@@ -373,7 +379,7 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
     name: player.name,
     photoUrl: safePlayerPhoto({ ...player, userId: player.userId || player.photoChoice?.confirmedBy }),
     photoChoice: player.photoChoice ?? null,
-    hometown: player.hometown,
+    hometown: player.hometown, ...(player.region ? { region: player.region } : {}),
     bio: player.bio ?? "",
     pdgaNumber: player.pdgaNumber,
     rating: player.rating,
@@ -392,6 +398,9 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
     socials: { ...EMPTY_SOCIALS, ...(player.socials ?? {}) },
     socialFollowers: { ...EMPTY_FOLLOWERS, ...(player.socialFollowers ?? {}) },
     sponsorshipInterests: player.sponsorshipInterests ?? [],
+    ...(player.interestedInWorlds !== undefined ? { interestedInWorlds: player.interestedInWorlds } : {}),
+    ...(player.favoriteBrands ? { favoriteBrands: player.favoriteBrands } : {}),
+    ...(player.favoriteBrandsByItem ? { favoriteBrandsByItem: player.favoriteBrandsByItem } : {}),
     paymentMethods: player.paymentMethods,
     contactEmail: player.hasProfile ? player.contactEmail ?? "" : "",
     featured: Boolean(player.featured),
@@ -412,7 +421,7 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
     ...current,
     slug: profile.slug || current.slug,
     name: profile.name || current.name,
-    hometown: profile.hometown || current.hometown,
+    hometown: profile.hometown || current.hometown, region: profile.region ?? current.region,
     bio: profile.bio || current.bio,
     photoUrl: photo.photoUrl,
     photoChoice: photo.photoChoice,
@@ -420,6 +429,9 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
     socials: profile.socials,
     socialFollowers: profile.socialFollowers,
     sponsorshipInterests: profile.sponsorshipInterests,
+    interestedInWorlds: profile.interestedInWorlds ?? current.interestedInWorlds,
+    favoriteBrands: profile.favoriteBrands ?? current.favoriteBrands,
+    favoriteBrandsByItem: profile.favoriteBrandsByItem ?? current.favoriteBrandsByItem,
     paymentMethods: profile.paymentMethods ?? current.paymentMethods,
     featured: profile.featured,
     hasProfile: profile.hasProfile !== false,

@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import DiscLoader from "@/components/DiscLoader";
+import LocationFilters from "@/components/LocationFilters";
+import { useRegions } from "@/components/LocationRegion";
 import PlayerCard from "@/components/PlayerCard";
 import UsCoverageMap, { type StateCoverage } from "@/components/UsCoverageMap";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { isAdminPdga } from "@/lib/admin";
-import { filterPlayers, getCurrentUser, hometownParts, refreshCurrentUser } from "@/lib/storage";
+import { filterPlayers, getCurrentUser, refreshCurrentUser } from "@/lib/storage";
 import { sponsorScore, totalFollowers } from "@/lib/sponsorScore";
 import { EMPTY_FILTERS, EMPTY_SOCIALS, type PlayerFilters, type PlayerProfile, type SocialLinks } from "@/lib/types";
 
@@ -36,6 +38,7 @@ type EnrichStatus = {
 
 export default function AdminPlayers() {
   useBrowserStorage();
+  const regionVersion = useRegions();
   const [user, setUser] = useState(() => getCurrentUser());
   const adminPdga = user?.profile.pdgaNumber ?? "";
   const admin = isAdminPdga(adminPdga);
@@ -60,7 +63,7 @@ export default function AdminPlayers() {
   const searchRef = useRef<HTMLInputElement>(null);
   const ranked = useMemo(
     () => sortPlayers(filterPlayers(players, { ...filters, query: "" }), sortBy),
-    [players, filters, sortBy],
+    [players, filters, sortBy, regionVersion],
   );
   const ranks = useMemo(() => {
     if (!filters.state && filters.query.trim()) {
@@ -72,20 +75,12 @@ export default function AdminPlayers() {
   }, [ranked, filters.state, filters.query, searchRanks]);
   const results = useMemo(
     () => (filters.query.trim() ? sortPlayers(filterPlayers(players, filters), sortBy) : ranked),
-    [players, filters, sortBy, ranked],
+    [players, filters, sortBy, ranked, regionVersion],
   );
-  const states = useMemo(
-    () => coverage.filter((state) => state.loaded).map((state) => state.abbr).sort(),
-    [coverage],
+  const locations = useMemo(
+    () => players.map((player) => ({ location: player.hometown, region: player.region })),
+    [players],
   );
-  const cities = useMemo(() => {
-    const matching = filters.state
-      ? players.filter((player) => hometownParts(player.hometown).state === filters.state)
-      : players;
-    return [...new Set(matching.map((player) => hometownParts(player.hometown).city).filter(Boolean))].sort((a, b) =>
-      a.localeCompare(b),
-    );
-  }, [players, filters.state]);
 
   async function loadPlayers() {
     const id = ++loadId.current;
@@ -95,6 +90,7 @@ export default function AdminPlayers() {
       params.set("q", searchQuery.trim());
       params.set("sort", sortBy);
       if (filters.city) params.set("city", filters.city);
+      if (filters.region) params.set("region", filters.region);
       if (filters.division) params.set("division", filters.division);
       if (filters.minTournaments) params.set("minTournaments", filters.minTournaments);
     }
@@ -132,7 +128,7 @@ export default function AdminPlayers() {
       setLoadingCoverage(false);
       setMessage(error instanceof Error ? error.message : "Could not load players.");
     });
-  }, [adminPdga, filters.state, filters.state ? "" : searchQuery, filters.state ? "" : sortBy, filters.state ? "" : filters.city, filters.state ? "" : filters.division, filters.state ? "" : filters.minTournaments]);
+  }, [adminPdga, filters.state, filters.state ? "" : searchQuery, filters.state ? "" : sortBy, filters.state ? "" : filters.city, filters.state ? "" : filters.region, filters.state ? "" : filters.division, filters.state ? "" : filters.minTournaments]);
 
   useEffect(() => {
     if (!enrich.running) return;
@@ -216,7 +212,7 @@ export default function AdminPlayers() {
       <UsCoverageMap
         coverage={coverage}
         selected={filters.state}
-        onSelect={(state) => setFilters((current) => ({ ...current, state, city: "" }))}
+        onSelect={(state) => setFilters((current) => ({ ...current, state, region: "", city: "" }))}
         playerCount={playerCount}
         loading={loadingCoverage}
         admin={admin}
@@ -278,40 +274,12 @@ export default function AdminPlayers() {
         />
         Played a tournament this year
       </label>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm">
-          State
-          <select
-            className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
-            value={filters.state}
-            onChange={(event) =>
-              setFilters((current) => ({ ...current, state: event.target.value, city: "" }))
-            }
-          >
-            <option value="">All states</option>
-            {states.map((state) => (
-              <option key={state} value={state}>
-                {state}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          City
-          <select
-            className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
-            value={filters.city}
-            onChange={(event) => setFilters((current) => ({ ...current, city: event.target.value }))}
-          >
-            <option value="">All cities</option>
-            {cities.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <LocationFilters
+        className="mt-3"
+        value={{ state: filters.state, region: filters.region ?? "", city: filters.city }}
+        locations={locations.length ? locations : undefined}
+        onChange={(location) => setFilters((current) => ({ ...current, ...location }))}
+      />
       <div className="mt-3 flex flex-wrap gap-2">
         {(["MPO", "MA1", "FPO", "FA1"] as const).map((division) => {
           const selectedDivision = filters.division === division;

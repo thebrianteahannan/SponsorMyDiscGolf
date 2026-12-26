@@ -1,5 +1,9 @@
 "use client";
 
+import LocationRegion from "@/components/LocationRegion";
+
+import { FavoriteBrandsDisplay } from "@/components/FavoriteBrandsField";
+
 import Link from "next/link";
 import AccomplishmentList from "@/components/AccomplishmentList";
 import ContactForm from "@/components/ContactForm";
@@ -107,7 +111,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
             <div className="flex-1">
               <p className="text-sm uppercase tracking-wide text-gold">{player.division}</p>
               <h1 className="font-display text-4xl text-forest-dark">{player.name}</h1>
-              <p className="text-muted">{player.hometown}</p>
+              <p className="text-muted"><LocationRegion location={player.hometown} region={player.region} /></p>
               {player.hasProfile ? (
                 <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-neon">
                   Seeking sponsors
@@ -151,6 +155,13 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
 
         <SponsorRatingCard player={player} />
 
+        <Section title="Ratings history">
+          <RatingHistoryList
+            entries={player.ratingHistory ?? []}
+            emptyLabel="No ratings history listed."
+          />
+        </Section>
+
         <WorldsQualificationCard player={player} />
 
         <Section title="Accomplishments">
@@ -169,28 +180,23 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           />
         </Section>
 
-        <Section title="Ratings history">
-          <RatingHistoryList
-            entries={player.ratingHistory ?? []}
-            emptyLabel="No ratings history listed."
-          />
-        </Section>
-
       </div>
 
       <aside className="space-y-6">
         <Section title="Sponsorship">
-          <p className="text-sm font-semibold text-forest-dark">Already sponsored</p>
           {player.sponsorshipInterests.length ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {player.sponsorshipInterests.map((interest) => (
-                <span key={interest} className="rounded-full bg-inset px-3 py-1 text-sm">
-                  {interestLabel(interest)}
-                </span>
-              ))}
-            </div>
+            <>
+              <p className="text-sm font-semibold text-forest-dark">Already sponsored</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {player.sponsorshipInterests.map((interest) => (
+                  <span key={interest} className="rounded-full bg-inset px-3 py-1 text-sm">
+                    {interestLabel(interest)}
+                  </span>
+                ))}
+              </div>
+            </>
           ) : (
-            <p className="mt-2 text-sm text-muted">No current sponsors listed yet.</p>
+            <p className="text-sm text-muted">No current sponsors listed yet.</p>
           )}
           <p className="mt-4 text-sm font-semibold text-forest-dark">Still available</p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -201,6 +207,11 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
             ))}
           </div>
         </Section>
+        {player.favoriteBrands?.length || Object.values(player.favoriteBrandsByItem ?? {}).some((brands) => brands?.length) ? (
+          <Section title="Favorite brands">
+            <FavoriteBrandsDisplay player={player} />
+          </Section>
+        ) : null}
         {payments.length ? (
           <Section title="Sponsor this player">
             <p className="mb-3 text-sm text-muted">

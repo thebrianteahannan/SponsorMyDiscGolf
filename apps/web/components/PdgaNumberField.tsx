@@ -1,5 +1,7 @@
 "use client";
 
+import LocationRegion from "@/components/LocationRegion";
+
 import { useEffect, useState } from "react";
 import FormField from "@/components/FormField";
 import { isAdminPdga } from "@/lib/admin";
@@ -135,7 +137,7 @@ export default function PdgaNumberField({
               >
                 <span>{player.name}</span>
                 <span className="text-muted">
-                  {player.hometown} · #{player.pdgaNumber}
+                  <LocationRegion location={player.hometown} /> · #{player.pdgaNumber}
                 </span>
               </button>
             </li>

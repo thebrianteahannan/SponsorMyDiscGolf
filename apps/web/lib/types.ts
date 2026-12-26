@@ -94,6 +94,7 @@ export type PlayerProfile = {
   photoUrl: string;
   photoChoice?: PhotoChoice | null;
   hometown: string;
+  region?: string;
   bio: string;
   pdgaNumber: string;
   rating: number;
@@ -113,6 +114,9 @@ export type PlayerProfile = {
   socialFollowers?: SocialFollowers;
   sponsorshipInterests: SponsorshipInterest[];
   sponsorshipOther?: string;
+  interestedInWorlds?: boolean;
+  favoriteBrands?: string[];
+  favoriteBrandsByItem?: import("@/lib/brandItems").FavoriteBrandsByItem;
   paymentMethods?: PaymentMethods;
   contactEmail: string;
   featured: boolean;
@@ -146,6 +150,7 @@ export type PlayerFilters = {
   location: string;
   city: string;
   state: string;
+  region?: string;
   minRating: string;
   minTournaments: string;
 };

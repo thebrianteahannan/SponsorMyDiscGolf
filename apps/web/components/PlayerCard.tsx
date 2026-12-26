@@ -1,3 +1,4 @@
+import LocationRegion from "@/components/LocationRegion";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import PlayerAvatar from "@/components/PlayerAvatar";
@@ -29,7 +30,7 @@ export default function PlayerCard({
                 <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">#{rank}</p>
               ) : null}
               <h3 className="font-display text-xl text-ink">{player.name}</h3>
-              <p className="text-sm text-muted">{player.hometown}</p>
+              <p className="text-sm text-muted"><LocationRegion location={player.hometown} region={player.region} /></p>
             </div>
             <div className="text-right">
               <SponsorScoreBadge player={player} />

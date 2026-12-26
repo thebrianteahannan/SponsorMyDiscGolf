@@ -1,5 +1,7 @@
 "use client";
 
+import LocationRegion from "@/components/LocationRegion";
+
 import { useState } from "react";
 import { formatDate } from "@/lib/format";
 import type { PastTournament } from "@/lib/types";
@@ -40,7 +42,7 @@ export default function PastTournamentList({
               <p className="font-semibold">{event.name}</p>
               <p className="text-sm text-muted">
                 {formatDate(event.date)}
-                {event.location ? ` · ${event.location}` : ""}
+                {event.location ? <> · <LocationRegion location={event.location} /></> : ""}
                 {event.place ? ` · Place ${event.place}` : ""}
                 {event.tier ? ` · ${event.tier}` : ""}
                 {event.division ? ` · ${event.division}` : ""}

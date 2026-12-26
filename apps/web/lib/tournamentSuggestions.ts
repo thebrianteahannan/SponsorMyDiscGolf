@@ -1,10 +1,11 @@
 import type { FoundTournament } from "@/lib/desiredTournaments";
 import type { PastTournament, PlayerProfile } from "@/lib/types";
 import { stateAbbrFrom, stateByAbbr } from "@/lib/usStates";
+import { locationRegion } from "@/lib/regions";
 
 export type SuggestionProfile = Pick<
   PlayerProfile,
-  "hometown" | "division" | "classification" | "rating" | "country" | "pastTournaments" | "upcomingTournaments"
+  "hometown" | "region" | "division" | "classification" | "rating" | "country" | "pastTournaments" | "upcomingTournaments"
 >;
 
 export type TournamentSuggestion = { score: number; reasons: string[] };
@@ -248,6 +249,11 @@ export function tournamentSuggester(profile: SuggestionProfile) {
         const display = location.display.replace(/\b\w+/g, (word) => word[0].toUpperCase() + word.slice(1).toLowerCase());
         reasons.push(`You've played in ${display} before`);
       }
+    }
+    const localRegion = locationRegion(profile.hometown, profile.region);
+    if (!locationScore && localRegion && !localRegion.id.endsWith("-other") && localRegion.id === locationRegion(event.location)?.id) {
+      locationScore = 3.5;
+      reasons.push(`In your region of ${localRegion.name}`);
     }
     if (!locationScore && homeRegion) {
       locationScore = 3;

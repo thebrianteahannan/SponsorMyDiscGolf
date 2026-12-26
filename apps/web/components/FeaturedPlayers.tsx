@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import FeaturedPlayerGroups from "@/components/FeaturedPlayerGroups";
+import LocationFilters from "@/components/LocationFilters";
+import { regionById } from "@/lib/regions";
 import type { FeaturedResponse } from "@/lib/featuredTypes";
 import { US_STATES } from "@/lib/usStates";
 
@@ -15,6 +17,8 @@ function weekLabel(week: string) {
 
 export default function FeaturedPlayers() {
   const [state, setState] = useState("");
+  const [region, setRegion] = useState("");
+  const [city, setCity] = useState("");
   const [week, setWeek] = useState("");
   const [data, setData] = useState<FeaturedResponse | null>(null);
   const [weeks, setWeeks] = useState<string[]>([]);
@@ -26,6 +30,8 @@ export default function FeaturedPlayers() {
     const controller = new AbortController();
     const params = new URLSearchParams();
     if (state) params.set("state", state);
+    if (region) params.set("region", region);
+    if (city) params.set("city", city);
     if (week) params.set("week", week);
     void fetch(`/api/featured?${params.toString()}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
@@ -45,7 +51,7 @@ export default function FeaturedPlayers() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [state, week]);
+  }, [state, region, city, week]);
 
   function changeSelection(setValue: (value: string) => void, value: string) {
     setLoading(true);
@@ -66,7 +72,11 @@ export default function FeaturedPlayers() {
       <div className="mt-8 grid max-w-2xl gap-4 sm:grid-cols-2">
         <label className="text-sm text-ink">
           Location
-          <select className={selectClass} value={state} onChange={(event) => changeSelection(setState, event.target.value)}>
+          <select className={selectClass} value={state} onChange={(event) => {
+              setRegion("");
+              setCity("");
+              changeSelection(setState, event.target.value);
+            }}>
             <option value="">United States — national top 5</option>
             {[...US_STATES].sort((a, b) => a.name.localeCompare(b.name)).map((item) => (
               <option key={item.abbr} value={item.abbr}>{item.name}</option>
@@ -84,6 +94,20 @@ export default function FeaturedPlayers() {
         </label>
       </div>
 
+      <LocationFilters
+        className="mt-4 max-w-2xl sm:grid-cols-2"
+        includeState={false}
+        value={{ state, region, city }}
+        selectClassName={selectClass}
+        onChange={(location) => {
+          setLoading(true);
+          setError("");
+          setState(location.state);
+          setRegion(location.region);
+          setCity(location.city);
+        }}
+      />
+
       {loading ? (
         <p role="status" className="mt-8 rounded-2xl border border-line bg-card p-6 text-muted">
           Loading featured players…
@@ -93,7 +117,7 @@ export default function FeaturedPlayers() {
       ) : data ? (
         <>
           <h2 className="mt-8 font-display text-2xl text-ink">
-            {stateName ?? "United States"} · {weekLabel(data.week)}
+            {[city, regionById(region)?.name, stateName ?? "United States"].filter(Boolean).join(" · ")} · {weekLabel(data.week)}
           </h2>
           {data.week !== data.currentWeek ? <p className="mt-1 text-sm text-muted">Archived weekly selection</p> : null}
           <FeaturedPlayerGroups data={data} />

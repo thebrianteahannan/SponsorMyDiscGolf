@@ -6,6 +6,8 @@ import { sponsorScore, totalFollowers } from "@/lib/sponsorScore";
 import { supabaseRest } from "@/lib/supabaseRest";
 import type { PlayerFilters, PlayerProfile } from "@/lib/types";
 import { stateFromHometown } from "@/lib/usStates";
+import { matchesLocation } from "@/lib/regions";
+import { locationRegion } from "@/lib/regions";
 
 type Entry = {
   profile: PlayerProfile;
@@ -53,7 +55,7 @@ function makeEntry(row: PlayerRow): Entry | null {
   };
   return {
     profile,
-    text: [player.name, player.hometown ?? "", player.bio ?? "", player.pdgaNumber]
+    text: [player.name, player.hometown ?? "", locationRegion(player.hometown, player.region)?.name ?? "", player.bio ?? "", player.pdgaNumber]
       .map((value) => String(value).toLowerCase())
       .join("\u0000"),
     state: stateFromHometown(player.hometown ?? ""),
@@ -137,6 +139,7 @@ function getRanks(entries: Map<string, Entry>, filters: PlayerFilters | null, so
     sortBy,
     filters?.state ?? "",
     filters?.city ?? "",
+    filters?.region ?? "",
     filters?.division ?? "",
     filters?.minTournaments ?? "",
     filters?.location ?? "",
@@ -166,6 +169,7 @@ function getRanks(entries: Map<string, Entry>, filters: PlayerFilters | null, so
       if (filters.state && entry.state !== filters.state) continue;
       if (filters.division && entry.profile.division !== filters.division) continue;
       if (filters.city.trim() && entry.city !== filters.city.trim().toLowerCase()) continue;
+      if (filters.region && locationRegion(entry.profile.hometown, entry.profile.region)?.id !== filters.region) continue;
       if (filters.state && entry.rankState !== filters.state.trim().toUpperCase()) continue;
       if (filters.minTournaments && (Number(entry.profile.tournamentsPlayedThisYear) || 0) < Number(filters.minTournaments)) continue;
       if ((filters.location.trim() || filters.minRating) && !matchesFilters(entry.profile, filters)) continue;
@@ -187,6 +191,18 @@ export function warmAdminPlayerSearch() {
       console.error("Could not refresh admin player search:", error);
     });
   }
+}
+
+export async function localFeaturedPlayers(filters: { state: string; region: string; city: string }) {
+  if (!cache.entries) await refresh();
+  else warmAdminPlayerSearch();
+  const players: PlayerProfile[] = [];
+  for (const entry of cache.entries!.values()) {
+    if (!entry.state) continue;
+    if (entry.profile.id && !entry.profile.id.startsWith("pdga-") && !entry.profile.hasProfile) continue;
+    if (matchesLocation(entry.profile.hometown, filters, entry.profile.region)) players.push(entry.profile);
+  }
+  return players;
 }
 
 export async function featuredFallbackPlayers() {

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import DiscLoader from "@/components/DiscLoader";
+import LocationFilters from "@/components/LocationFilters";
+import { useRegions } from "@/components/LocationRegion";
 import PlayerCard from "@/components/PlayerCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { filterPlayers } from "@/lib/storage";
@@ -9,11 +11,13 @@ import { DIVISIONS, EMPTY_FILTERS, type PlayerFilters, type PlayerProfile } from
 
 export default function PlayerDirectory() {
   useBrowserStorage();
+  const regionVersion = useRegions();
   const [filters, setFilters] = useState<PlayerFilters>(EMPTY_FILTERS);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const results = useMemo(() => filterPlayers(players, filters), [players, filters]);
+  const results = useMemo(() => filterPlayers(players, filters), [players, filters, regionVersion]);
+  const locations = useMemo(() => players.map((player) => ({ location: player.hometown, region: player.region })), [players]);
 
   useEffect(() => {
     void fetch("/api/players")
@@ -93,9 +97,15 @@ export default function PlayerDirectory() {
             className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
             value={filters.location}
             onChange={(event) => update("location", event.target.value)}
-            placeholder="City or state"
+            placeholder="City, region, or state"
           />
         </label>
+        <LocationFilters
+          className="md:col-span-5"
+          value={{ state: filters.state, region: filters.region ?? "", city: filters.city }}
+          locations={locations}
+          onChange={(location) => setFilters((current) => ({ ...current, ...location }))}
+        />
       </form>
 
       {loading ? <DiscLoader message="Loading players…" /> : null}

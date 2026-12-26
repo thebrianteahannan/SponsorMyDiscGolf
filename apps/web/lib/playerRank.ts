@@ -2,6 +2,7 @@ import { backlogToProfile, listAllRankPlayers, listStatePlayers, type BacklogPla
 import { sponsorScore, totalFollowers } from "@/lib/sponsorScore";
 import type { PlayerFilters, PlayerProfile } from "@/lib/types";
 import { US_STATES } from "@/lib/usStates";
+import { locationRegion } from "@/lib/regions";
 
 export type PlayerSort = "ranking" | "rating" | "followers";
 
@@ -40,7 +41,8 @@ export function matchesFilters(player: PlayerProfile, filters: PlayerFilters) {
   const minTournaments = Number(filters.minTournaments);
   const place = hometownParts(player.hometown);
   if (filters.division && player.division !== filters.division) return false;
-  if (location && !player.hometown.toLowerCase().includes(location)) return false;
+  if (location && !player.hometown.toLowerCase().includes(location) && !(locationRegion(player.hometown, player.region)?.name.toLowerCase().includes(location))) return false;
+  if (filters.region && locationRegion(player.hometown, player.region)?.id !== filters.region) return false;
   if (city && place.city.toLowerCase() !== city) return false;
   if (state && place.state !== state) return false;
   if (filters.minRating && player.rating < minRating) return false;

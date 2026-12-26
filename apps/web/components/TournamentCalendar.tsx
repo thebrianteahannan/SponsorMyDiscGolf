@@ -1,5 +1,7 @@
 "use client";
 
+import LocationRegion from "@/components/LocationRegion";
+
 import { useState } from "react";
 import { dateRange, localToday, money, validDate } from "@/lib/desiredTournaments";
 import { formatDate } from "@/lib/format";
@@ -144,7 +146,7 @@ export default function TournamentCalendar({ events }: { events: CalendarTournam
                 <div className="min-w-0">
                   <p className="font-semibold">{event.name}</p>
                   <p className="text-xs text-muted">
-                    {dateRange(event)}{event.location ? ` · ${event.location}` : ""}
+                    {dateRange(event)}{event.location ? <> · <LocationRegion location={event.location} /></> : ""}
                   </p>
                 </div>
                 <div className="text-right text-xs">

@@ -1,5 +1,6 @@
 import { GET as searchTournaments } from "@/app/api/tournaments/route";
 import type { FoundTournament } from "@/lib/desiredTournaments";
+import { matchesLocation, regionById } from "@/lib/regions";
 import { findPlayerByUserId, getAuthUser } from "@/lib/supabaseAuth";
 import {
   suggestionStates,
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
     const data = player.data as BacklogPlayer;
     const profile: SuggestionProfile = {
       hometown: data.hometown || "",
+      region: data.region,
       division: data.division || "MA1",
       classification: data.classification,
       rating: data.rating || 0,
@@ -34,7 +36,8 @@ export async function GET(request: Request) {
     };
 
     const query = new URL(request.url).searchParams;
-    const states = query.get("state") ? [query.get("state")!] : suggestionStates(profile);
+    const selectedState = query.get("state") || regionById(query.get("region") ?? "")?.state || "";
+    const states = selectedState ? [selectedState] : suggestionStates(profile);
     const preferred = suggestionTiers(profile);
     const base = new URLSearchParams();
     for (const key of ["q", "month", "classification"]) {
@@ -77,7 +80,7 @@ export async function GET(request: Request) {
 
     // Look beyond the player's usual states for recurring events and larger tournaments.
     const extra: Promise<FoundTournament[]>[] = [];
-    if (!query.get("state")) {
+    if (!selectedState && !query.get("city")) {
       if (bigTiers.length) extra.push(collect(nationwide, 2).catch(() => []));
       if (!query.get("q")) {
         const names = new Set<string>();
@@ -120,6 +123,7 @@ export async function GET(request: Request) {
     const suggest = tournamentSuggester(profile);
     const tournaments: SuggestedTournament[] = [];
     for (const event of Array.from(unique.values())) {
+      if (!matchesLocation(event.location, { region: query.get("region") ?? "", city: query.get("city") ?? "" })) continue;
       if (query.get("tier") && event.tier !== query.get("tier")) continue;
       if (query.get("classification") && event.classification !== query.get("classification")) continue;
       const suggestion = suggest(event);

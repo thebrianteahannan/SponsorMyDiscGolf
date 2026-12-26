@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
+import ProfileSectionNav from "@/components/ProfileSectionNav";
 import ProfileTournamentPlan from "@/components/ProfileTournamentPlan";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { getCurrentUser, getInquiriesForPlayer, refreshCurrentUser } from "@/lib/storage";
@@ -51,6 +52,7 @@ export default function ProfileDashboard() {
 
   return (
     <div>
+      <ProfileSectionNav />
       <MessageInbox inquiries={inquiries} userId={user.id} />
       <ProfileForm key={user.id} existing={user.profile} />
       <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">

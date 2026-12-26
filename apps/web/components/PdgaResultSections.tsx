@@ -1,5 +1,8 @@
 "use client";
 
+import LocationPicker from "@/components/LocationPicker";
+import LocationRegion from "@/components/LocationRegion";
+
 import AccomplishmentList from "@/components/AccomplishmentList";
 import PastTournamentList from "@/components/PastTournamentList";
 import RatingHistoryList from "@/components/RatingHistoryList";
@@ -13,16 +16,18 @@ export default function PdgaResultSections({
   existing,
   onAddEvent,
   onTournamentChange,
+  onWorldsInterestChange,
 }: {
   profile: PlayerProfile;
   existing: boolean;
   onAddEvent: () => void;
   onTournamentChange: (index: number, key: keyof Tournament, value: string) => void;
+  onWorldsInterestChange: (checked: boolean) => void;
 }) {
   return (
     <>
       <div className="mt-6">
-        <WorldsQualificationCard player={profile} />
+        <WorldsQualificationCard player={profile} onInterestChange={onWorldsInterestChange} />
       </div>
 
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
@@ -60,12 +65,9 @@ export default function PdgaResultSections({
                   value={event.date}
                   onChange={(e) => onTournamentChange(index, "date", e.target.value)}
                 />
-                <input
-                  className="rounded-lg border border-line bg-inset px-3 py-2"
-                  placeholder="Location"
-                  value={event.location}
-                  onChange={(e) => onTournamentChange(index, "location", e.target.value)}
-                />
+                <div className="sm:col-span-3">
+                  <LocationPicker label="Location" value={event.location} onChange={(location) => onTournamentChange(index, "location", location)} />
+                </div>
               </div>
             ))}
           </div>
@@ -76,7 +78,7 @@ export default function PdgaResultSections({
                 <p className="font-semibold">{event.name}</p>
                 <p className="text-sm text-muted">
                   {formatDate(event.date)}
-                  {event.location ? ` · ${event.location}` : ""}
+                  {event.location ? <> · <LocationRegion location={event.location} /></> : ""}
                 </p>
               </li>
             ))}
@@ -108,7 +110,7 @@ export default function PdgaResultSections({
 
 export function PdgaStatsCard({ profile }: { profile: PlayerProfile }) {
   return (
-    <section className="mt-6 rounded-2xl border border-line bg-card p-5">
+    <section data-profile-section="PDGA stats" className="mt-6 rounded-2xl border border-line bg-card p-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <p className="text-sm text-muted">Rating</p>

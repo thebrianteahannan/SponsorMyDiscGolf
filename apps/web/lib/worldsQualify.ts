@@ -29,6 +29,9 @@ export type WorldsTrack = {
   notes: string[];
   recipes: PlayRecipe[];
   ratingAdvice: string[];
+  division?: string;
+  outlook?: "missed" | "out-of-reach" | "reasonable" | "unlikely";
+  projected?: boolean;
 };
 
 type AgeGuess = {
@@ -181,15 +184,41 @@ function baseTrack(
     partial.qualified || partial.ratingNeeded == null
       ? []
       : ratingPlayAdvice(eventsNeeded, partial.ratingNeeded, partial.worldsYear);
-  return { ...partial, eventsNeeded, recipes, ratingAdvice };
+  return { ...partial, division, eventsNeeded, recipes, ratingAdvice };
 }
 
-function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: number, now: Date): WorldsTrack[] {
+export function qualifyYear(
+  player: PlayerProfile,
+  qualifyingYear: number,
+  worldsYear: number,
+  now: Date,
+  projection = false,
+): WorldsTrack[] {
   const tracks: WorldsTrack[] = [];
-  const age = inferAge(player, qualifyingYear);
+  const history = projection
+    ? (player.pastTournaments ?? []).filter((event) => Number(event.date.slice(0, 4)) <= now.getFullYear())
+    : [];
+  let ageYear = qualifyingYear;
+  if (projection) {
+    ageYear = divisionsPlayed(player, qualifyingYear - 1).length
+      ? qualifyingYear - 1
+      : Math.max(0, ...history.map((event) => Number(event.date.slice(0, 4)))) || qualifyingYear - 1;
+  }
+  const age = inferAge(player, ageYear);
   const country = countryKind(player);
-  const events = yearEvents(player, qualifyingYear);
-  const played = eventCount(player, qualifyingYear);
+  const events = projection
+    ? history.filter((event) => Number(event.date.slice(0, 4)) >= now.getFullYear() - 1)
+    : yearEvents(player, qualifyingYear);
+  const played = projection ? 0 : eventCount(player, qualifyingYear);
+  const divisionFor = (fallback: string) => {
+    if (!projection) return usualDivision(player, qualifyingYear, fallback);
+    const years = Array.from(new Set(history.map((event) => Number(event.date.slice(0, 4))))).sort((a, b) => b - a);
+    for (const year of years) {
+      const division = usualDivision(player, year, "");
+      if (division) return division;
+    }
+    return fallback;
+  };
   const seasonClosed = qualifyingYear < now.getFullYear();
   const memberNote = membershipNote(player);
   const notesBase = [
@@ -277,7 +306,7 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
           ].filter(Boolean),
         },
         events,
-        usualDivision(player, qualifyingYear, division),
+        divisionFor(division),
       ),
     );
   }
@@ -312,7 +341,7 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
           ],
         },
         events,
-        usualDivision(player, qualifyingYear, division),
+        divisionFor(division),
       ),
     );
   }
@@ -346,7 +375,7 @@ function qualifyYear(player: PlayerProfile, qualifyingYear: number, worldsYear: 
           ],
         },
         events,
-        usualDivision(player, qualifyingYear, division),
+        divisionFor(division),
       ),
     );
   }

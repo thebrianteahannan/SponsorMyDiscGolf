@@ -1,5 +1,6 @@
 import { easternToday, parsePdgaDates, type FoundTournament } from "@/lib/desiredTournaments";
 import { stateByAbbr } from "@/lib/usStates";
+import { matchesLocation, regionById } from "@/lib/regions";
 
 const TIERS = new Set(["M", "NT", "ES", "A", "B", "C", "XA", "XB", "XC", "L"]);
 const cache = new Map<string, { at: number; data: SearchResult }>();
@@ -22,6 +23,51 @@ function clean(value: string) {
 }
 
 export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const region = url.searchParams.get("region") ?? "";
+  const city = url.searchParams.get("city") ?? "";
+  if (!region && !city) return searchTournaments(request);
+
+  const state = url.searchParams.get("state") || regionById(region)?.state || "";
+  const page = Math.min(100, Math.max(0, parseInt(url.searchParams.get("page") ?? "0", 10) || 0));
+  async function load(index: number) {
+    const next = new URL(url);
+    next.searchParams.delete("region");
+    next.searchParams.delete("city");
+    if (state) next.searchParams.set("state", state);
+    next.searchParams.set("page", String(index));
+    const response = await searchTournaments(new Request(next));
+    if (!response.ok) throw new Error("Could not load tournaments from PDGA. Try again or add a tournament manually.");
+    return (await response.json()) as SearchResult;
+  }
+
+  try {
+    const first = await load(0);
+    const all = [...first.tournaments];
+    const count = first.hasMore ? Math.min(101, Math.max(1, Math.ceil(first.total / 25))) : 1;
+    for (let start = 1; start < count; start += 8) {
+      const pages = await Promise.all(
+        Array.from({ length: Math.min(8, count - start) }, (_, index) => load(start + index)),
+      );
+      for (const result of pages) all.push(...result.tournaments);
+    }
+    const unique = [...new Map(all.map((event) => [event.id, event])).values()];
+    const filtered = unique.filter((event) => matchesLocation(event.location, { state: "", region, city }));
+    return Response.json({
+      tournaments: filtered.slice(page * 25, (page + 1) * 25),
+      page,
+      hasMore: (page + 1) * 25 < filtered.length,
+      total: filtered.length,
+    } satisfies SearchResult);
+  } catch {
+    return Response.json(
+      { error: "Could not load tournaments from PDGA. Try again or add a tournament manually." },
+      { status: 502 },
+    );
+  }
+}
+
+async function searchTournaments(request: Request) {
   const query = new URL(request.url).searchParams;
   const today = easternToday();
   const nextYear = new Date(`${today}T00:00:00Z`);

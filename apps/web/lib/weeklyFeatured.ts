@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { featuredFallbackPlayers } from "@/lib/adminPlayerSearch";
+import { featuredFallbackPlayers, localFeaturedPlayers } from "@/lib/adminPlayerSearch";
 import { collectRecentFeaturedResults, tierWeight } from "@/lib/featuredRecent";
 import { refreshFeaturedSocials, storedSocials } from "@/lib/featuredSocial";
 import { featuredCategory, type FeaturedGroups, type FeaturedPlayer, type FeaturedResult, type SocialSnapshot } from "@/lib/featuredTypes";
@@ -362,6 +362,61 @@ export async function getFeaturedWeek(week = featuredWeek()): Promise<Snapshot |
   const promise = generate(week, Boolean(existing)).finally(() => loading.delete(week));
   loading.set(week, promise);
   return promise;
+}
+
+export async function getLocalFeatured(week: string, filters: { state: string; region: string; city: string }) {
+  const snapshot = await getFeaturedWeek(week);
+  if (!snapshot) return null;
+  const players = await localFeaturedPlayers(filters);
+  const weeks = await featuredWeeks();
+  const previousWeek = weeks.find((item) => item < week);
+  const previous = previousWeek ? await readWeek(previousWeek) : null;
+  const now = week === featuredWeek() ? Date.now() : new Date(`${week}T00:00:00Z`).getTime() + 7 * DAY - 1;
+  const recent = new Map<string, FeaturedResult[]>();
+  for (const result of snapshot.recent) {
+    const list = recent.get(result.pdgaNumber) ?? [];
+    list.push(result);
+    recent.set(result.pdgaNumber, list);
+  }
+  const scored = players.map((player) =>
+    scoreCandidate(
+      {
+        pdgaNumber: player.pdgaNumber,
+        slug: player.slug,
+        name: player.name,
+        hometown: player.hometown,
+        state: stateFromHometown(player.hometown),
+        rating: Number(player.rating) || 0,
+        division: player.division || "",
+        photoUrl: player.photoUrl,
+        hasProfile: Boolean(player.hasProfile),
+        results: [
+          ...(player.pastTournaments ?? []).filter((event) => event && event.date).map((event) => ({
+            event: event.name,
+            date: event.date,
+            tier: event.tier ?? "",
+            place: String(event.place ?? ""),
+          })),
+          ...(recent.get(player.pdgaNumber) ?? []).map((result) => ({
+            event: result.event,
+            date: result.date,
+            tier: result.tier,
+            place: String(result.place ?? ""),
+          })),
+        ],
+      },
+      now,
+      snapshot.socials[player.pdgaNumber] ?? storedSocials(player.socials, player.socialFollowers),
+      previous?.socials[player.pdgaNumber],
+    ),
+  );
+  return {
+    players: topFive(scored),
+    groups: {
+      pro: topFive(scored.filter((player) => featuredCategory(player.division) === "pro")),
+      amateur: topFive(scored.filter((player) => featuredCategory(player.division) === "amateur")),
+    },
+  };
 }
 
 export async function findFeaturedPlayer(pdgaNumber: string) {

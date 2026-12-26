@@ -1,5 +1,7 @@
 "use client";
 
+import LocationRegion from "@/components/LocationRegion";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import DesiredTournamentEditor from "@/components/DesiredTournamentEditor";
@@ -187,7 +189,7 @@ export default function ProfileTournamentPlan({
                       <div>
                         <p className="font-semibold">{event.name}</p>
                         <p className="text-sm text-muted">
-                          {dateRange({ date: event.date, endDate: details?.endDate })} · {event.location}
+                          {dateRange({ date: event.date, endDate: details?.endDate })} · <LocationRegion location={event.location} />
                         </p>
                       </div>
                       {details && hasExpenses(details) ? <p className="font-semibold text-neon">{money(tournamentTotal(details))}</p> : null}
@@ -311,7 +313,7 @@ export default function ProfileTournamentPlan({
                         ) : event.name}
                       </p>
                       <p className="text-sm text-muted">
-                        {dateRange(event)}{event.location ? ` · ${event.location}` : ""}
+                        {dateRange(event)}{event.location ? <> · <LocationRegion location={event.location} /></> : ""}
                       </p>
                     </div>
                     {hasExpenses(event) ? (

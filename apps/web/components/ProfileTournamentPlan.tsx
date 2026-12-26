@@ -303,8 +303,8 @@ export default function ProfileTournamentPlan({
             <ul className="mt-4 space-y-3">
               {desired.map((event) => (
                 <li key={event.id} className="rounded-xl bg-inset px-4 py-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1 break-words">
                       <p className="font-semibold">
                         {/^pdga-\d+$/.test(event.id) ? (
                           <a href={`https://www.pdga.com/tour/event/${event.id.slice(5)}`} target="_blank" rel="noreferrer" className="hover:text-neon hover:underline">
@@ -317,7 +317,7 @@ export default function ProfileTournamentPlan({
                       </p>
                     </div>
                     {hasExpenses(event) ? (
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         <p className="font-semibold text-gold">{money(tournamentTotal(event))}</p>
                         <p className="text-xs text-muted">Expected total</p>
                       </div>

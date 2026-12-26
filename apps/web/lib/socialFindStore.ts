@@ -1,9 +1,9 @@
 import { supabaseRest } from "@/lib/supabaseRest";
-import type { SocialFindAccount, SocialFindCatalog } from "@/lib/socialFindTypes";
+import type { SocialFindAccount, SocialFindCatalog, SocialFindProgress } from "@/lib/socialFindTypes";
 
 type CatalogRow = {
   id: string;
-  payload?: { running?: boolean; message?: string };
+  payload?: { running?: boolean; message?: string; progress?: SocialFindProgress };
   result?: { accounts?: SocialFindAccount[] } | null;
   updated_at?: string;
 };
@@ -30,6 +30,7 @@ export async function readSocialFindCatalog(): Promise<SocialFindCatalog> {
     message: row.payload?.message ?? "",
     updatedAt: row.updated_at ?? "",
     accounts: row.result?.accounts ?? [],
+    ...(row.payload?.progress ? { progress: row.payload.progress } : {}),
   };
 }
 
@@ -39,7 +40,11 @@ export async function writeSocialFindCatalog(catalog: SocialFindCatalog) {
     kind: "social-catalog",
     status: "done",
     message: catalog.message,
-    payload: { running: catalog.running, message: catalog.message },
+    payload: {
+      running: catalog.running,
+      message: catalog.message,
+      ...((catalog.progress ?? row?.payload?.progress) ? { progress: catalog.progress ?? row?.payload?.progress } : {}),
+    },
     result: { accounts: catalog.accounts },
     error: null,
     updated_at: new Date().toISOString(),

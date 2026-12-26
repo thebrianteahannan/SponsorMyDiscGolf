@@ -18,7 +18,15 @@ export type SocialFindAccount = {
   note: string;
 };
 
+export type SocialFindProgress = {
+  run: number;
+  mpo: number;
+  fpo: number;
+  amateur: number;
+};
+
 export type SocialFindCatalog = {
+  progress?: SocialFindProgress;
   running: boolean;
   message: string;
   updatedAt: string;

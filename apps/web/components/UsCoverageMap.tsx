@@ -20,8 +20,8 @@ function mixChannel(start: number, end: number, amount: number) {
   return Math.round(start + (end - start) * amount);
 }
 
-function fillFor(state: StateCoverage) {
-  const amount = state.members ? Math.max(0, Math.min(1, state.loaded / state.members)) : 0;
+function fillFor(state: StateCoverage, maxLoaded: number) {
+  const amount = maxLoaded ? Math.max(0, Math.min(1, state.loaded / maxLoaded)) : 0;
   const red = mixChannel(27, 47, amount);
   const green = mixChannel(40, 154, amount);
   const blue = mixChannel(51, 88, amount);
@@ -121,22 +121,11 @@ function labelState(host: HTMLDivElement, abbr: string, lines: string[], updatin
   svg.appendChild(text);
 }
 
-function labelStates(
-  host: HTMLDivElement,
-  coverage: StateCoverage[],
-  updating: boolean,
-  updateState: string,
-  updatePlayer: string,
-) {
+function labelStates(host: HTMLDivElement, coverage: StateCoverage[]) {
   host.querySelectorAll(".state-count-label, .state-update-label").forEach((node) => node.remove());
   for (const state of US_STATES) {
     const stats = statsFor(state.abbr, coverage);
-    const active = updating && updateState === state.abbr;
-    const playerName = updatePlayer.replace(/\s+#\d+\s*$/, "");
-    const lines = active
-      ? ["Updating", playerName || "player", `${stats.loaded.toLocaleString()} loaded`, percent(stats.loaded, stats.members)]
-      : [`${stats.loaded.toLocaleString()}`, percent(stats.loaded, stats.members)];
-    labelState(host, state.abbr, lines, active);
+    labelState(host, state.abbr, [stats.loaded.toLocaleString()], false);
   }
 }
 
@@ -151,19 +140,13 @@ function paintMap(host: HTMLDivElement, coverage: StateCoverage[], selected: str
     const stats = statsFor(code.toUpperCase(), coverage);
     shape.dataset.code = code;
     shape.setAttribute("role", "button");
-    shape.setAttribute("aria-label", `${stats.name}: ${stats.loaded} of ${stats.members} loaded`);
-    shape.setAttribute("title", `${stats.name}: ${stats.loaded} of ${stats.members} loaded`);
-    shape.style.fill = fillFor(stats);
+      shape.setAttribute("aria-label", `${stats.name}: ${stats.loaded.toLocaleString()} players`);
+      shape.setAttribute("title", `${stats.name}: ${stats.loaded.toLocaleString()} players`);
+    shape.style.fill = fillFor(stats, Math.max(0, ...coverage.map((item) => item.loaded)));
     shape.style.stroke = selected === stats.abbr ? "#3dff6e" : "rgba(244, 241, 234, 0.28)";
     shape.style.strokeWidth = selected === stats.abbr ? "2.2" : "0.7";
     shape.style.cursor = "pointer";
   });
-}
-
-function percent(part: number, whole: number) {
-  if (!whole) return "0%";
-  const value = (part / whole) * 100;
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)}%`;
 }
 
 export default function UsCoverageMap({
@@ -172,26 +155,15 @@ export default function UsCoverageMap({
   onSelect,
   playerCount,
   loading,
-  updating,
-  updateDone = 0,
-  updateTotal = 0,
-  updatePlayer = "",
-  updateState = "",
-  progressMessage = "",
+  admin = false,
 }: {
   coverage: StateCoverage[];
   selected: string;
   onSelect: (abbr: string) => void;
   playerCount: number;
   loading?: boolean;
-  updating?: boolean;
-  updateDone?: number;
-  updateTotal?: number;
-  updatePlayer?: string;
-  updateState?: string;
-  progressMessage?: string;
+  admin?: boolean;
 }) {
-  const members = coverage.reduce((sum, state) => sum + state.members, 0);
   const loaded = playerCount || coverage.reduce((sum, state) => sum + state.loaded, 0);
   const host = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState("");
@@ -209,8 +181,8 @@ export default function UsCoverageMap({
     if (!node || !svg) return;
     node.innerHTML = svg;
     paintMap(node, coverage, selected);
-    labelStates(node, coverage, Boolean(updating), updateState, updatePlayer);
-  }, [svg, coverage, selected, updating, updateState, updatePlayer]);
+    labelStates(node, coverage);
+  }, [svg, coverage, selected]);
 
   return (
     <div className="mt-6 rounded-2xl border border-line bg-card p-4">
@@ -227,30 +199,20 @@ export default function UsCoverageMap({
         />
         {loading || !svg ? (
           <div className="us-coverage-map-loader">
-            <DiscLoader message="Loading state coverage…" />
+            <DiscLoader message="Loading map…" />
           </div>
         ) : null}
       </div>
-      {progressMessage ? <p className="mt-3 text-sm text-neon">{progressMessage}</p> : null}
       <p className="mt-3 text-sm text-forest-dark">
-        {loaded.toLocaleString()} players loaded · {percent(loaded, members)} of 2025 members
+        {loaded.toLocaleString()} players
       </p>
-      <p className="mt-2 text-xs text-muted">
-        Darker states are further behind. Brighter green means a higher share of 2025 members is loaded.
-      </p>
-      <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-        <span>0%</span>
-        <span
-          className="h-2 flex-1 rounded-full"
-          style={{ background: "linear-gradient(90deg, rgb(27, 40, 51), rgb(47, 154, 88))" }}
-        />
-        <span>100%</span>
-      </div>
-      <p className="mt-3 text-sm">
-        <Link href="/admin/socials" className="text-forest hover:text-neon">
-          Find popular social golfers
-        </Link>
-      </p>
+      {admin ? (
+        <p className="mt-3 text-sm">
+          <Link href="/admin/socials" className="text-forest hover:text-neon">
+            Find popular social golfers
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

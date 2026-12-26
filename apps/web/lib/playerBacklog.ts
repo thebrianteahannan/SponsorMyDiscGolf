@@ -412,7 +412,7 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
     sponsorshipInterests: profile.sponsorshipInterests,
     paymentMethods: profile.paymentMethods ?? current.paymentMethods,
     featured: profile.featured,
-    hasProfile: true,
+    hasProfile: profile.hasProfile !== false,
     userId: userId || current.userId,
     updatedAt: new Date().toISOString(),
   };
@@ -430,8 +430,14 @@ export async function attachPlayerSocial(
   if (!current || network === "website" || !url.trim()) return current;
   const socials = { ...EMPTY_SOCIALS, ...(current.socials ?? {}) };
   const socialFollowers = { ...EMPTY_FOLLOWERS, ...(current.socialFollowers ?? {}) };
-  if (!socials[network]?.trim()) socials[network] = url.trim();
-  socialFollowers[network] = Math.max(socialFollowers[network] ?? 0, followers || 0);
+  const previousUrl = socials[network]?.trim();
+  const normalize = (value: string) => value.trim().replace(/\/+$/, "").toLowerCase();
+  if (!previousUrl) socials[network] = url.trim();
+  if (!previousUrl || normalize(previousUrl) === normalize(url)) {
+    socialFollowers[network] = followers > 0 ? followers : socialFollowers[network] ?? 0;
+  } else {
+    socialFollowers[network] = Math.max(socialFollowers[network] ?? 0, followers || 0);
+  }
   const saved: BacklogPlayer = {
     ...current,
     socials,
@@ -462,7 +468,7 @@ export async function savePlayerSocials(
 
 export async function findProfileEmailByPdga(pdgaNumber: string) {
   const player = await getBacklogPlayer(pdgaNumber);
-  if (!player?.hasProfile) return null;
+  if (!player || (!player.hasProfile && !player.userId)) return null;
   if (player.contactEmail?.includes("@")) return player.contactEmail;
   if (player.userId) return getAuthEmailByUserId(player.userId);
   return null;

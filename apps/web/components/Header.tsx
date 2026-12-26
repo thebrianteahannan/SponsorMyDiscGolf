@@ -9,8 +9,10 @@ import { getCurrentUser, logoutUser, refreshCurrentUser } from "@/lib/storage";
 import type { UserAccount } from "@/lib/types";
 
 const links = [
-  { href: "/players", label: "Discover" },
+  { href: "/", label: "Home" },
+  { href: "/players", label: "Seeking Sponsors" },
   { href: "/featured", label: "Featured" },
+  { href: "/admin", label: "Players" },
 ];
 
 export default function Header() {
@@ -63,14 +65,6 @@ export default function Header() {
           ))}
           {admin ? (
             <>
-              <Link
-                href="/admin"
-                className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
-                  pathname === "/admin" ? "text-neon" : "text-muted hover:text-neon"
-                }`}
-              >
-                Admin
-              </Link>
               <Link
                 href="/admin/socials"
                 className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
@@ -145,13 +139,6 @@ export default function Header() {
             ))}
             {admin ? (
               <>
-                <Link
-                  href="/admin"
-                  className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
-                  onClick={() => setOpen(false)}
-                >
-                  Admin
-                </Link>
                 <Link
                   href="/admin/socials"
                   className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"

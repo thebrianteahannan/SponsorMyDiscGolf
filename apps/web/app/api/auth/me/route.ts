@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     user: {
       id: user.id,
       email: user.email,
-      profile: player ? { ...backlogToProfile(player), id: user.id } : row.data,
+      profile: player ? { ...backlogToProfile(player), id: user.id, contactEmail: player.contactEmail || user.email || "" } : row.data,
     },
   });
 }

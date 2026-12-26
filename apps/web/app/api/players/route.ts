@@ -1,10 +1,31 @@
 import { isAdminPdga } from "@/lib/admin";
+import { getAuthUser } from "@/lib/supabaseAuth";
 import {
   backlogToProfile,
   getBacklogBySlug,
   getBacklogPlayer,
   listPublicPlayers,
+  type BacklogPlayer,
 } from "@/lib/playerBacklog";
+import { blankProfile } from "@/lib/blankProfile";
+import type { Division } from "@/lib/types";
+
+async function privileged(request: Request, player: BacklogPlayer, admin: boolean) {
+  if (admin) return true;
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (!token || !player.userId) return false;
+  const user = await getAuthUser(token);
+  return user?.id === player.userId;
+}
+
+async function playerResponse(request: Request, player: BacklogPlayer | null, admin: boolean) {
+  if (!player) return Response.json({ error: "Player not found." }, { status: 404 });
+  const profile = backlogToProfile(player);
+  if (player.hasProfile) return Response.json({ player: profile });
+  if (await privileged(request, player, admin)) return Response.json({ player: profile });
+  if (player.userId) return Response.json({ error: "Player not found." }, { status: 404 });
+  return Response.json({ player: { ...profile, contactEmail: "", paymentMethods: undefined } });
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -18,19 +39,48 @@ export async function GET(request: Request) {
   }
 
   if (slug) {
-    const player = await getBacklogBySlug(slug);
-    if (!player || (!player.hasProfile && !admin)) {
-      return Response.json({ error: "Player not found." }, { status: 404 });
+    let player = await getBacklogBySlug(slug);
+    const featuredNumber = slug.match(/^pdga-(\d+)$/)?.[1];
+    if (!player && featuredNumber) {
+      player = await getBacklogPlayer(featuredNumber);
+      if (!player) {
+        const { findFeaturedPlayer } = await import("@/lib/weeklyFeatured");
+        const featured = await findFeaturedPlayer(featuredNumber);
+        if (featured) {
+          const { player: found, recent } = featured;
+          return Response.json({
+            player: {
+              ...blankProfile(),
+              id: `pdga-${found.pdgaNumber}`,
+              slug,
+              name: found.name,
+              hometown: found.hometown,
+              photoUrl: found.photoUrl,
+              pdgaNumber: found.pdgaNumber,
+              rating: found.rating,
+              highestRating: found.rating,
+              division: (found.division || "MA1") as Division,
+              bio: found.reasons.join(". "),
+              pastTournaments: recent.map((result) => ({
+                name: result.event,
+                date: result.date,
+                location: "",
+                place: result.place,
+                tier: result.tier,
+                division: result.division,
+              })),
+              isUserProfile: false,
+              hasProfile: false,
+            },
+          });
+        }
+      }
     }
-    return Response.json({ player: backlogToProfile(player) });
+    return playerResponse(request, player, admin);
   }
 
   if (pdgaNumber) {
-    const player = await getBacklogPlayer(pdgaNumber);
-    if (!player || (!player.hasProfile && !admin)) {
-      return Response.json({ error: "Player not found." }, { status: 404 });
-    }
-    return Response.json({ player: backlogToProfile(player) });
+    return playerResponse(request, await getBacklogPlayer(pdgaNumber), admin);
   }
 
   const players = (await listPublicPlayers()).map(backlogToProfile);

@@ -4,7 +4,7 @@ import PageFallback from "@/components/PageFallback";
 
 export default function AdminPage() {
   return (
-    <Suspense fallback={<PageFallback label="Loading admin players…" />}>
+    <Suspense fallback={<PageFallback label="Loading players…" />}>
       <AdminPlayers />
     </Suspense>
   );

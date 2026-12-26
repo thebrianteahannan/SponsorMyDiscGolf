@@ -38,6 +38,7 @@ export default function AdminPlayers() {
   useBrowserStorage();
   const [user, setUser] = useState(() => getCurrentUser());
   const adminPdga = user?.profile.pdgaNumber ?? "";
+  const admin = isAdminPdga(adminPdga);
 
   useEffect(() => {
     void refreshCurrentUser().then(setUser);
@@ -87,7 +88,7 @@ export default function AdminPlayers() {
 
   async function loadPlayers() {
     const id = ++loadId.current;
-    const params = new URLSearchParams({ adminPdga });
+    const params = new URLSearchParams(admin ? { adminPdga } : {});
     if (filters.state) params.set("state", filters.state);
     else if (searchQuery.trim()) {
       params.set("q", searchQuery.trim());
@@ -111,7 +112,7 @@ export default function AdminPlayers() {
     if (data.playerCount !== undefined) setPlayerCount(data.playerCount);
     if (data.coverage) setLoadingCoverage(false);
     if (id !== loadId.current) return;
-    if (!response.ok) throw new Error(data.error ?? "Could not load admin players.");
+    if (!response.ok) throw new Error(data.error ?? "Could not load players.");
     setPlayers(data.players ?? []);
     setSearchRanks(data.ranks ?? {});
     setEnrich(data.enrich ?? {});
@@ -125,7 +126,6 @@ export default function AdminPlayers() {
   }, [filters.query]);
 
   useEffect(() => {
-    if (!isAdminPdga(adminPdga)) return;
     void loadPlayers().catch((error) => {
       setSearching(false);
       setLoadingCoverage(false);
@@ -147,15 +147,6 @@ export default function AdminPlayers() {
     }, 4000);
     return () => window.clearInterval(timer);
   }, [enrich.running, adminPdga]);
-
-  if (!isAdminPdga(adminPdga)) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <h1 className="font-display text-3xl text-forest-dark">Admin only</h1>
-        <p className="mt-2 text-muted">Log in with the admin PDGA number to manage the player backlog.</p>
-      </div>
-    );
-  }
 
   async function refreshPlayer(player: PlayerProfile) {
     setMessage(`Updating ${player.name}…`);
@@ -191,14 +182,9 @@ export default function AdminPlayers() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-4xl text-forest-dark">Admin players</h1>
-      <p className="mt-3 text-sm text-muted">
-        {enrich.running
-          ? `Updating backlog: ${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}${enrich.message ? ` · ${enrich.message}` : ""}`
-          : enrich.message || "Backlog is idle."}
-      </p>
+      <h1 className="font-display text-4xl text-forest-dark">Players</h1>
       <p className="mt-2 text-sm text-muted">
-        {playerCount.toLocaleString()} players loaded. Click a state to see its players.
+        {playerCount.toLocaleString()} players. Click a state to see its players.
       </p>
       {message ? <p className="mt-2 text-sm text-neon">{message}</p> : null}
 
@@ -208,32 +194,20 @@ export default function AdminPlayers() {
         onSelect={(state) => setFilters((current) => ({ ...current, state, city: "" }))}
         playerCount={playerCount}
         loading={loadingCoverage}
-        updating={Boolean(enrich.running)}
-        updateDone={enrich.done ?? 0}
-        updateTotal={enrich.total ?? 0}
-        updatePlayer={enrich.current ?? ""}
-        updateState={enrich.state ?? ""}
-        progressMessage={
-          enrich.running
-            ? `${enrich.done ?? 0}/${enrich.total ?? 0}${enrich.current ? ` · ${enrich.current}` : ""}${enrich.message ? ` · ${enrich.message}` : ""}`
-            : ""
-        }
+        admin={admin}
       />
       {filters.state ? (
         <div className="mt-3 rounded-2xl border border-line bg-card p-4 text-sm">
           {(() => {
             const stats = coverage.find((state) => state.abbr === filters.state);
-            if (!stats) return <p className="text-muted">No coverage numbers for {filters.state} yet.</p>;
+            if (!stats) return <p className="text-muted">No players found for {filters.state}.</p>;
             return (
               <>
                 <p className="font-semibold text-forest-dark">{stats.name}</p>
                 <p className="mt-1 text-muted">
-                  Loaded {stats.loaded} of {stats.members} PDGA members from the 2025 year-end report.
+                  {stats.loaded.toLocaleString()} players
                 </p>
-                <p className="mt-1 text-muted">
-                  PDGA history: {stats.pdgaReady} of {stats.loaded}. Social search: {stats.socialReady} of {stats.loaded}.
-                </p>
-                <button
+                {admin ? <button
                   type="button"
                   className="mt-3 rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest disabled:cursor-not-allowed disabled:opacity-40"
                   disabled={Boolean(enrich.running) || stats.loaded === 0}
@@ -252,7 +226,7 @@ export default function AdminPlayers() {
                     : stats.loaded
                       ? `Update ${stats.name}`
                       : `No ${stats.name} players loaded yet`}
-                </button>
+                </button> : null}
               </>
             );
           })()}
@@ -360,7 +334,7 @@ export default function AdminPlayers() {
         })}
       </div>
 
-      {selected ? (
+      {admin && selected ? (
         <section className="mt-6 rounded-2xl border border-line bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -420,7 +394,7 @@ export default function AdminPlayers() {
         {searching ? null : results.slice(0, 80).map((player) => (
           <div key={player.slug} className="space-y-2">
             <PlayerCard player={player} rank={ranks.get(player.slug)} />
-            <button
+            {admin ? <button
               type="button"
               className="rounded-full border border-line px-3 py-1 text-xs font-semibold"
               onClick={() => {
@@ -429,7 +403,7 @@ export default function AdminPlayers() {
               }}
             >
               Edit player
-            </button>
+            </button> : null}
           </div>
         ))}
       </div>

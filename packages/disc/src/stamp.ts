@@ -13,14 +13,20 @@ export function createStampTexture() {
   ctx.strokeStyle = "rgba(20, 16, 8, 0.9)";
   ctx.lineWidth = 14;
   ctx.beginPath();
-  ctx.arc(512, 512, 340, 0, Math.PI * 2);
+  ctx.arc(512, 512, 420, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.fillStyle = "#161208";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "700 92px Oswald, Rajdhani, sans-serif";
-  ctx.fillText(STAMP_TEXT, 512, 512);
+  const lines = ["SPONSOR", "MY DISC", "GOLF"];
+  ctx.font = "700 132px Oswald, Rajdhani, sans-serif";
+  const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
+  const size = Math.min(132, (132 * 660) / widest);
+  ctx.font = `700 ${size}px Oswald, Rajdhani, sans-serif`;
+  lines.forEach((line, index) => {
+    ctx.fillText(line, 512, 512 + (index - 1) * size * 1.1);
+  });
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

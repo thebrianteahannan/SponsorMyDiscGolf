@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   try {
     const user = await createAuthUser(email, password);
     const saved = await publishProfile(
-      { ...profile, id: user.id, contactEmail: email, isUserProfile: true, hasProfile: true },
+      { ...profile, id: user.id, contactEmail: email, isUserProfile: true, hasProfile: profile.hasProfile === true },
       user.id,
     );
     if (!saved) {

@@ -18,7 +18,7 @@ import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
 import { filledPaymentMethods, paymentHref, paymentLabel, paymentPublicId } from "@/lib/payments";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { isAdminPdga } from "@/lib/admin";
-import { getCurrentUser } from "@/lib/storage";
+import { getAccessToken, getCurrentUser } from "@/lib/storage";
 import { openSponsorshipInterests } from "@/lib/blankProfile";
 import { EMPTY_SOCIALS, type PlayerProfile } from "@/lib/types";
 
@@ -38,7 +38,11 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
     const viewingAsAdmin = isAdminPdga(currentAdminPdga);
     setAdminPdga(viewingAsAdmin ? currentAdminPdga : "");
     const adminQuery = viewingAsAdmin ? `&adminPdga=${encodeURIComponent(currentAdminPdga)}` : "";
-    void fetch(`/api/players?slug=${encodeURIComponent(slug)}${adminQuery}`, { signal: controller.signal })
+    const token = getAccessToken();
+    void fetch(`/api/players?slug=${encodeURIComponent(slug)}${adminQuery}`, {
+      signal: controller.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
       .then(async (response) => {
         if (!response.ok) {
           setBacklogPlayer(null);
@@ -64,7 +68,9 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
     );
   }
 
-  if (!player || (!player.hasProfile && !adminPdga)) {
+  const currentUser = getCurrentUser();
+  const isOwner = Boolean(player && currentUser && player.id === currentUser.id);
+  if (!player) {
     return (
       <div>
         {adminPdga && player ? (
@@ -74,7 +80,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           <h1 className="font-display text-3xl text-forest-dark">Profile not found</h1>
           <p className="mt-2 text-muted">That player is not in this demo directory.</p>
           <Link href="/players" className="mt-4 inline-block font-semibold text-forest">
-            Back to discover
+            Back to seeking sponsors
           </Link>
         </div>
       </div>
@@ -101,9 +107,13 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
               <p className="text-sm uppercase tracking-wide text-gold">{player.division}</p>
               <h1 className="font-display text-4xl text-forest-dark">{player.name}</h1>
               <p className="text-muted">{player.hometown}</p>
-              {adminPdga && player.hasProfile === false ? (
+              {player.hasProfile ? (
+                <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-neon">
+                  Seeking sponsors
+                </p>
+              ) : adminPdga || isOwner ? (
                 <p className="mt-1 font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
-                  No profile created
+                  {isOwner || (player.id && !player.id.startsWith("pdga-")) ? "Private profile" : "No profile created"}
                 </p>
               ) : null}
             </div>

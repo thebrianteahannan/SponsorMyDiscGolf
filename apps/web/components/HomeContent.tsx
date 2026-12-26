@@ -3,13 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import HeroDisc from "@/components/HeroDisc";
-import PlayerAvatar from "@/components/PlayerAvatar";
-import PlayerCard from "@/components/PlayerCard";
-import { sponsorScore } from "@/lib/sponsorScore";
+import FeaturedTicker from "@/components/FeaturedTicker";
 import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
-import { formatDate, interestLabel } from "@/lib/format";
-import type { PlayerProfile } from "@/lib/types";
+import type { FeaturedResponse } from "@/lib/featuredTypes";
+import FeaturedPlayerGroups from "@/components/FeaturedPlayerGroups";
 
 const sponsorTypes = [
   ["Discs", "Premium plastic and tour-series runs."],
@@ -20,16 +18,16 @@ const sponsorTypes = [
 
 export default function HomeContent() {
   useBrowserStorage();
-  const [featured, setFeatured] = useState<PlayerProfile[]>([]);
-  const spotlight = [...featured].sort((a, b) => sponsorScore(b).total - sponsorScore(a).total)[0];
+  const [featuredData, setFeaturedData] = useState<Pick<FeaturedResponse, "players" | "groups"> | null>(null);
 
   useEffect(() => {
-    void fetch("/api/players")
+    void fetch("/api/featured", { cache: "no-store" })
       .then(async (response) => {
-        const data = (await response.json()) as { players?: PlayerProfile[] };
-        setFeatured((data.players ?? []).filter((player) => player.featured));
+        if (!response.ok) throw new Error("Could not load featured players.");
+        const data = (await response.json()) as FeaturedResponse;
+        setFeaturedData({ players: data.players ?? [], groups: data.groups });
       })
-      .catch(() => setFeatured([]));
+      .catch(() => setFeaturedData(null));
   }, []);
 
   return (
@@ -67,66 +65,14 @@ export default function HomeContent() {
                 href="/players"
                 className="rounded-full border border-line px-5 py-3 text-center font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
               >
-                Discover players
+                Players seeking sponsors
               </Link>
             </div>
           </div>
 
           <div className="grid gap-5">
             <HeroDisc />
-            {spotlight ? (
-            <Link
-              href={`/players/${spotlight.slug}`}
-              className="rounded-2xl border border-neon/50 bg-card/95 p-5 shadow-[0_0_28px_rgba(61,255,110,0.18)]"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <p className="font-sport text-xs font-bold uppercase tracking-[0.16em] text-neon">
-                  Featured
-                </p>
-                <p className="font-sport text-xs font-bold uppercase tracking-[0.16em] text-gold">
-                  {spotlight.division}
-                </p>
-              </div>
-              <div className="mt-4 flex items-center gap-4">
-                <PlayerAvatar name={spotlight.name} photoUrl={spotlight.photoUrl} size="lg" />
-                <div>
-                  <h2 className="font-display text-3xl text-ink">{spotlight.name}</h2>
-                  <p className="text-sm text-muted">{spotlight.hometown}</p>
-                </div>
-              </div>
-              <div className="mt-5 grid grid-cols-3 gap-3">
-                <div className="rounded-xl border border-line bg-inset p-3">
-                  <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
-                    Sponsor
-                  </p>
-                  <p className="font-sport text-3xl font-bold text-neon">{sponsorScore(spotlight).total}</p>
-                </div>
-                <div className="rounded-xl border border-line bg-inset p-3">
-                  <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
-                    Rating
-                  </p>
-                  <p className="font-sport text-3xl font-bold text-ink">{spotlight.rating}</p>
-                </div>
-                <div className="rounded-xl border border-line bg-inset p-3">
-                  <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
-                    Events
-                  </p>
-                  <p className="font-sport text-3xl font-bold text-ink">
-                    {spotlight.tournamentsPlayedThisYear}
-                  </p>
-                </div>
-              </div>
-              {spotlight.upcomingTournaments[0] ? (
-                <p className="mt-4 text-sm text-muted">
-                  Next: {spotlight.upcomingTournaments[0].name} ·{" "}
-                  {formatDate(spotlight.upcomingTournaments[0].date)}
-                </p>
-              ) : null}
-              <p className="mt-3 font-sport text-sm font-bold uppercase tracking-[0.12em] text-neon">
-                View full profile
-              </p>
-            </Link>
-          ) : null}
+            {featuredData ? <FeaturedTicker data={featuredData} /> : null}
           </div>
         </div>
       </section>
@@ -154,17 +100,13 @@ export default function HomeContent() {
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-3xl text-ink">Featured players</h2>
-            <p className="mt-1 text-muted">Up-and-coming golfers ready for a closer look.</p>
+            <p className="mt-1 text-muted">This week&apos;s national top five pros and top five amateurs.</p>
           </div>
           <Link href="/featured" className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-neon">
             View all players
           </Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          {featured.slice(0, 4).map((player) => (
-            <PlayerCard key={player.slug} player={player} />
-          ))}
-        </div>
+        {featuredData ? <FeaturedPlayerGroups data={featuredData} /> : null}
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
@@ -179,13 +121,9 @@ export default function HomeContent() {
             </div>
           ))}
         </div>
-        {spotlight ? (
+        {featuredData && (featuredData.players.length > 0 || featuredData.groups?.pro.length || featuredData.groups?.amateur.length) ? (
           <p className="mt-4 text-sm text-muted">
-            {spotlight.sponsorshipInterests.length
-              ? `Players can mark current sponsors, including ${spotlight.sponsorshipInterests
-                  .map((interest) => interestLabel(interest))
-                  .join(", ")}.`
-              : "Players can mark which items already have a sponsor, so new sponsors can see what is still open."}
+            Players can mark which items already have a sponsor, so new sponsors can see what is still open.
           </p>
         ) : null}
       </section>

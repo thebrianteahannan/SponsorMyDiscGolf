@@ -15,9 +15,9 @@ export async function POST(request: Request) {
   }
 
   const saved = await publishProfile(
-    { ...profile, id: user.id, contactEmail: profile.contactEmail || user.email || "", isUserProfile: true, hasProfile: true },
+    { ...profile, id: user.id, contactEmail: profile.contactEmail || user.email || "", isUserProfile: true, hasProfile: profile.hasProfile === true },
     user.id,
   );
   if (!saved) return Response.json({ error: "Could not publish that profile." }, { status: 500 });
-  return Response.json({ ok: true, slug: saved.slug, profile: backlogToProfile(saved) });
+  return Response.json({ ok: true, slug: saved.slug, profile: { ...backlogToProfile(saved), id: user.id, contactEmail: saved.contactEmail || user.email || "" } });
 }

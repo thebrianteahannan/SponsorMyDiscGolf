@@ -11,7 +11,7 @@ import {
 import { ranksForSearch, type PlayerSort } from "@/lib/playerRank";
 import { requestQuickLoadStop, startQuickLoad } from "@/lib/quickLoad2026";
 import { readQuickLoadProgress } from "@/lib/quickLoadStore";
-import { EMPTY_FILTERS } from "@/lib/types";
+import { EMPTY_FILTERS, type PlayerProfile } from "@/lib/types";
 import { stateFromHometown, US_STATES } from "@/lib/usStates";
 
 function adminFrom(request: Request) {
@@ -48,9 +48,30 @@ async function searchEnrichPayload() {
 }
 
 export async function GET(request: Request) {
-  if (!adminFrom(request)) {
-    return Response.json({ error: "Admin access required." }, { status: 403 });
+  const response = await getPlayers(request);
+  if (adminFrom(request) || !response.ok) return response;
+  const data = (await response.json()) as {
+    players?: PlayerProfile[];
+    enrich?: unknown;
+    coverage?: Array<{ abbr: string; name: string; loaded: number }>;
+  };
+  delete data.enrich;
+  if (data.players) {
+    data.players = data.players
+      .filter((player) => player.hasProfile || player.id.startsWith("pdga-"))
+      .map((player) => ({
+        ...player,
+        contactEmail: "",
+        paymentMethods: undefined,
+      }));
   }
+  if (data.coverage) {
+    data.coverage = data.coverage.map(({ abbr, name, loaded }) => ({ abbr, name, loaded }));
+  }
+  return Response.json(data);
+}
+
+async function getPlayers(request: Request) {
   const url = new URL(request.url);
   const state = (url.searchParams.get("state") ?? "").toUpperCase();
   const query = (url.searchParams.get("q") ?? "").trim().toLowerCase();

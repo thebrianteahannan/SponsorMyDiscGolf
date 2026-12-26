@@ -22,6 +22,49 @@ function statusLabel(account: SocialFindAccount) {
   return "Needs review";
 }
 
+function normalizedName(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/\b(disc golf|discgolf|official|channel|vlogs?|dg)\b/gi, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function groupAccounts(accounts: SocialFindAccount[]) {
+  const matchedNames = new Map<string, Set<string>>();
+  for (const account of accounts) {
+    if (!account.pdgaNumber) continue;
+    for (const name of [account.playerName, account.displayName]) {
+      const key = normalizedName(name || "");
+      if (!key) continue;
+      const ids = matchedNames.get(key) ?? new Set<string>();
+      ids.add(account.pdgaNumber);
+      matchedNames.set(key, ids);
+    }
+  }
+
+  const groups = new Map<string, SocialFindAccount[]>();
+  for (const account of accounts) {
+    const name = normalizedName(account.displayName || "");
+    const matches = matchedNames.get(name);
+    let key: string;
+    if (account.pdgaNumber) {
+      key = `pdga:${account.pdgaNumber}`;
+    } else if (matches?.size === 1 && !account.note?.startsWith("Several PDGA players share this name")) {
+      key = `pdga:${[...matches][0]}`;
+    } else if (name) {
+      key = `name:${name}`;
+    } else {
+      key = `account:${account.id}`;
+    }
+    const group = groups.get(key);
+    if (group) group.push(account);
+    else groups.set(key, [account]);
+  }
+  return [...groups.entries()];
+}
+
 export default function AdminSocialFinds() {
   useBrowserStorage();
   const [user, setUser] = useState(() => getCurrentUser());
@@ -34,6 +77,7 @@ export default function AdminSocialFinds() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [visibleGroups, setVisibleGroups] = useState(50);
 
   useEffect(() => {
     void refreshCurrentUser().then(setUser);
@@ -68,6 +112,7 @@ export default function AdminSocialFinds() {
   }
 
   const accounts = [...catalog.accounts].sort((a, b) => b.followers - a.followers);
+  const groups = groupAccounts(accounts);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -103,50 +148,87 @@ export default function AdminSocialFinds() {
       </div>
       {catalog.message ? <p className="mt-3 text-sm text-neon">{catalog.message}</p> : null}
       {error ? <p className="mt-3 text-sm text-gold">{error}</p> : null}
-      {loading || catalog.running ? <DiscLoader message={catalog.message || "Loading social finds…"} /> : null}
+      {loading || (catalog.running && accounts.length === 0) ? (
+        <DiscLoader message={catalog.message || "Loading social finds…"} />
+      ) : null}
       <p className="mt-4 text-sm text-muted">
-        {accounts.length} {accounts.length === 1 ? "account" : "accounts"}
+        {groups.length} {groups.length === 1 ? "group" : "groups"} · {accounts.length} {accounts.length === 1 ? "account" : "accounts"}
       </p>
       <div className="mt-4 grid gap-3">
-        {accounts.map((account) => (
-          <article key={account.id} className="rounded-2xl border border-line bg-card p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="font-semibold text-forest-dark">{account.displayName || account.handle}</p>
-                <p className="mt-1 text-sm text-muted">
-                  {networkLabel(account.network)} · @{account.handle} · {account.followers.toLocaleString()} followers
-                </p>
-                <p className="mt-1 text-sm text-muted">{statusLabel(account)}</p>
-                {account.playerName ? (
-                  <p className="mt-1 text-sm text-ink">
-                    {account.playerName}
-                    {account.pdgaNumber ? ` · PDGA #${account.pdgaNumber}` : ""}
+        {groups.slice(0, visibleGroups).map(([key, group]) => {
+          const first = group.find((account) => account.pdgaNumber) ?? group[0];
+          const playerSlug = group.find((account) => account.playerSlug)?.playerSlug;
+          const sameStatus = group.every(
+            (account) => account.status === first.status && account.note === first.note,
+          );
+          return (
+            <article key={key} className="rounded-2xl border border-line bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-forest-dark">
+                    {first.playerName || first.displayName || first.handle}
                   </p>
-                ) : null}
-                {account.note ? <p className="mt-1 text-xs text-muted">{account.note}</p> : null}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={account.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
-                >
-                  Open social
-                </a>
-                {account.playerSlug ? (
+                  <p className="mt-1 text-sm font-semibold text-neon">
+                    {group.reduce((total, account) => total + (account.followers || 0), 0).toLocaleString()} total followers
+                  </p>
+                  {first.pdgaNumber ? (
+                    <p className="mt-1 text-sm text-ink">PDGA #{first.pdgaNumber}</p>
+                  ) : null}
+                  {sameStatus ? (
+                    <>
+                      <p className="mt-1 text-sm text-muted">{statusLabel(first)}</p>
+                      {first.note ? <p className="mt-1 text-xs text-muted">{first.note}</p> : null}
+                    </>
+                  ) : null}
+                </div>
+                {playerSlug ? (
                   <Link
-                    href={`/players/${account.playerSlug}`}
+                    href={`/players/${playerSlug}`}
                     className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
                   >
                     Open player
                   </Link>
                 ) : null}
               </div>
-            </div>
-          </article>
-        ))}
+              <ul className="mt-3 divide-y divide-line border-t border-line">
+                {group.map((account) => (
+                  <li key={account.id} className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0">
+                    <div className="min-w-0 break-words">
+                      <p className="text-sm text-muted">
+                        {networkLabel(account.network)} · @{account.handle} · {account.followers.toLocaleString()} followers
+                      </p>
+                      {!sameStatus ? (
+                        <>
+                          <p className="mt-1 text-sm text-muted">{statusLabel(account)}</p>
+                          {account.note ? <p className="mt-1 text-xs text-muted">{account.note}</p> : null}
+                        </>
+                      ) : null}
+                    </div>
+                    <a
+                      href={account.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Open ${networkLabel(account.network)} @${account.handle}`}
+                      className="rounded-full border border-line px-3 py-1 text-xs font-semibold uppercase tracking-wide text-forest"
+                    >
+                      Open social
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
       </div>
+      {groups.length > visibleGroups ? (
+        <button
+          type="button"
+          onClick={() => setVisibleGroups((count) => count + 50)}
+          className="mt-4 rounded-full border border-line px-4 py-2 text-sm font-semibold text-forest"
+        >
+          Show more ({groups.length - visibleGroups} remaining)
+        </button>
+      ) : null}
     </div>
   );
 }

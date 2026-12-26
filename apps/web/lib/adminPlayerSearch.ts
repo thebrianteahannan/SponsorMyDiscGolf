@@ -1,4 +1,5 @@
 import { backlogToProfile } from "@/lib/playerBacklog";
+import { featuredCategory } from "@/lib/featuredTypes";
 import { rowToBacklog, type PlayerRow } from "@/lib/playerMap";
 import { hometownParts, matchesFilters, type PlayerSort } from "@/lib/playerRank";
 import { sponsorScore, totalFollowers } from "@/lib/sponsorScore";
@@ -186,6 +187,23 @@ export function warmAdminPlayerSearch() {
       console.error("Could not refresh admin player search:", error);
     });
   }
+}
+
+export async function featuredFallbackPlayers() {
+  if (!cache.entries) await refresh();
+  const states = new Map<string, PlayerProfile[]>();
+  for (const entry of cache.entries!.values()) {
+    if (!entry.state) continue;
+    const category = featuredCategory(entry.profile.division);
+    if (!category) continue;
+    const key = `${entry.state}-${category}`;
+    const list = states.get(key) ?? [];
+    list.push(entry.profile);
+    list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+    if (list.length > 10) list.length = 10;
+    states.set(key, list);
+  }
+  return [...states.values()].flat();
 }
 
 export function adminSearchNeedle(query: string) {

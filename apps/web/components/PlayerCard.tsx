@@ -21,11 +21,6 @@ export default function PlayerCard({ player, rank }: { player: PlayerProfile; ra
               ) : null}
               <h3 className="font-display text-xl text-ink">{player.name}</h3>
               <p className="text-sm text-muted">{player.hometown}</p>
-              {player.hasProfile === false ? (
-                <p className="mt-1 font-sport text-[10px] font-bold uppercase tracking-[0.14em] text-gold">
-                  No profile created
-                </p>
-              ) : null}
             </div>
             <div className="text-right">
               <SponsorScoreBadge player={player} />

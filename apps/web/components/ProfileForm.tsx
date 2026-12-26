@@ -8,6 +8,7 @@ import PdgaNumberField from "@/components/PdgaNumberField";
 import PdgaResultSections, { addEmptyTournament, PdgaStatsCard } from "@/components/PdgaResultSections";
 import ProfilePaymentMethods from "@/components/ProfilePaymentMethods";
 import PhotoPreview from "@/components/PhotoPreview";
+import ProfileVisibility from "@/components/ProfileVisibility";
 import SocialDiscovery from "@/components/SocialDiscovery";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
@@ -35,6 +36,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     const base = existing ?? blankProfile();
     return {
       ...base,
+      hasProfile: Boolean(existing?.hasProfile),
       paymentMethods: normalizePaymentMethods(base.paymentMethods),
       sponsorshipInterests: normalizeSponsorshipInterests(base.sponsorshipInterests, base.division),
     };
@@ -277,6 +279,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       </p>
 
       <div className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
+        <ProfileVisibility checked={Boolean(profile.hasProfile)} onChange={(checked) => update("hasProfile", checked)} />
         <PdgaNumberField
           value={profile.pdgaNumber}
           pdgaLoaded={pdgaLoaded}

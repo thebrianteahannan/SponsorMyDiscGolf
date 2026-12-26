@@ -18,6 +18,16 @@ export async function supabaseRest<T>(path: string, init: RequestInit = {}) {
     const message = typeof data === "object" && data && "message" in data ? String((data as { message?: string }).message) : text;
     throw new Error(message || `Supabase request failed (${response.status}).`);
   }
+  if (
+    init.method &&
+    init.method.toUpperCase() !== "GET" &&
+    (path.startsWith("/rest/v1/players?") || path === "/rest/v1/players")
+  ) {
+    const shared = globalThis as typeof globalThis & {
+      __updateAdminPlayerSearch?: (body: unknown) => void;
+    };
+    shared.__updateAdminPlayerSearch?.(init.method.toUpperCase() === "POST" ? init.body : null);
+  }
   return data;
 }
 

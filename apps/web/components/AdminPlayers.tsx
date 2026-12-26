@@ -120,7 +120,7 @@ export default function AdminPlayers() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearchQuery(filters.query), 250);
+    const timer = window.setTimeout(() => setSearchQuery(filters.query), 100);
     return () => window.clearTimeout(timer);
   }, [filters.query]);
 

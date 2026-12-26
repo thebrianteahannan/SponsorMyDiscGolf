@@ -1,4 +1,5 @@
 import { isAdminPdga } from "@/lib/admin";
+import { adminSearchNeedle, searchAdminPlayers, warmAdminPlayerSearch } from "@/lib/adminPlayerSearch";
 import { enrichOnePlayer, getEnrichStatus, startBacklogEnrichment } from "@/lib/enrichBacklog";
 import {
   backlogToProfile,
@@ -33,6 +34,19 @@ async function enrichPayload() {
   return enrich;
 }
 
+let searchStatusCache: { at: number; value: Awaited<ReturnType<typeof enrichPayload>> } | null = null;
+
+async function searchEnrichPayload() {
+  const current = getEnrichStatus();
+  if (!current.running && current.message) return current;
+  if (!current.running && searchStatusCache && Date.now() - searchStatusCache.at < 15000) {
+    return searchStatusCache.value;
+  }
+  const value = await enrichPayload();
+  if (!current.running) searchStatusCache = { at: Date.now(), value };
+  return value;
+}
+
 export async function GET(request: Request) {
   if (!adminFrom(request)) {
     return Response.json({ error: "Admin access required." }, { status: 403 });
@@ -41,8 +55,23 @@ export async function GET(request: Request) {
   const state = (url.searchParams.get("state") ?? "").toUpperCase();
   const query = (url.searchParams.get("q") ?? "").trim().toLowerCase();
   if (query) {
-    const matched = await listBacklogPlayersForState(state, query);
     const sort = (url.searchParams.get("sort") ?? "ranking") as PlayerSort;
+    if (adminSearchNeedle(query)) {
+      const result = await searchAdminPlayers(
+        state,
+        query,
+        {
+          ...EMPTY_FILTERS,
+          state,
+          city: url.searchParams.get("city") ?? "",
+          division: url.searchParams.get("division") ?? "",
+          minTournaments: url.searchParams.get("minTournaments") ?? "",
+        },
+        sort,
+      );
+      return Response.json({ ...result, enrich: await searchEnrichPayload() });
+    }
+    const matched = await listBacklogPlayersForState(state, query);
     const ranks = await ranksForSearch(
       matched,
       {
@@ -63,6 +92,7 @@ export async function GET(request: Request) {
     });
     return Response.json({ players, enrich: await enrichPayload() });
   }
+  warmAdminPlayerSearch();
   const coverageRows = await listCoveragePlayers();
   const coverage = US_STATES.map((item) => {
     const loadedPlayers = coverageRows.filter((player) => stateFromHometown(player.hometown ?? "") === item.abbr);

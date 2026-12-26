@@ -5,7 +5,7 @@ import { US_STATES } from "@/lib/usStates";
 
 export type PlayerSort = "ranking" | "rating" | "followers";
 
-function hometownParts(hometown: string) {
+export function hometownParts(hometown: string) {
   const parts = hometown.trim().split(",").map((part) => part.trim()).filter(Boolean);
   const stateFrom = (value: string) => {
     const match = US_STATES.find(
@@ -32,7 +32,7 @@ function sortPlayers(players: PlayerProfile[], sortBy: PlayerSort) {
   return ranked;
 }
 
-function matchesFilters(player: PlayerProfile, filters: PlayerFilters) {
+export function matchesFilters(player: PlayerProfile, filters: PlayerFilters) {
   const location = filters.location.trim().toLowerCase();
   const city = filters.city.trim().toLowerCase();
   const state = filters.state.trim().toUpperCase();

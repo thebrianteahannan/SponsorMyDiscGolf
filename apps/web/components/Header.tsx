@@ -10,9 +10,9 @@ import type { UserAccount } from "@/lib/types";
 
 const links = [
   { href: "/", label: "Home" },
-  { href: "/players", label: "Seeking Sponsors" },
-  { href: "/featured", label: "Featured" },
-  { href: "/admin", label: "Players" },
+  { href: "/players", label: "Players Seeking Sponsors" },
+  { href: "/featured", label: "Featured Players" },
+  { href: "/admin", label: "All Players" },
   { href: "/tournaments", label: "Tournaments" },
 ];
 
@@ -42,8 +42,8 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-desk/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 text-ink">
+      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 whitespace-nowrap text-ink">
           <span className="flex h-9 w-9 items-center justify-center rounded-md border border-neon bg-inset font-sport text-sm font-bold text-neon">
             SD
           </span>
@@ -52,7 +52,7 @@ export default function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 xl:flex">
+        <nav className="hidden max-w-full flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap xl:flex">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -72,7 +72,7 @@ export default function Header() {
                   pathname === "/admin/socials" ? "text-neon" : "text-muted hover:text-neon"
                 }`}
               >
-                Socials
+                Player&apos;s Socials
               </Link>
               <Link
                 href="/admin/verification"
@@ -80,7 +80,7 @@ export default function Header() {
                   pathname === "/admin/verification" ? "text-neon" : "text-muted hover:text-neon"
                 }`}
               >
-                Payment review
+                Payment Review
               </Link>
             </>
           ) : null}
@@ -99,7 +99,7 @@ export default function Header() {
                 onClick={handleLogout}
                 className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-muted hover:text-neon"
               >
-                Log out
+                Log Out
               </button>
             </>
           ) : (
@@ -153,14 +153,14 @@ export default function Header() {
                   className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
                   onClick={() => setOpen(false)}
                 >
-                  Socials
+                  Player&apos;s Socials
                 </Link>
                 <Link
                   href="/admin/verification"
                   className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
                   onClick={() => setOpen(false)}
                 >
-                  Payment review
+                  Payment Review
                 </Link>
               </>
             ) : null}
@@ -178,7 +178,7 @@ export default function Header() {
                   onClick={handleLogout}
                   className="text-left font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
                 >
-                  Log out
+                  Log Out
                 </button>
               </>
             ) : (

@@ -27,7 +27,7 @@ export default function PaymentMethodsFields({
     >
       <h2 className="font-display text-2xl text-forest-dark">Receive payments</h2>
       <p className="text-sm text-muted">
-        Add the accounts sponsors can use to send you money. New or changed payment methods appear on your public profile after an administrator approves them.
+        Add the accounts sponsors can use to send you money. After an administrator approves them, these details will be visible to anyone who visits your public profile. For Zelle, consider using a separate email address to keep your personal email or phone number private.
       </p>
       {PAYMENT_METHODS.map((method) => {
         const prefix = paymentPrefix(method);

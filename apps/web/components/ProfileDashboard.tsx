@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import AccountSecurity from "@/components/AccountSecurity";
+import SpinDyeCollection from "@/components/SpinDyeCollection";
 import { securityRequest } from "@/lib/securityClient";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
@@ -82,6 +83,9 @@ export default function ProfileDashboard() {
           <ProfileTournamentPlan key={user.id} player={user.profile} isOwner showScheduled={false} />
         </div>
       ) : null}
+      <div className="pb-10">
+        <SpinDyeCollection key={`spin-dyes-${user.id}`} />
+      </div>
     </div>
   );
 }

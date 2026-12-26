@@ -1,7 +1,7 @@
 import { Resolver } from "node:dns/promises";
 import type { BacklogPlayer } from "@/lib/playerBacklog";
 import { normalizePaymentMethods, paymentLabel } from "@/lib/payments";
-import { listRecords, type Audit, type Claim, type Report } from "@/lib/securityStore";
+import { isAdminUser, listRecords, type Audit, type Claim, type Report } from "@/lib/securityStore";
 import { supabaseRest } from "@/lib/supabaseRest";
 import { PAYMENT_METHODS, type PaymentMethods } from "@/lib/types";
 
@@ -77,6 +77,8 @@ function nameMatch(value: string, name: string): "strong" | "partial" | "none" {
       first + last[0],
     ];
     if (full.some((candidate) => candidate.length >= 4 && text.includes(candidate))) return "strong";
+    // First initial, middle initial, and last name, such as bthannan for Brian Hannan.
+    if (last.length >= 3 && text.startsWith(first[0]) && text.slice(2).replace(/\d+$/, "") === last) return "strong";
   } else if (first.length >= 4 && text.includes(first)) {
     return "strong";
   }
@@ -297,9 +299,7 @@ export async function checkPayment(
   }
 
   const ageHours = (Date.parse(pending.requestedAt) - Date.parse(claim.createdAt)) / 3600000;
-  if (ageHours < 24) {
-    add("warning", "New account", "Payment details were submitted within the first 24 hours after this account was created.", -8);
-  } else if (ageHours >= 24 * 14) {
+  if (ageHours >= 24 * 14) {
     add("pass", "Account age", `The account was ${Math.floor(ageHours / 24)} days old when these payment details were submitted.`, 5);
   }
 
@@ -331,7 +331,8 @@ export async function checkPayment(
   }
 
   const similarAccounts = context.claims.filter((other) =>
-    other.userId !== claim.userId && other.pdgaNumber !== claim.pdgaNumber && canonicalEmail(other.email) === canonicalEmail(email),
+    other.userId !== claim.userId && other.pdgaNumber !== claim.pdgaNumber && canonicalEmail(other.email) === canonicalEmail(email) &&
+    !(isAdminUser(claim.userId) && isAdminUser(other.userId)),
   );
   if (similarAccounts.length) {
     add("warning", "Related account emails", `The same email inbox appears to be used by PDGA ${similarAccounts.map((other) => other.pdgaNumber).join(", ")}.`, -10);

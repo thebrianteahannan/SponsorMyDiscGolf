@@ -76,7 +76,6 @@ export function useProfileSocialSearch(
         if (canFill) autoFilledSocials.current[candidate.network] = candidate.url;
         return {
           ...current,
-          photoUrl: current.photoUrl || candidate.photoUrl || "",
           socials: canFill ? { ...current.socials, [candidate.network]: candidate.url } : current.socials,
           socialFollowers:
             canFill && candidate.network !== "website"

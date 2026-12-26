@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  DISC_RADIUS,
   STAMP_HEIGHT,
   STAMP_RADIUS,
   createDiscGeometry,
@@ -23,6 +24,9 @@ const FLIGHT_SECONDS = 5.5;
 const DROP_SECONDS = 0.55;
 const HOLD_SECONDS = 1.8;
 const CYCLE_SECONDS = START_SECONDS + FLIGHT_SECONDS + DROP_SECONDS + HOLD_SECONDS;
+const DISC_SCALE = (0.11 * BASKET_SCALE) / DISC_RADIUS;
+const LANDING_X = BASKET_X - 0.12 * BASKET_SCALE;
+const LANDING_Z = BASKET_Z - 0.115 * BASKET_SCALE;
 
 function flightCurve() {
   return new THREE.CatmullRomCurve3([
@@ -31,7 +35,7 @@ function flightCurve() {
     new THREE.Vector3(2.4, 9.4, 28),
     new THREE.Vector3(1.1, 8.2, 42),
     new THREE.Vector3(-0.6, 6.2, 54),
-    new THREE.Vector3(BASKET_X - 0.2, 0.98 * BASKET_SCALE, BASKET_Z - 0.45),
+    new THREE.Vector3(LANDING_X, 0.98 * BASKET_SCALE, LANDING_Z),
   ]);
 }
 
@@ -77,7 +81,7 @@ export function mountHoleFlight(canvas: HTMLCanvasElement): HoleFlightHandle | n
 
   const disc = new THREE.Group();
   const spinner = new THREE.Group();
-  disc.scale.setScalar(0.095);
+  disc.scale.setScalar(DISC_SCALE);
   disc.add(spinner);
   const plateMaterial = createPlateMaterial("champion");
   const rimMaterial = createRimMaterial("champion");
@@ -116,13 +120,17 @@ export function mountHoleFlight(canvas: HTMLCanvasElement): HoleFlightHandle | n
   const cameraGoal = new THREE.Vector3();
   const lookGoal = new THREE.Vector3();
   const tangent = new THREE.Vector3();
-  const finishCamera = new THREE.Vector3(BASKET_X + 3.4, 8.5, BASKET_Z - 14);
-  const finishLook = new THREE.Vector3(BASKET_X, 3.2, BASKET_Z - 0.5);
+  const finishLook = new THREE.Vector3(BASKET_X, 0.68 * BASKET_SCALE, BASKET_Z);
+  const finishCamera = new THREE.Vector3(BASKET_X + 3.4, 12.5, BASKET_Z - 12);
   const wideCamera = new THREE.Vector3();
   const wideLook = new THREE.Vector3(0, 0, 27);
   let baseFov = 48;
   const impact = curve.getPoint(1);
-  const resting = new THREE.Vector3(BASKET_X, 0.7 * BASKET_SCALE, BASKET_Z - 0.25);
+  const resting = new THREE.Vector3(
+    LANDING_X,
+    0.54 * BASKET_SCALE + 0.64 * 1.002 * DISC_SCALE,
+    LANDING_Z,
+  );
   let elapsed = reduceMotion ? START_SECONDS + FLIGHT_SECONDS * 0.46 : 0;
   let frame = 0;
   let last = performance.now();
@@ -140,9 +148,9 @@ export function mountHoleFlight(canvas: HTMLCanvasElement): HoleFlightHandle | n
     disc.rotation.z = -0.1 + Math.sin(flight * Math.PI) * 0.05;
     if (drop > 0) {
       disc.position.lerpVectors(impact, resting, drop * drop);
-      disc.rotation.x = THREE.MathUtils.lerp(disc.rotation.x, 0.12, drop);
-      disc.rotation.y = THREE.MathUtils.lerp(disc.rotation.y, 0, drop);
-      disc.rotation.z = THREE.MathUtils.lerp(disc.rotation.z, -0.18, drop);
+      const level = THREE.MathUtils.smoothstep(drop, 0, 0.85);
+      disc.rotation.x = THREE.MathUtils.lerp(disc.rotation.x, 0, level);
+      disc.rotation.z = THREE.MathUtils.lerp(disc.rotation.z, 0, level);
     }
     spinner.rotation.y = spin;
   };
@@ -168,9 +176,14 @@ export function mountHoleFlight(canvas: HTMLCanvasElement): HoleFlightHandle | n
       START_SECONDS + FLIGHT_SECONDS,
       CYCLE_SECONDS,
     );
+    const closeUp = 1 - THREE.MathUtils.smoothstep(flight, 0.03, 0.45);
+    const cameraOffset = disc.position.clone().sub(cameraGoal).multiplyScalar(closeUp * (1 - DISC_SCALE / 0.095));
+    cameraGoal.add(cameraOffset);
+    lookGoal.add(cameraOffset);
+
     cameraGoal.x -= settle * 1.2;
-    cameraGoal.y -= settle * 0.6;
-    cameraGoal.z += settle * 1.5;
+    cameraGoal.y += settle * 0.3;
+    cameraGoal.z += settle * 0.8;
 
     baseFov = THREE.MathUtils.lerp(
       THREE.MathUtils.lerp(48, 55, reveal),

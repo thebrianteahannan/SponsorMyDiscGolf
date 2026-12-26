@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
+import ProfileTournamentPlan from "@/components/ProfileTournamentPlan";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { getCurrentUser, getInquiriesForPlayer, refreshCurrentUser } from "@/lib/storage";
 import type { ContactInquiry, UserAccount } from "@/lib/types";
@@ -52,6 +53,10 @@ export default function ProfileDashboard() {
     <div>
       <MessageInbox inquiries={inquiries} userId={user.id} />
       <ProfileForm key={user.id} existing={user.profile} />
+      <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
+        <p className="mb-4 text-sm text-muted">Changes to your tournament plan save automatically.</p>
+        <ProfileTournamentPlan key={user.id} player={user.profile} isOwner showScheduled={false} />
+      </div>
     </div>
   );
 }

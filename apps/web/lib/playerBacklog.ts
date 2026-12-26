@@ -8,6 +8,7 @@ import {
 } from "@/lib/types";
 import type { PdgaLookup } from "@/lib/importPdga";
 import { backlogToRow, rowToBacklog, type PlayerRow } from "@/lib/playerMap";
+import { preferredPhoto, safePlayerPhoto, type PhotoChoice } from "@/lib/playerPhoto";
 import { getAuthEmailByUserId } from "@/lib/supabaseAuth";
 import { supabaseRest } from "@/lib/supabaseRest";
 import { stateByAbbr, stateFromHometown } from "@/lib/usStates";
@@ -25,6 +26,7 @@ export type BacklogPlayer = PdgaLookup & {
   paymentMethods?: PlayerProfile["paymentMethods"];
   featured?: boolean;
   userId?: string;
+  photoChoice?: PhotoChoice | null;
 };
 
 function keptContactEmail(incoming?: string, current?: string) {
@@ -146,6 +148,8 @@ type StateListRow = {
   division: string | null;
   bio: string | null;
   photoUrl: string | null;
+  photoChoice?: PhotoChoice | null;
+  user_id?: string | null;
   tournamentsPlayedThisYear: string | null;
   upcomingTournaments: BacklogPlayer["upcomingTournaments"] | null;
   pastTournaments: BacklogPlayer["pastTournaments"] | null;
@@ -154,7 +158,7 @@ type StateListRow = {
 };
 
 const STATE_LIST_SELECT =
-  "pdga_number,slug,has_profile,socials_searched,name:data->>name,hometown:data->>hometown,rating:data->>rating,highestRating:data->>highestRating,division:data->>division,bio:data->>bio,photoUrl:data->>photoUrl,tournamentsPlayedThisYear:data->>tournamentsPlayedThisYear,upcomingTournaments:data->upcomingTournaments,pastTournaments:data->pastTournaments,socials:data->socials,socialFollowers:data->socialFollowers";
+  "pdga_number,slug,has_profile,socials_searched,name:data->>name,hometown:data->>hometown,rating:data->>rating,highestRating:data->>highestRating,division:data->>division,bio:data->>bio,photoUrl:data->>photoUrl,photoChoice:data->photoChoice,user_id,tournamentsPlayedThisYear:data->>tournamentsPlayedThisYear,upcomingTournaments:data->upcomingTournaments,pastTournaments:data->pastTournaments,socials:data->socials,socialFollowers:data->socialFollowers";
 
 function stateListPlayer(row: StateListRow): BacklogPlayer {
   return {
@@ -166,7 +170,8 @@ function stateListPlayer(row: StateListRow): BacklogPlayer {
     highestRating: Number(row.highestRating) || undefined,
     division: (row.division ?? "") as BacklogPlayer["division"],
     bio: row.bio ?? "",
-    photoUrl: row.photoUrl ?? "",
+    photoUrl: safePlayerPhoto({ photoUrl: row.photoUrl, photoChoice: row.photoChoice, userId: row.user_id, socials: row.socials }),
+    photoChoice: row.photoChoice,
     tournamentsPlayedThisYear: Number(row.tournamentsPlayedThisYear) || 0,
     upcomingTournaments: row.upcomingTournaments ?? [],
     pastTournaments: row.pastTournaments ?? [],
@@ -328,7 +333,8 @@ export async function saveBacklogPlayer(
     name,
     hometown: incoming.hometown ?? current?.hometown ?? "",
     contactEmail: keptContactEmail(incoming.contactEmail, current?.contactEmail),
-    photoUrl: incoming.photoUrl ?? current?.photoUrl,
+    photoUrl: preferredPhoto(incoming.photoUrl, current?.photoUrl),
+    photoChoice: current?.photoChoice,
     bio: incoming.bio ?? current?.bio,
     rating: incoming.rating ?? current?.rating ?? 0,
     highestRating: incoming.highestRating ?? current?.highestRating,
@@ -365,7 +371,8 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
     id: player.userId || `pdga-${player.pdgaNumber}`,
     slug: player.slug,
     name: player.name,
-    photoUrl: player.photoUrl ?? "",
+    photoUrl: safePlayerPhoto({ ...player, userId: player.userId || player.photoChoice?.confirmedBy }),
+    photoChoice: player.photoChoice ?? null,
     hometown: player.hometown,
     bio: player.bio ?? "",
     pdgaNumber: player.pdgaNumber,
@@ -396,7 +403,9 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
 export async function publishProfile(profile: PlayerProfile, userId?: string) {
   const number = profile.pdgaNumber.replace(/\D/g, "");
   if (!number) return null;
-  await saveBacklogPlayer(number, profile, Boolean(profile.ratingHistory?.length || profile.pastTournaments?.length));
+  const { resolvePublishedPhoto } = await import("@/lib/publishPhoto");
+  const photo = await resolvePublishedPhoto(profile, await getBacklogPlayer(number), userId);
+  await saveBacklogPlayer(number, { ...profile, photoUrl: photo.photoUrl }, Boolean(profile.ratingHistory?.length || profile.pastTournaments?.length));
   const current = await getBacklogPlayer(number);
   if (!current) return null;
   const saved: BacklogPlayer = {
@@ -405,7 +414,8 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
     name: profile.name || current.name,
     hometown: profile.hometown || current.hometown,
     bio: profile.bio || current.bio,
-    photoUrl: profile.photoUrl || current.photoUrl,
+    photoUrl: photo.photoUrl,
+    photoChoice: photo.photoChoice,
     contactEmail: keptContactEmail(profile.contactEmail, current.contactEmail),
     socials: profile.socials,
     socialFollowers: profile.socialFollowers,

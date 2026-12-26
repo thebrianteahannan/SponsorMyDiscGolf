@@ -1,4 +1,5 @@
 import type { BacklogPlayer } from "@/lib/playerBacklog";
+import { safePlayerPhoto } from "@/lib/playerPhoto";
 
 export type PlayerRow = {
   pdga_number: string;
@@ -13,6 +14,7 @@ export type PlayerRow = {
 };
 
 export function rowToBacklog(row: PlayerRow): BacklogPlayer {
+  const userId = row.user_id ?? row.data.userId;
   return {
     ...row.data,
     pdgaNumber: row.pdga_number,
@@ -20,22 +22,24 @@ export function rowToBacklog(row: PlayerRow): BacklogPlayer {
     complete: row.complete,
     hasProfile: row.has_profile,
     socialsSearched: row.socials_searched,
-    userId: row.user_id ?? row.data.userId,
+    userId,
+    photoUrl: safePlayerPhoto({ ...row.data, userId }),
     contactEmail: row.email || row.data.contactEmail,
     updatedAt: row.updated_at,
   };
 }
 
 export function backlogToRow(player: BacklogPlayer, userId?: string | null): PlayerRow {
+  const owner = userId ?? null;
   return {
     pdga_number: player.pdgaNumber,
     slug: player.slug,
-    user_id: userId ?? null,
+    user_id: owner,
     email: player.contactEmail || null,
     has_profile: Boolean(player.hasProfile),
     complete: Boolean(player.complete),
     socials_searched: Boolean(player.socialsSearched),
-    data: player,
+    data: { ...player, photoUrl: safePlayerPhoto({ ...player, userId: owner ?? player.userId }) },
     updated_at: player.updatedAt || new Date().toISOString(),
   };
 }

@@ -3,7 +3,7 @@ import { createBarkTexture, createPadTexture, createTurfTexture } from "./holeTe
 
 export const BASKET_X = -1.6;
 export const BASKET_Z = 64;
-export const BASKET_SCALE = 4.2;
+export const BASKET_SCALE = 6;
 
 export type HoleCourse = {
   group: THREE.Group;

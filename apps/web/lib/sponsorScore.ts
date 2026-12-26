@@ -29,16 +29,41 @@ function skillScore(player: PlayerProfile) {
   return clamp(((peak - 820) / 230) * 30, 0, 30);
 }
 
+function careerStats(player: PlayerProfile) {
+  let events = 0;
+  let wins = 0;
+  for (const text of [...(player.accomplishments ?? []), player.bio ?? ""]) {
+    for (const match of text.matchAll(/\b(\d[\d,]*)\s+career\s+(?:PDGA\s+)?(events?|wins?)\b/gi)) {
+      const value = Number(match[1].replace(/,/g, ""));
+      if (match[2].toLowerCase().startsWith("event")) events = Math.max(events, value);
+      else wins = Math.max(wins, value);
+    }
+  }
+  return {
+    events: Math.max(events, player.pastTournaments?.length ?? 0, player.tournamentsPlayedThisYear || 0),
+    wins,
+  };
+}
+
 function activityScore(player: PlayerProfile) {
-  const events = clamp(player.tournamentsPlayedThisYear || 0, 0, 30) / 30 * 18;
-  const upcoming = clamp(player.upcomingTournaments.length, 0, 5) / 5 * 7;
-  return events + upcoming;
+  const year = player.tournamentsPlayedThisYear || 0;
+  const upcoming = player.upcomingTournaments.length;
+  const career = careerStats(player);
+  const currentSeason = clamp(year, 0, 30) / 30 * 18 + clamp(upcoming, 0, 5) / 5 * 7;
+  const withCareer =
+    clamp(year, 0, 20) / 20 * 12 +
+    clamp(career.events, 0, 100) / 100 * 10 +
+    clamp(upcoming, 0, 3);
+  return Math.max(currentSeason, withCareer);
 }
 
 function reachScore(player: PlayerProfile) {
   const followers = totalFollowers(player);
   if (followers > 0) {
-    return clamp((Math.log10(followers + 1) / Math.log10(250000)) * 30, 0, 30);
+    const unknown = (["instagram", "youtube", "tiktok", "facebook"] as const).filter(
+      (network) => player.socials[network]?.trim() && !(player.socialFollowers?.[network] ?? 0),
+    ).length;
+    return clamp((Math.log10(followers + 1) / Math.log10(250000)) * 30 + unknown * 3, 0, 30);
   }
   return clamp(socialCount(player) * 3, 0, 12);
 }
@@ -52,14 +77,19 @@ function marketabilityScore(player: PlayerProfile) {
     (player.bio.trim().length >= 80 ? 2 : 0) +
     (player.socials.website.trim() ? 2 : 0) +
     clamp(player.accomplishments.length, 0, 4) +
-    (wins ? 2 : 0)
+    (wins || careerStats(player).wins ? 2 : 0)
   );
 }
 
-function scoreLabel(total: number) {
-  if (total >= 85) return "Elite";
-  if (total >= 70) return "Strong";
-  if (total >= 55) return "Promising";
+function scoreLabel(total: number, player: PlayerProfile) {
+  const peak = Math.max(player.rating || 0, player.highestRating || 0);
+  const career = careerStats(player);
+  if (total >= 80 || (peak >= 1030 && totalFollowers(player) >= 100000)) return "Elite";
+  if (total >= 60) return "Strong";
+  if (career.events >= 50 || career.wins >= 5 || peak >= 1000) return "Established";
+  if (total >= 35) return "Promising";
+  if (peak >= 900) return "Competitive";
+  if (!peak && !career.events && !socialCount(player)) return "Limited data";
   return "Developing";
 }
 
@@ -76,7 +106,7 @@ export function sponsorScore(player: PlayerProfile): SponsorScore {
     reach: Math.round(reach),
     marketability: Math.round(marketability),
     followers: totalFollowers(player),
-    label: scoreLabel(total),
+    label: scoreLabel(total, player),
   };
 }
 
@@ -103,7 +133,7 @@ export function sponsorScoreNotes(player: PlayerProfile) {
 
   return {
     skill: peak ? `Based on a ${peak} ${player.highestRating && player.highestRating > player.rating ? "career-high" : "PDGA"} rating.` : "No PDGA rating yet.",
-    activity: `${plural(events, "tournament")} this year and ${plural(upcoming, "upcoming event")}.`,
+    activity: `${plural(events, "tournament")} this year, ${plural(careerStats(player).events, "career event")}, and ${plural(upcoming, "upcoming event")}.`,
     reach: followers
       ? `${formatFollowers(followers)} followers across social accounts.`
       : socials
@@ -147,16 +177,16 @@ export function sponsorScoreTips(player: PlayerProfile) {
         : `Playing rated rounds that raise your rating improves this. It is based on ${peak || "no rating yet"}.`,
     ],
     activity: [
-      "Activity is worth up to 25 points: 18 from tournaments this year and 7 from upcoming events.",
+      "Activity is worth up to 25 points, based on tournaments this year, career events, and upcoming events.",
       events >= 30
         ? "30 events this year already fill the tournament part."
-        : `Play more tournaments this year. You have ${events}; 30 fills that part.`,
+        : `Play more tournaments this year. You have ${events}.`,
       upcoming >= 5
         ? "Five upcoming events already fill that part."
-        : `Add upcoming tournaments. You have ${upcoming}; 5 fills that part.`,
+        : `Add upcoming tournaments. You have ${upcoming}.`,
     ],
     reach: [
-      "Reach uses followers on Facebook, Instagram, YouTube, and TikTok, up to 30 points.",
+      "Reach uses followers on Facebook, Instagram, YouTube, and TikTok, up to 30 points. Listed accounts without follower counts also add credit.",
       followers >= 250000
         ? "About 250,000 followers already fills this category."
         : `You have ${formatFollowers(followers)} followers. Growing that total raises this score.`,

@@ -100,9 +100,6 @@ export async function searchAndSaveSocials(
   const current = keepExisting ? await getBacklogPlayer(pdgaNumber) : null;
   const merged = keepExisting && current ? mergeSavedSocials(current, socials, followers) : { socials, followers };
   await savePlayerSocials(pdgaNumber, merged.socials, merged.followers);
-  if (result.photoUrl && !(keepExisting && current?.photoUrl)) {
-    await saveBacklogPlayer(pdgaNumber, { photoUrl: result.photoUrl }, false);
-  }
   return merged;
 }
 

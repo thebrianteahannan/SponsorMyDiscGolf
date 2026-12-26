@@ -1,4 +1,7 @@
+import type { PlayerProfile } from "@/lib/types";
+
 export type FeaturedPlayer = {
+  profile?: PlayerProfile;
   pdgaNumber: string;
   slug: string;
   name: string;

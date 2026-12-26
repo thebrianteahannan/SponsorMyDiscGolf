@@ -14,7 +14,8 @@ import AdminProfileSocials from "@/components/AdminProfileSocials";
 import AdminSocialsUpdate from "@/components/AdminSocialsUpdate";
 import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
-import { formatDate, formatFollowers, interestLabel } from "@/lib/format";
+import { formatFollowers, interestLabel } from "@/lib/format";
+import ProfileTournamentPlan from "@/components/ProfileTournamentPlan";
 import { filledPaymentMethods, paymentHref, paymentLabel, paymentPublicId } from "@/lib/payments";
 import { sponsorScore } from "@/lib/sponsorScore";
 import { isAdminPdga } from "@/lib/admin";
@@ -159,22 +160,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
           />
         </Section>
 
-        <Section title="Upcoming tournaments">
-          {player.upcomingTournaments.length ? (
-            <ul className="space-y-3">
-              {player.upcomingTournaments.map((event) => (
-                <li key={`${event.name}-${event.date}`} className="rounded-xl bg-inset px-4 py-3">
-                  <p className="font-semibold">{event.name}</p>
-                  <p className="text-sm text-muted">
-                    {formatDate(event.date)} · {event.location}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted">No upcoming events listed.</p>
-          )}
-        </Section>
+        <ProfileTournamentPlan key={player.slug} player={player} isOwner={isOwner} />
 
         <Section title="Tournaments played this year">
           <PastTournamentList

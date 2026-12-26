@@ -16,7 +16,7 @@ export default function SponsorScoreBadge({
     <div className="text-right">
       <p className={`font-sport font-bold text-neon ${valueClass}`}>{score.total}</p>
       <p className="font-sport text-xs font-bold uppercase tracking-[0.14em] text-gold">
-        Sponsor · {score.label}
+        {score.label}
       </p>
     </div>
   );

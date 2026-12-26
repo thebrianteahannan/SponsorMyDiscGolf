@@ -8,6 +8,7 @@ import {
   type BacklogPlayer,
 } from "@/lib/playerBacklog";
 import { blankProfile } from "@/lib/blankProfile";
+import { isPdgaPhoto } from "@/lib/playerPhoto";
 import type { Division } from "@/lib/types";
 
 async function privileged(request: Request, player: BacklogPlayer, admin: boolean) {
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
               slug,
               name: found.name,
               hometown: found.hometown,
-              photoUrl: found.photoUrl,
+              photoUrl: isPdgaPhoto(found.photoUrl) ? found.photoUrl : "",
               pdgaNumber: found.pdgaNumber,
               rating: found.rating,
               highestRating: found.rating,

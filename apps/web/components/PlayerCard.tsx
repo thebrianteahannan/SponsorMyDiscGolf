@@ -1,11 +1,20 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
 import { formatFollowers } from "@/lib/format";
 import { totalFollowers } from "@/lib/sponsorScore";
 import type { PlayerProfile } from "@/lib/types";
 
-export default function PlayerCard({ player, rank }: { player: PlayerProfile; rank?: number }) {
+export default function PlayerCard({
+  player,
+  rank,
+  children,
+}: {
+  player: PlayerProfile;
+  rank?: number;
+  children?: ReactNode;
+}) {
   return (
     <Link
       href={`/players/${player.slug}`}
@@ -39,6 +48,7 @@ export default function PlayerCard({ player, rank }: { player: PlayerProfile; ra
           <p className="mt-1 text-sm text-muted">
             {formatFollowers(totalFollowers(player))} followers
           </p>
+          {children}
         </div>
       </div>
     </Link>

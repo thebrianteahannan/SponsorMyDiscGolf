@@ -1,3 +1,5 @@
+import type { PhotoChoice } from "@/lib/playerPhoto";
+
 export const DIVISIONS = [
   "MPO",
   "FPO",
@@ -90,6 +92,7 @@ export type PlayerProfile = {
   slug: string;
   name: string;
   photoUrl: string;
+  photoChoice?: PhotoChoice | null;
   hometown: string;
   bio: string;
   pdgaNumber: string;

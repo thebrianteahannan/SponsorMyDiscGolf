@@ -1,3 +1,4 @@
+import { isPdgaPhoto } from "@/lib/playerPhoto";
 import type {
   Division,
   PastTournament,
@@ -71,7 +72,7 @@ export function applyPdgaLookup(
     name: keep(current.name, data.name),
     hometown: keep(current.hometown, data.hometown),
     contactEmail: current.contactEmail,
-    photoUrl: overwriteFilled ? data.photoUrl || "" : keep(current.photoUrl, data.photoUrl),
+    photoUrl: isPdgaPhoto(data.photoUrl) ? data.photoUrl : overwriteFilled ? "" : current.photoUrl,
     bio: keep(current.bio, data.bio),
     rating: data.rating || current.rating,
     highestRating: data.highestRating || current.highestRating || data.rating || current.rating,

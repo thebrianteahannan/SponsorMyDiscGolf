@@ -7,7 +7,8 @@ import FormField from "@/components/FormField";
 import PdgaNumberField from "@/components/PdgaNumberField";
 import PdgaResultSections, { addEmptyTournament, PdgaStatsCard } from "@/components/PdgaResultSections";
 import ProfilePaymentMethods from "@/components/ProfilePaymentMethods";
-import PhotoPreview from "@/components/PhotoPreview";
+import ProfilePhotoField from "@/components/ProfilePhotoField";
+import { safePlayerPhoto } from "@/lib/playerPhoto";
 import ProfileVisibility from "@/components/ProfileVisibility";
 import SocialDiscovery from "@/components/SocialDiscovery";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
@@ -36,6 +37,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     const base = existing ?? blankProfile();
     return {
       ...base,
+      photoUrl: safePlayerPhoto({ ...base, userId: existing?.id }),
       hasProfile: Boolean(existing?.hasProfile),
       paymentMethods: normalizePaymentMethods(base.paymentMethods),
       sponsorshipInterests: normalizeSponsorshipInterests(base.sponsorshipInterests, base.division),
@@ -77,7 +79,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     lastPdgaLookup.current = pdgaNumber;
     setLoadingPdga(true);
     const started = Date.now();
-    if (!existing) setProfile((current) => ({ ...current, photoUrl: "" }));
+    if (!existing) setProfile((current) => ({ ...current, photoUrl: "", photoChoice: null }));
     try {
       const data = await importPdgaProfile(
         pdgaNumber,
@@ -136,7 +138,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       if (lastFollowerLookup.current[network] !== url) return;
       setProfile((current) => ({
         ...current,
-        photoUrl: current.photoUrl || data.photoUrl || "",
         socialFollowers: {
           ...(current.socialFollowers ?? { instagram: 0, youtube: 0, tiktok: 0, facebook: 0 }),
           [network]: data.followers || current.socialFollowers?.[network] || 0,
@@ -300,8 +301,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           <>
             <FormField label="Name" value={profile.name} onChange={(value) => update("name", value)} />
             <FormField label="Hometown" value={profile.hometown} onChange={(value) => update("hometown", value)} />
-            <FormField label="Photo URL" value={profile.photoUrl} onChange={(value) => update("photoUrl", value)} />
-            <PhotoPreview key={profile.photoUrl} url={profile.photoUrl} name={profile.name} />
+            <ProfilePhotoField profile={profile} setProfile={setProfile} />
             <label className="block text-sm">
               Bio
               <textarea

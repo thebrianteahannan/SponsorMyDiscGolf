@@ -57,6 +57,7 @@ export default function AdminPlayers() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchRanks, setSearchRanks] = useState<Record<string, number>>({});
   const loadId = useRef(0);
+  const searchRef = useRef<HTMLInputElement>(null);
   const ranked = useMemo(
     () => sortPlayers(filterPlayers(players, { ...filters, query: "" }), sortBy),
     [players, filters, sortBy],
@@ -182,10 +183,34 @@ export default function AdminPlayers() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-4xl text-forest-dark">Players</h1>
-      <p className="mt-2 text-sm text-muted">
-        {playerCount.toLocaleString()} players. Click a state to see its players.
-      </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl text-forest-dark">Players</h1>
+          <p className="mt-2 text-sm text-muted">
+            {playerCount.toLocaleString()} players. Click a state to see its players.
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Search players"
+          title="Search players"
+          className="grid h-[43px] w-[43px] shrink-0 cursor-pointer place-items-center rounded-lg border border-[rgba(61,255,110,0.85)] bg-black text-[#3dff6e] hover:bg-[#07140f]"
+          onClick={() => {
+            const input = searchRef.current;
+            if (!input) return;
+            input.scrollIntoView({
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+              block: "center",
+            });
+            input.focus({ preventScroll: true });
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
+            <path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
       {message ? <p className="mt-2 text-sm text-neon">{message}</p> : null}
 
       <UsCoverageMap
@@ -236,6 +261,7 @@ export default function AdminPlayers() {
       <label className="mt-6 block text-sm">
         Search
         <input
+          ref={searchRef}
           className="mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2"
           value={filters.query}
           onChange={(event) => setFilters((current) => ({ ...current, query: event.target.value }))}

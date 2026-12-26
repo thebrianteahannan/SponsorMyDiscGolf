@@ -7,14 +7,9 @@ import FeaturedTicker from "@/components/FeaturedTicker";
 import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import type { FeaturedResponse } from "@/lib/featuredTypes";
+import { SPONSORSHIP_INTERESTS } from "@/lib/types";
+import { interestLabel } from "@/lib/format";
 import FeaturedPlayerGroups from "@/components/FeaturedPlayerGroups";
-
-const sponsorTypes = [
-  ["Discs", "Premium plastic and tour-series runs."],
-  ["Apparel", "Jerseys and gear that travel with the player."],
-  ["Travel", "Support for events near and far."],
-  ["Cash", "Help fund the season and the next step up."],
-];
 
 export default function HomeContent() {
   useBrowserStorage();
@@ -111,13 +106,12 @@ export default function HomeContent() {
 
       <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
         <h2 className="font-display text-3xl text-ink">What Sponsors Provide</h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {sponsorTypes.map(([title, copy]) => (
-            <div key={title} className="rounded-2xl border border-line bg-card p-5">
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          {SPONSORSHIP_INTERESTS.map((interest) => (
+            <div key={interest} className="rounded-2xl border border-line bg-card p-5">
               <p className="font-sport text-sm font-bold uppercase tracking-[0.16em] text-gold">
-                {title}
+                {interestLabel(interest)}
               </p>
-              <p className="mt-2 text-muted">{copy}</p>
             </div>
           ))}
         </div>
@@ -131,7 +125,7 @@ export default function HomeContent() {
       <section className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-14 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-            <h2 className="font-display text-3xl text-ink">Put your season on the board.</h2>
+            <h2 className="font-display text-3xl text-ink">Start your disc golf sponsorship journey today.</h2>
             <p className="mt-2 text-muted">Create a profile, get a login, and keep every sponsor note in one inbox.</p>
           </div>
           <Link

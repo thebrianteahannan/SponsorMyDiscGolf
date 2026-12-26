@@ -13,6 +13,7 @@ const links = [
   { href: "/players", label: "Seeking Sponsors" },
   { href: "/featured", label: "Featured" },
   { href: "/admin", label: "Players" },
+  { href: "/tournaments", label: "Tournaments" },
 ];
 
 export default function Header() {
@@ -51,7 +52,7 @@ export default function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav className="hidden items-center gap-5 xl:flex">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -115,7 +116,7 @@ export default function Header() {
 
         <button
           type="button"
-          className="rounded-md border border-line px-3 py-2 font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink md:hidden"
+          className="rounded-md border border-line px-3 py-2 font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink xl:hidden"
           aria-expanded={open}
           aria-label="Toggle menu"
           onClick={() => setOpen((value) => !value)}
@@ -125,7 +126,7 @@ export default function Header() {
       </div>
 
       {open ? (
-        <nav className="border-t border-line px-4 py-3 md:hidden">
+        <nav className="border-t border-line px-4 py-3 xl:hidden">
           <div className="flex flex-col gap-3">
             {links.map((link) => (
               <Link

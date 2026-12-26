@@ -1,9 +1,21 @@
 import Link from "next/link";
 import PlayerAvatar from "@/components/PlayerAvatar";
+import PlayerCard from "@/components/PlayerCard";
 import type { FeaturedPlayer } from "@/lib/featuredTypes";
 
 export default function FeaturedPlayerCard({ player, rank }: { player: FeaturedPlayer; rank: number }) {
   const href = `/players/${encodeURIComponent(player.slug || `pdga-${player.pdgaNumber}`)}`;
+  if (player.profile) {
+    return (
+      <PlayerCard player={player.profile} rank={rank}>
+        {player.reasons.length ? (
+          <ul className="mt-3 space-y-1 text-sm text-ink/80">
+            {player.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+          </ul>
+        ) : null}
+      </PlayerCard>
+    );
+  }
   const content = (
     <>
       <div className="flex items-center gap-4">

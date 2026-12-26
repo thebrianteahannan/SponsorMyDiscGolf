@@ -1,3 +1,5 @@
+import { parseEventResultsHtml } from "@/lib/pdgaEventHtml";
+
 const PDGA_HEADERS = {
   Accept: "application/json, text/html",
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -113,7 +115,7 @@ function addPlayers(scores: LiveScore[], players: LivePlayer[], seen: Set<string
   }
 }
 
-export async function playersFromEvent(tournId: string) {
+async function playersFromLiveApi(tournId: string) {
   const payload = (await (
     await fetchPdga(
       `https://www.pdga.com/apps/tournament/live-api/live_results_fetch_event?TournID=${encodeURIComponent(tournId)}`,
@@ -133,4 +135,15 @@ export async function playersFromEvent(tournId: string) {
     }
   }
   return players;
+}
+
+export async function playersFromEvent(tournId: string) {
+  try {
+    const html = await (await fetchPdga(`https://www.pdga.com/tour/event/${encodeURIComponent(tournId)}`)).text();
+    const parsed = parseEventResultsHtml(html);
+    if (parsed.numbered) return parsed.players;
+  } catch {
+    // Fall through to the live results API when the event page has no parseable players.
+  }
+  return playersFromLiveApi(tournId);
 }

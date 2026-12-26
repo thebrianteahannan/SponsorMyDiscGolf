@@ -64,6 +64,14 @@ export function stateByAbbr(abbr: string) {
   return US_STATES.find((state) => state.abbr === abbr.toUpperCase()) ?? null;
 }
 
+export function stateAbbrFrom(value: string) {
+  const raw = value.trim();
+  const match = US_STATES.find(
+    (state) => state.abbr.toLowerCase() === raw.toLowerCase() || state.name.toLowerCase() === raw.toLowerCase(),
+  );
+  return match?.abbr ?? "";
+}
+
 export function stateFromHometown(hometown: string) {
   const parts = hometown.split(",").map((part) => part.trim()).filter(Boolean);
   const raw = parts.at(-1) ?? "";

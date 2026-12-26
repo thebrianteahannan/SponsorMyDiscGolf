@@ -113,7 +113,7 @@ textarea::placeholder {
 
 .us-coverage-map-wrap {
   position: relative;
-  min-height: 280px;
+  min-height: 480px;
 }
 
 .us-coverage-map-loader {

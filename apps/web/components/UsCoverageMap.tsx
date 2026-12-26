@@ -16,11 +16,16 @@ export type StateCoverage = {
 
 const STATE_CODES = new Set(US_STATES.map((state) => state.abbr.toLowerCase()));
 
+function mixChannel(start: number, end: number, amount: number) {
+  return Math.round(start + (end - start) * amount);
+}
+
 function fillFor(state: StateCoverage) {
-  if (!state.loaded) return "#141b27";
-  if (!state.pdgaReady) return "#1c3330";
-  if (state.pdgaReady === state.loaded && state.socialReady === state.loaded) return "#1f6a45";
-  return "#4a3c28";
+  const amount = state.members ? Math.max(0, Math.min(1, state.loaded / state.members)) : 0;
+  const red = mixChannel(27, 47, amount);
+  const green = mixChannel(40, 154, amount);
+  const blue = mixChannel(51, 88, amount);
+  return `rgb(${red}, ${green}, ${blue})`;
 }
 
 function statsFor(abbr: string, coverage: StateCoverage[]): StateCoverage {
@@ -37,14 +42,68 @@ function statsFor(abbr: string, coverage: StateCoverage[]): StateCoverage {
   };
 }
 
+function svgPoint(svg: SVGSVGElement, x: number, y: number) {
+  const point = svg.createSVGPoint();
+  point.x = x;
+  point.y = y;
+  return point;
+}
+
+function isInside(shape: SVGGeometryElement, svg: SVGSVGElement, x: number, y: number) {
+  return shape.isPointInFill(svgPoint(svg, x, y));
+}
+
+function clearance(shape: SVGGeometryElement, svg: SVGSVGElement, x: number, y: number, step: number) {
+  let distance = step;
+  while (distance < 90) {
+    for (const [dx, dy] of [
+      [distance, 0],
+      [-distance, 0],
+      [0, distance],
+      [0, -distance],
+      [distance, distance],
+      [distance, -distance],
+      [-distance, distance],
+      [-distance, -distance],
+    ]) {
+      if (!isInside(shape, svg, x + dx, y + dy)) return distance;
+    }
+    distance += step;
+  }
+  return distance;
+}
+
+function labelPoint(shape: SVGGraphicsElement, svg: SVGSVGElement) {
+  const box = shape.getBBox();
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const geometry = shape as SVGGeometryElement;
+  if (typeof geometry.isPointInFill !== "function" || isInside(geometry, svg, center.x, center.y)) {
+    return { ...center, box };
+  }
+  let best = { ...center, score: -1 };
+  const steps = 28;
+  const step = Math.max(box.width, box.height) / 36;
+  for (let column = 0; column < steps; column += 1) {
+    for (let row = 0; row < steps; row += 1) {
+      const x = box.x + ((column + 0.5) * box.width) / steps;
+      const y = box.y + ((row + 0.5) * box.height) / steps;
+      if (!isInside(geometry, svg, x, y)) continue;
+      const score = clearance(geometry, svg, x, y, step);
+      if (score > best.score) best = { x, y, score };
+    }
+  }
+  return { x: best.x, y: best.y, box };
+}
+
 function labelState(host: HTMLDivElement, abbr: string, lines: string[], updating: boolean) {
   const shape = host.querySelector(`[data-code="${abbr.toLowerCase()}"]`) as SVGGraphicsElement | null;
   const svg = host.querySelector("svg");
   if (!shape || !svg || !lines.length) return;
-  const box = shape.getBBox();
+  const point = labelPoint(shape, svg);
+  const box = point.box;
   const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2 - (lines.length - 1) * 5;
+  const x = point.x;
+  const y = point.y - (lines.length - 1) * 5;
   text.classList.add(updating ? "state-update-label" : "state-count-label");
   text.setAttribute("x", String(x));
   text.setAttribute("y", String(y));
@@ -177,9 +236,16 @@ export default function UsCoverageMap({
         {loaded.toLocaleString()} players loaded · {percent(loaded, members)} of 2025 members
       </p>
       <p className="mt-2 text-xs text-muted">
-        Slate means players are loaded from 2026 results. Bronze means PDGA history is loaded. Green means those players
-        also have a social search.
+        Darker states are further behind. Brighter green means a higher share of 2025 members is loaded.
       </p>
+      <div className="mt-2 flex items-center gap-2 text-xs text-muted">
+        <span>0%</span>
+        <span
+          className="h-2 flex-1 rounded-full"
+          style={{ background: "linear-gradient(90deg, rgb(27, 40, 51), rgb(47, 154, 88))" }}
+        />
+        <span>100%</span>
+      </div>
       <p className="mt-3 text-sm">
         <Link href="/admin/socials" className="text-forest hover:text-neon">
           Find popular social golfers

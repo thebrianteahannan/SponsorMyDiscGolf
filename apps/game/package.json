@@ -1,0 +1,6 @@
+{
+  "name": "@smdg/game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reserved browser disc golf game. Gameplay is not part of the first graphics build."
+}

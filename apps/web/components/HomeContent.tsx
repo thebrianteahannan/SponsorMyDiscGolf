@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import HeroDisc from "@/components/HeroDisc";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import PlayerCard from "@/components/PlayerCard";
 import { sponsorScore } from "@/lib/sponsorScore";
@@ -71,7 +72,9 @@ export default function HomeContent() {
             </div>
           </div>
 
-          {spotlight ? (
+          <div className="grid gap-5">
+            <HeroDisc />
+            {spotlight ? (
             <Link
               href={`/players/${spotlight.slug}`}
               className="rounded-2xl border border-neon/50 bg-card/95 p-5 shadow-[0_0_28px_rgba(61,255,110,0.18)]"
@@ -124,6 +127,7 @@ export default function HomeContent() {
               </p>
             </Link>
           ) : null}
+          </div>
         </div>
       </section>
 

@@ -5,8 +5,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY apps/web/package.json apps/web/package.json
+COPY apps/game/package.json apps/game/package.json
+COPY packages/disc/package.json packages/disc/package.json
+COPY packages/engine/package.json packages/engine/package.json
 RUN npm ci
 COPY . .
 
 ENV SOCIAL_WORKER_PDGA=90265
+WORKDIR /app/apps/web
 CMD ["npx", "tsx", "scripts/social-worker.ts"]

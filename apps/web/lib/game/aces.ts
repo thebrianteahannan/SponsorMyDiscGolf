@@ -1,4 +1,5 @@
 import { parseAvatar, type Avatar } from "./avatar";
+import { parseSpinDye } from "../spinDye";
 import { parseHole, type Hole } from "./holes";
 import { DISCS, flightFor, flightLabel, type ThrowSettings, type Wind } from "./physics";
 
@@ -28,6 +29,7 @@ export function parseAceReplay(value: unknown): AceReplay | null {
       stability: s.stability,
       style: s.style,
       ...(s.puttType === "jump" || s.puttType === "step" ? { puttType: s.puttType } : {}),
+      ...(parseSpinDye(s.dye) ? { dye: parseSpinDye(s.dye)! } : {}),
       aim: s.aim as number,
       launch: s.launch as number,
       hyzer: s.hyzer as number,

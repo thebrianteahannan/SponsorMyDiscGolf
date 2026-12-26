@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import HeroDisc from "@/components/HeroDisc";
+import HomeGamePromo from "@/components/HomeGamePromo";
 import FeaturedTicker from "@/components/FeaturedTicker";
 import { useEffect, useState } from "react";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
@@ -36,8 +37,8 @@ export default function HomeContent() {
           className="object-cover object-right opacity-90"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-desk via-desk/75 to-desk/20" />
-        <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-20">
-          <div>
+        <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-20 lg:pt-8">
+          <div className="lg:self-start">
             <p className="font-sport text-sm font-bold uppercase tracking-[0.22em] text-gold">
               Players and sponsors, on one board
             </p>
@@ -63,6 +64,7 @@ export default function HomeContent() {
                 Players seeking sponsors
               </Link>
             </div>
+            <HomeGamePromo />
           </div>
 
           <div className="grid gap-5">

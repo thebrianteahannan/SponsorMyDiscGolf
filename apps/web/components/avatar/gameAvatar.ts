@@ -102,7 +102,14 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       left.rotation.set(0, 0, -0.1);
       right.rotation.set(0, 0, 0.1);
       model.heldDisc.visible = !flying;
-      (model.heldDisc.material as THREE.MeshStandardMaterial).color.set(state.color);
+      const heldMaterial = model.heldDisc.material as THREE.MeshStandardMaterial;
+      const source = disc.children[0]?.children[0] as THREE.Mesh | undefined;
+      const dyeMap = state.settings?.dye && source ? (source.material as THREE.MeshStandardMaterial).map : null;
+      if (heldMaterial.map !== dyeMap) {
+        heldMaterial.map = dyeMap;
+        heldMaterial.needsUpdate = true;
+      }
+      heldMaterial.color.set(dyeMap ? "#ffffff" : state.color);
     },
     throwDisc(state: SceneState, mode: ThrowMode) {
       const aim = state.aim * Math.PI / 180;

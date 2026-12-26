@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { renderSpinDye } from "@/lib/spinDye";
 import { DISCS, flightFor, flightLabel, type DiscType, type ThrowSettings } from "@/lib/game/physics";
 
 const SHAPES: Record<DiscType, { plate: number; depth: number; dome: number; edge: number }> = {
@@ -106,7 +107,7 @@ export function createGameDisc(shadows: boolean) {
   function setDisc(settings: ThrowSettings) {
     const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
     spinDirection = settings.style === "backhand" ? 1 : -1;
-    const key = `${disc.id}-${settings.stability}`;
+    const key = `${disc.id}-${settings.stability}-${settings.dye ? JSON.stringify(settings.dye) : ""}`;
     if (key === currentKey) return;
     currentKey = key;
     if (currentType !== disc.type) {
@@ -117,23 +118,32 @@ export function createGameDisc(shadows: boolean) {
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const base = new THREE.Color(disc.color);
-    ctx.fillStyle = disc.color;
+    const base = new THREE.Color(settings.dye?.base ?? disc.color);
+    ctx.fillStyle = settings.dye?.base ?? disc.color;
     ctx.fillRect(0, 0, 1024, 1024);
 
-    // Subtle swirls give the plastic a molded, premium finish.
-    ctx.save();
-    ctx.translate(512, 512);
-    for (let i = 0; i < 36; i++) {
-      ctx.rotate(Math.PI * 2 / 36);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(160, -100 - (i % 5) * 18, 340, 80, 520, -40 + (i % 7) * 15);
-      ctx.strokeStyle = i % 2 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.035)";
-      ctx.lineWidth = 12 + (i % 4) * 9;
-      ctx.stroke();
+    if (settings.dye) {
+      ctx.drawImage(renderSpinDye(settings.dye, 1024), 0, 0);
+    } else {
+      // Subtle swirls give the plastic a molded, premium finish.
+      ctx.save();
+      ctx.translate(512, 512);
+      for (let i = 0; i < 36; i++) {
+        ctx.rotate(Math.PI * 2 / 36);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(160, -100 - (i % 5) * 18, 340, 80, 520, -40 + (i % 7) * 15);
+        ctx.strokeStyle = i % 2 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.035)";
+        ctx.lineWidth = 12 + (i % 4) * 9;
+        ctx.stroke();
+      }
+      ctx.restore();
+      }
+
+    if (settings.dye && !settings.dye.showStamp) {
+      texture.needsUpdate = true;
+      return;
     }
-    ctx.restore();
 
     const luminance = base.r * 0.2126 + base.g * 0.7152 + base.b * 0.0722;
     const ink = luminance > 0.25 ? "rgba(24,35,43,0.88)" : "rgba(255,255,255,0.92)";

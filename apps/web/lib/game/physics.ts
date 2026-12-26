@@ -3,6 +3,7 @@ import {
   type Hole, type Point,
 } from "./holes";
 import { planUpshot, upshotPoint } from "./upshots";
+import type { SpinDye } from "../spinDye";
 
 export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
 export type Stability = "understable" | "stock" | "overstable";
@@ -55,6 +56,7 @@ export type ThrowSettings = {
   spin: number;
   style: ThrowStyle;
   puttType?: "jump" | "step";
+  dye?: SpinDye;
 };
 
 /** Wind vector in m/s, pointing where the air is moving. */

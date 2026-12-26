@@ -5,6 +5,7 @@ import {
   type DiscType, type Stability, type ThrowSettings,
 } from "@/lib/game/physics";
 import { canChoosePutt } from "@/lib/game/upshots";
+import DyePicker from "./DyePicker";
 
 const TYPES: DiscType[] = ["Putter", "Approach", "Midrange", "Fairway", "Driver"];
 
@@ -129,6 +130,8 @@ export default function ThrowControls({
           </div>
         </div>
       </div>
+
+      <DyePicker selected={settings.dye} onChange={(dye) => onChange({ dye })} />
 
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">

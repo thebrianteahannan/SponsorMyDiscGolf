@@ -1,9 +1,11 @@
 export default function ProfileVisibility({
   checked,
   onChange,
+  autosave = false,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  autosave?: boolean;
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-3 border-b border-line pb-4 text-sm">
@@ -16,7 +18,7 @@ export default function ProfileVisibility({
       <span>
         <span className="block font-semibold text-ink">Make my profile public — I'm seeking sponsors</span>
         <span className="mt-1 block text-muted">
-          Save your profile to apply this setting. Your profile appears in the Seeking Sponsors list only when this is checked.
+            {autosave ? "" : "Save your profile to apply this setting. "}Your profile appears in the Seeking Sponsors list only when this is checked.
         </span>
       </span>
     </label>

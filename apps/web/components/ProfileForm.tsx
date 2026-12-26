@@ -14,7 +14,8 @@ import SocialDiscovery from "@/components/SocialDiscovery";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { useProfileSocialSearch } from "@/components/useProfileSocialSearch";
-import { emailTaken, registerUser, saveUserProfile, uniqueSlug } from "@/lib/storage";
+import { ProfileSaveStatus, useProfileAutosave } from "@/components/useProfileAutosave";
+import { emailTaken, registerUser, uniqueSlug } from "@/lib/storage";
 import {
   type PlayerProfile,
   type SocialLinks,
@@ -58,6 +59,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
   const showDetails = Boolean(existing) || pdgaLoaded || lookupFailed;
   const socialSearch = useProfileSocialSearch(profile, setProfile, existing);
   const paymentsAtTop = Boolean(existing) && filledPaymentMethods(existing?.paymentMethods).length === 0;
+  const autosave = useProfileAutosave(profile, existing, pdgaLoaded && !loadingPdga);
 
   function update<K extends keyof PlayerProfile>(key: K, value: PlayerProfile[K]) {
     setProfile((current) => ({ ...current, [key]: value }));
@@ -200,6 +202,10 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (existing) {
+      void autosave.flush();
+      return;
+    }
     if (!profile.name.trim() || !profile.hometown.trim()) {
       setError("Name and hometown are required.");
       return;
@@ -225,10 +231,10 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       return;
     }
 
-    const slug = await uniqueSlug(profile.name, existing?.slug);
+    const slug = await uniqueSlug(profile.name);
     const nextProfile: PlayerProfile = {
       ...profile,
-      id: existing?.id ?? "",
+      id: "",
       slug,
       name: profile.name.trim(),
       hometown: profile.hometown.trim(),
@@ -246,11 +252,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
 
     setPending(true);
     try {
-      if (existing) {
-        await saveUserProfile(nextProfile);
-      } else {
-        await registerUser(nextProfile.contactEmail, password, nextProfile);
-      }
+      await registerUser(nextProfile.contactEmail, password, nextProfile);
       router.push(`/players/${slug}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your profile.");
@@ -264,9 +266,6 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
         <ProfilePaymentMethods
           profile={profile}
           flushTop
-          showSave
-          saving={pending}
-          error={error}
           onChange={(methods) => update("paymentMethods", methods)}
         />
       ) : null}
@@ -275,12 +274,12 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
       </h1>
       <p className="mt-2 text-muted">
         {existing
-          ? "This is the page sponsors will use to decide whether to reach out."
+          ? "This is the page sponsors will use to decide whether to reach out. Your changes save automatically."
           : "Creating a profile also creates your login. Once you're in, you can see how to improve your sponsor rating, then edit your profile and read messages."}
       </p>
 
       <div className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-5">
-        <ProfileVisibility checked={Boolean(profile.hasProfile)} onChange={(checked) => update("hasProfile", checked)} />
+        <ProfileVisibility checked={Boolean(profile.hasProfile)} onChange={(checked) => update("hasProfile", checked)} autosave={Boolean(existing)} />
         <PdgaNumberField
           value={profile.pdgaNumber}
           pdgaLoaded={pdgaLoaded}
@@ -470,15 +469,18 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           </section>
 
           {error ? <p className="mt-4 text-sm text-[#ff8f8f]">{error}</p> : null}
-          <button
-            type="submit"
-            disabled={pending}
-            className="mt-6 rounded-full bg-neon px-5 py-3 font-sport text-sm font-bold uppercase tracking-[0.12em] text-desk hover:bg-[#6bff92]"
-          >
-            {pending ? "Saving…" : existing ? "Save profile" : "Create profile and login"}
-          </button>
+          {existing ? null : (
+            <button
+              type="submit"
+              disabled={pending}
+              className="mt-6 rounded-full bg-neon px-5 py-3 font-sport text-sm font-bold uppercase tracking-[0.12em] text-desk hover:bg-[#6bff92]"
+            >
+              {pending ? "Saving…" : "Create profile and login"}
+            </button>
+          )}
         </>
       ) : null}
+      {existing ? <ProfileSaveStatus status={autosave.status} retry={() => void autosave.flush()} /> : null}
     </form>
   );
 }

@@ -4,6 +4,7 @@ import {
   DISCS, flightFor, flightLabel,
   type DiscType, type Stability, type ThrowSettings,
 } from "@/lib/game/physics";
+import { canChoosePutt } from "@/lib/game/upshots";
 
 const TYPES: DiscType[] = ["Putter", "Approach", "Midrange", "Fairway", "Driver"];
 
@@ -44,11 +45,13 @@ export default function ThrowControls({
   onChange,
   disabled,
   estimatedDistance,
+  remaining,
 }: {
   settings: ThrowSettings;
   onChange: (patch: Partial<ThrowSettings>) => void;
   disabled: boolean;
   estimatedDistance: number;
+  remaining?: number;
 }) {
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   const flight = flightFor(disc, settings.stability);
@@ -133,13 +136,41 @@ export default function ThrowControls({
           <select
             aria-label="Throw style"
             value={settings.style}
-            onChange={(e) => onChange({ style: e.target.value as ThrowSettings["style"] })}
+            onChange={(e) => onChange({ style: e.target.value as ThrowSettings["style"], puttType: undefined })}
             className="rounded-md border border-line bg-inset px-2 py-1 text-sm"
           >
             <option value="backhand">Right-hand backhand</option>
             <option value="forehand">Right-hand forehand</option>
           </select>
         </div>
+        {remaining !== undefined && canChoosePutt(remaining) ? (
+          <div role="group" aria-label="Putting option">
+            <p className="mb-2 text-sm">Throw or putt</p>
+            <div className="grid grid-cols-3 gap-1">
+              {([
+                { value: undefined, label: "Normal throw" },
+                { value: "jump", label: "Jump putt" },
+                { value: "step", label: "Step putt" },
+              ] as const).map((option) => (
+                <button
+                  type="button"
+                  key={option.label}
+                  aria-pressed={settings.puttType === option.value}
+                  onClick={() => onChange(option.value ? {
+                    puttType: option.value,
+                    style: "backhand",
+                    ...(disc.type === "Putter" || disc.type === "Approach" ? {} : { discId: "putter" }),
+                  } : { puttType: undefined })}
+                  className={`rounded-md border px-2 py-2 text-xs font-semibold ${
+                    settings.puttType === option.value ? "border-neon bg-neon/15 text-neon" : "border-line text-muted hover:text-ink"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div>
           <Slider label="Aim" min={-180} max={180} step={0.5} value={aim} display={`${aim.toFixed(1)}°`} onChange={(v) => onChange({ aim: v })} />
           <div className="mt-1 flex justify-between gap-2">

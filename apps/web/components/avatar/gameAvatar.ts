@@ -49,7 +49,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
 
   const api = {
     update(state: SceneState, flying: boolean, delta: number, time: number) {
-      const avatar = state.avatar ?? (motion ? DEFAULT_AVATAR : null);
+      const avatar = state.avatar ?? DEFAULT_AVATAR;
       const nextKey = avatar ? JSON.stringify(avatar) : "";
       if (nextKey !== key) {
         remove();

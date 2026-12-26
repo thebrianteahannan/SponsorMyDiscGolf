@@ -14,7 +14,7 @@ const links = [
   { href: "/featured", label: "Featured Players" },
   { href: "/admin", label: "All Players" },
   { href: "/tournaments", label: "Tournaments" },
-  { href: "/game", label: "Play" },
+  { href: "/game", label: "Play Virtual Disc Golf" },
 ];
 
 export default function Header() {

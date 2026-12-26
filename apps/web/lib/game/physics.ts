@@ -2,6 +2,7 @@ import {
   BASKET_SCALE, FT, MPH, basketOf, clamp, distance, headingTo, holeBounds, inWater,
   type Hole, type Point,
 } from "./holes";
+import { planUpshot, upshotPoint } from "./upshots";
 
 export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
 export type Stability = "understable" | "stock" | "overstable";
@@ -53,6 +54,7 @@ export type ThrowSettings = {
   /** 0 to 100 */
   spin: number;
   style: ThrowStyle;
+  puttType?: "jump" | "step";
 };
 
 /** Wind vector in m/s, pointing where the air is moving. */
@@ -137,6 +139,7 @@ export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings,
     settings.launch >= -10 && settings.launch <= 30 &&
     settings.velocity >= Math.max(3, startFeet * 0.45) &&
     settings.velocity <= 50;
+  const upshot = planUpshot(hole, start, settings, wind, disc.type);
   const frames: Frame[] = [];
   let treeHits = 0;
   let cooldown = 0;
@@ -227,9 +230,19 @@ export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings,
         }
       }
 
-      x += vx * STEP;
-      y += vy * STEP;
-      z += vz * STEP;
+      if (upshot && treeHits === 0) {
+        const p = upshotPoint(start, upshot, t);
+        vx = (p.x - x) / STEP;
+        vy = (p.y - y) / STEP;
+        vz = (p.z - z) / STEP;
+        x = p.x;
+        y = p.y;
+        z = p.z;
+      } else {
+        x += vx * STEP;
+        y += vy * STEP;
+        z += vz * STEP;
+      }
 
       cooldown -= STEP;
       for (let j = 0; j < hole.trees.length; j++) {
@@ -275,7 +288,16 @@ export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings,
       const bz = z - basket.z;
       const bd = Math.hypot(bx, bz);
       const s = BASKET_SCALE;
-      if (bd < 0.43 * s && y >= 0.5 * s && y <= 1.25 * s) {
+      const guided = upshot !== null && treeHits === 0;
+      if (guided && upshot.make && t >= upshot.duration) {
+        outcome = "holed";
+        x = basket.x;
+        z = basket.z;
+        y = 0.72 * s;
+        bank = 0;
+        record();
+        break;
+      } else if (!guided && bd < 0.43 * s && y >= 0.5 * s && y <= 1.25 * s) {
         const speed = Math.hypot(vx, vy, vz);
         // Very fast, steeply tilted discs can spit out.
         if (speed > 27 && Math.abs(bank) > 0.7) {
@@ -293,7 +315,7 @@ export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings,
           record();
           break;
         }
-      } else if (bd < 0.12 * s && y < 0.5 * s) {
+      } else if (!guided && bd < 0.12 * s && y < 0.5 * s) {
         vx *= -0.2;
         vz *= -0.2;
       }
@@ -308,7 +330,7 @@ export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings,
         }
         vy = 0;
         // Putters and approach discs sit down; faster discs skip farther.
-        const skip = 0.12 + f.speed * 0.025;
+        const skip = guided ? 0 : 0.12 + f.speed * 0.025;
         vx *= skip;
         vz *= skip;
       }

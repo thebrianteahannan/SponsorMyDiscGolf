@@ -4,6 +4,7 @@ import type { ThrowMode } from "@/components/avatar/throwAnimation";
 import { DISCS, type Frame, type ThrowSettings } from "@/lib/game/physics";
 import type { SceneState } from "./gameScene";
 import type { Point } from "@/lib/game/holes";
+import { canChoosePutt } from "@/lib/game/upshots";
 
 const smooth = (x: number) => {
   const t = THREE.MathUtils.clamp(x, 0, 1);
@@ -22,6 +23,7 @@ type PlaybackAvatar = {
 export function getThrowMode(state: SceneState, basket: Point): ThrowMode {
   const remaining = Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z);
   const type = DISCS.find((d) => d.id === state.settings?.discId)?.type;
+  if (canChoosePutt(remaining) && state.settings?.puttType) return state.settings.puttType;
   return remaining <= 10 && (type === "Putter" || type === "Approach")
     ? "putt"
     : remaining <= 30 || (state.settings?.velocity ?? 50) < 30 ? "approach" : "drive";
@@ -41,7 +43,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     const settings: ThrowSettings | undefined = motion.settings;
     const hand = settings?.style === "forehand" ? -1 : 1;
     const t = motion.time / motion.release;
-    const align = motion.mode === "putt" && settings?.style !== "forehand"
+    const align = (motion.mode === "putt" && settings?.style !== "forehand") || motion.mode === "jump" || motion.mode === "step"
       ? smooth(t / 0.22)
       : smooth((t - 0.75) / 0.25);
     const yaw = Math.atan2(-grip.grip.x, -grip.grip.z);
@@ -105,8 +107,9 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     camera(state: SceneState, desired: THREE.Vector3, desiredLook: THREE.Vector3) {
       const motion = avatar.motion();
       if (!motion || state.camera === "overview") return false;
-      const putt = motion.mode === "putt";
-      if (!putt && motion.time > motion.release + 0.18) return false;
+      const putt = motion.mode === "putt" || motion.mode === "jump" || motion.mode === "step";
+      const followThrough = motion.settings?.style === "forehand" ? 0.18 : 0.35;
+      if (!putt && motion.time > motion.release + followThrough) return false;
       const position = avatar.position() ?? motion.origin;
       const fx = Math.sin(motion.aim);
       const fz = Math.cos(motion.aim);
@@ -116,12 +119,14 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
         desiredLook.set(position.x + fx * 1.0, 1.05, position.z - fz * 1.0);
         return true;
       }
-      // A rear three-quarter view keeps the run-up and both throwing styles visible.
-      const side = 2.65;
-      const back = 2.35;
+      // Show the backhand from the side facing the player's chest, so the disc
+      // remains visible as it crosses the body.
+      const backhand = motion.settings?.style !== "forehand";
+      const side = backhand ? 3.1 : 2.65;
+      const back = backhand ? -0.6 : 2.35;
       desired.set(
         position.x - fx * back + fz * side,
-        2.35,
+        backhand ? 3.3 : 2.35,
         position.z + fz * back + fx * side,
       );
       desiredLook.set(position.x, 0.95, position.z);
@@ -142,7 +147,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     },
     holdFinish() {
       const motion = avatar.motion();
-      return Boolean(motion && motion.mode === "putt" && motion.time < motion.release * 1.38);
+      return Boolean(motion && (motion.mode === "putt" || motion.mode === "jump" || motion.mode === "step") && motion.time < motion.release * 1.38);
     },
     finish() {
       avatar.finish();

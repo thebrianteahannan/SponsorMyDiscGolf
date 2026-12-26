@@ -27,6 +27,7 @@ export function parseAceReplay(value: unknown): AceReplay | null {
       discId: s.discId,
       stability: s.stability,
       style: s.style,
+      ...(s.puttType === "jump" || s.puttType === "step" ? { puttType: s.puttType } : {}),
       aim: s.aim as number,
       launch: s.launch as number,
       hyzer: s.hyzer as number,

@@ -197,10 +197,10 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         return next;
       });
     } else if (shortPutt) {
-      setSettings((s) => solvePutt(hole, sim.next, s, nextWind));
+      setSettings((s) => solvePutt(hole, sim.next, { ...s, puttType: undefined }, nextWind));
       setMessage(`${sim.message} Putt lined up; adjust the settings or throw.`);
     } else {
-      setSettings((s) => ({ ...s, aim: initialAim(hole, sim.next) }));
+      setSettings((s) => ({ ...s, aim: initialAim(hole, sim.next), puttType: undefined }));
     }
   }, [hole, round.strokes]);
 
@@ -469,7 +469,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
 
       {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
       <aside className="rounded-xl border border-line bg-card p-4 lg:self-start">
-        <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} estimatedDistance={feet(simulation.carried)} />
+        <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} estimatedDistance={feet(simulation.carried)} remaining={remaining} />
       </aside>
     </div>
   );

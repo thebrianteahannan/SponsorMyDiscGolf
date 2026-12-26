@@ -10,9 +10,10 @@ type Pose = {
   right: V3;
   left: V3;
   grip: V3;
+  elbow?: V3;
 };
 type FootStep = { t: number; forward: number; side: number };
-export type ThrowMode = "drive" | "approach" | "putt";
+export type ThrowMode = "drive" | "approach" | "putt" | "jump" | "step";
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const clamp = THREE.MathUtils.clamp;
@@ -25,16 +26,24 @@ const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1
 
 // Hand positions are relative to the hips in the torso's own coordinates.
 // The character faces -Z; +X is the character's right.
+// Right-handed backhand: turn sideways, reach straight back, pull the disc
+// across the chest with a bent elbow, and rotate through the release.
 const BACKHAND: Pose[] = [
   { t: 0, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
-  { t: 0.18, yaw: 0, lean: -0.08, right: [0.10, 0.34, -0.34], left: [-0.12, 0.32, -0.34], grip: [-1, 0, -0.3] },
-  { t: 0.48, yaw: -0.35, lean: -0.10, right: [0.12, 0.36, -0.36], left: [-0.12, 0.33, -0.36], grip: [-1, 0, -0.3] },
-  { t: 0.72, yaw: -1.25, lean: -0.12, right: [0.62, 0.43, -0.20], left: [-0.62, 0.48, -0.18], grip: [-0.5, 0, -1] },
-  { t: 0.86, yaw: -1.85, lean: -0.10, right: [0.82, 0.48, -0.02], left: [-0.76, 0.52, -0.10], grip: [-0.3, 0, -1] },
-  { t: 0.94, yaw: -0.95, lean: -0.16, right: [0.20, 0.40, -0.30], left: [-0.65, 0.43, -0.12], grip: [-0.2, 0, -1] },
-  { t: 1, yaw: 0.05, lean: -0.18, right: [0.02, 0.46, -0.55], left: [-0.55, 0.32, 0.12], grip: [0, 0, -1] },
-  { t: 1.12, yaw: 1.05, lean: -0.12, right: [-0.40, 0.60, -0.30], left: [-0.48, 0.18, 0.22], grip: [-1, 0, 0] },
-  { t: 1.28, yaw: 1.20, lean: -0.06, right: [-0.38, 0.55, -0.22], left: [-0.40, 0.10, 0.10], grip: [-1, 0, 0] },
+  { t: 0.18, yaw: -0.35, lean: -0.06, right: [0.10, 0.43, -0.32], left: [-0.14, 0.41, -0.34], grip: [-1, 0, -0.3], elbow: [0.8, -0.3, -0.2] },
+  { t: 0.4, yaw: -1.309, lean: -0.08, right: [0.495, 0.5, -0.334], left: [-0.48, 0.43, -0.3], grip: [-0.35, 0, -0.94], elbow: [0.797, -0.171, 0.579] },
+  { t: 0.6, yaw: -1.658, lean: -0.08, right: [0.812, 0.5, -0.147], left: [-0.72, 0.48, -0.12], grip: [-0.35, 0, -0.94], elbow: [0.132, -0.576, 0.807] },
+  { t: 0.74, yaw: -1.745, lean: -0.08, right: [0.821, 0.5, -0.124], left: [-0.76, 0.49, -0.08], grip: [-0.35, 0, -0.94], elbow: [0.063, -0.682, 0.729] },
+  { t: 0.79, yaw: -1.745, lean: -0.08, right: [0.751, 0.5, -0.254], left: [-0.74, 0.49, -0.08], grip: [-0.35, 0, -0.94], elbow: [0.381, -0.378, 0.844] },
+  { t: 0.83, yaw: -1.658, lean: -0.12, right: [0.277, 0.5, -0.347], left: [-0.65, 0.46, -0.1], grip: [-0.611, 0, -0.792], elbow: [0.987, -0.153, 0.056] },
+  { t: 0.87, yaw: -1.484, lean: -0.12, right: [0.141, 0.5, -0.229], left: [-0.55, 0.42, -0.08], grip: [-0.944, 0, -0.33], elbow: [0.883, -0.137, -0.449] },
+  { t: 0.91, yaw: -1.134, lean: -0.12, right: [0.077, 0.5, -0.238], left: [-0.48, 0.36, 0.02], grip: [-0.967, 0, -0.255], elbow: [0.792, -0.144, -0.594] },
+  { t: 0.94, yaw: -0.611, lean: -0.12, right: [0.006, 0.5, -0.304], left: [-0.43, 0.3, 0.1], grip: [-0.916, 0, -0.402], elbow: [0.766, -0.171, -0.62] },
+  { t: 0.97, yaw: 0.0, lean: -0.12, right: [-0.016, 0.5, -0.442], left: [-0.42, 0.28, 0.15], grip: [-0.664, 0, -0.748], elbow: [0.824, -0.305, -0.477] },
+  { t: 1, yaw: 0.611, lean: -0.12, right: [0.075, 0.5, -0.536], left: [-0.45, 0.3, 0.18], grip: [-0.256, 0, -0.967], elbow: [0.282, -0.188, -0.941] },
+  { t: 1.08, yaw: 1.484, lean: -0.12, right: [0.196, 0.5, -0.565], left: [-0.55, 0.35, 0.15], grip: [-0.065, 0, -0.998], elbow: [0.282, -0.188, -0.941] },
+  { t: 1.2, yaw: 2.182, lean: -0.06, right: [0.32, 0.5, -0.568], left: [-0.6, 0.38, 0.1], grip: [0.065, 0, -0.998], elbow: [0.282, -0.188, -0.941] },
+  { t: 1.32, yaw: 2.182, lean: -0.06, right: [0.369, 0.5, -0.561], left: [-0.58, 0.35, 0.08], grip: [0.129, 0, -0.992], elbow: [0.282, -0.188, -0.941] },
   { t: 1.55, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
 ];
 
@@ -66,7 +75,7 @@ const PUTT: Pose[] = [
 ];
 
 export function diagonalRun(settings: ThrowSettings | undefined, mode: ThrowMode) {
-  if (mode === "putt" || !settings || settings.style !== "backhand" || settings.hyzer === 0) return 0;
+  if (mode === "putt" || mode === "jump" || mode === "step" || !settings || settings.style !== "backhand" || settings.hyzer === 0) return 0;
   // Right-handed backhand: hyzer starts on the left; anhyzer starts on the right.
   return settings.hyzer < 0 ? -1 : 1;
 }
@@ -74,7 +83,7 @@ export function diagonalRun(settings: ThrowSettings | undefined, mode: ThrowMode
 export const DIAGONAL_SIDE = 0.43;
 
 export function throwDuration(settings: ThrowSettings | undefined, mode: ThrowMode) {
-  if (mode === "putt") return 1.2;
+  if (mode === "putt" || mode === "jump" || mode === "step") return 1.2;
   const base = settings?.style === "forehand" ? 1.4 : 1.7;
   return mode === "approach" ? base * 0.8 : base;
 }
@@ -86,7 +95,9 @@ function samplePose(poses: Pose[], t: number): Pose {
   const b = poses[i + 1];
   const u = clamp((t - a.t) / (b.t - a.t), 0, 1);
   // Accelerate into the release, then ease through the follow-through.
-  const e = b.t === 1 ? u * (0.65 + 0.35 * u) : smooth(u);
+  const e = poses === BACKHAND && a.t >= 0.79 && b.t <= 1.2
+    ? u
+    : b.t === 1 ? u * (0.65 + 0.35 * u) : smooth(u);
   return {
     t,
     yaw: mix(a.yaw, b.yaw, e),
@@ -94,6 +105,9 @@ function samplePose(poses: Pose[], t: number): Pose {
     right: mix3(a.right, b.right, e),
     left: mix3(a.left, b.left, e),
     grip: mix3(a.grip, b.grip, e),
+    elbow: a.elbow || b.elbow
+      ? mix3(a.elbow ?? [0.65, -0.65, 0.15], b.elbow ?? [0.65, -0.65, 0.15], e)
+      : undefined,
   };
 }
 
@@ -208,19 +222,22 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
     enable,
     apply(settings: ThrowSettings | undefined, mode: ThrowMode, t: number, origin: THREE.Vector3, aim: number, pathHeading = aim) {
       enable(true);
-      const forehand = settings?.style === "forehand";
-      const putt = mode === "putt";
+      const movingPutt = mode === "jump" || mode === "step";
+      const forehand = settings?.style === "forehand" && !movingPutt;
+      const putt = mode === "putt" || movingPutt;
       const poses = putt && !forehand ? PUTT : forehand ? FOREHAND : BACKHAND;
       const pose = samplePose(poses, t);
       const diagonal = diagonalRun(settings, mode);
-      const distance = putt ? 0 : (forehand ? 1.05 : diagonal ? 1.8 : 1.35) * (mode === "approach" ? 0.65 : 1);
+      const distance = movingPutt ? (mode === "jump" ? 1.1 : 0.65) : putt ? 0 : (forehand ? 1.05 : diagonal ? 1.8 : 1.35) * (mode === "approach" ? 0.65 : 1);
       const forward = new THREE.Vector3(Math.sin(aim), 0, -Math.cos(aim));
       const right = new THREE.Vector3(Math.cos(aim), 0, Math.sin(aim));
       const width = model.arms[1].position.x / 0.27;
 
       // End the run-up with the releasing hand close to the start of the flight.
       const lateralEnd = putt ? -0.25 : forehand ? -0.38 : -0.12;
-      const progress = smooth(t / 0.94);
+      const progress = movingPutt
+        ? mode === "jump" ? clamp((t - 0.72) / 0.56, 0, 1) : smooth((t - 0.5) / 0.4)
+        : smooth(t / 0.94);
       const travel = distance * progress;
       const lateral = putt ? 0 : mix(0, lateralEnd + 0.45, progress);
 
@@ -252,6 +269,15 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         model.body.position.y = -(0.04 * smooth(t / 0.2) + 0.11 * load) * (1 - smooth((t - 1.4) / 0.15));
       }
 
+      const jumpHeight = mode === "jump" && t > 0.72 && t < 1.28
+        ? Math.sin(Math.PI * (t - 0.72) / 0.56) * 0.55
+        : 0;
+      if (mode === "jump") {
+        const crouch = smooth((t - 0.35) / 0.3) * (1 - smooth((t - 0.66) / 0.12));
+        const landing = t > 1.28 && t < 1.5 ? Math.sin(Math.PI * (t - 1.28) / 0.22) * 0.12 : 0;
+        model.body.position.y = jumpHeight - crouch * 0.2 - landing;
+      }
+
       model.torso.rotation.set(pose.lean, pose.yaw, 0, "YXZ");
       model.head.rotation.set(0, clamp(-pose.yaw * 0.65, -1.15, 1.15), 0);
       model.group.updateMatrixWorld(true);
@@ -270,7 +296,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         let pole: THREE.Vector3;
         if (putt && !forehand) pole = new THREE.Vector3(side * 0.3, -1, 0.15);
         else if (i === 1 && forehand) pole = new THREE.Vector3(1, -0.25, 0.25);
-        else if (i === 1) pole = new THREE.Vector3(0.65, -0.65, 0.15);
+        else if (i === 1) pole = new THREE.Vector3(...(pose.elbow ?? [0.65, -0.65, 0.15]));
         else pole = new THREE.Vector3(side * 0.65, -0.65, 0.15);
         pole.applyQuaternion(model.torso.getWorldQuaternion(new THREE.Quaternion()));
         solveLimb(limb.arm, limb.lower, target, pole, 0.28, 0.29);
@@ -279,7 +305,33 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       let leftSteps: FootStep[];
       let rightSteps: FootStep[];
       const endSide = lateralEnd + 0.45;
-      if (putt) {
+      if (mode === "jump") {
+        leftSteps = [
+          { t: 0, forward: 0, side: -0.12 },
+          { t: 0.72, forward: 0, side: -0.12 },
+          { t: 1.28, forward: distance + 0.1, side: -0.16 },
+          { t: 1.55, forward: distance + 0.1, side: -0.16 },
+        ];
+        rightSteps = [
+          { t: 0, forward: 0, side: 0.12 },
+          { t: 0.72, forward: 0, side: 0.12 },
+          { t: 1.28, forward: distance - 0.1, side: 0.16 },
+          { t: 1.55, forward: distance - 0.1, side: 0.16 },
+        ];
+      } else if (mode === "step") {
+        leftSteps = [
+          { t: 0, forward: 0, side: -0.12 },
+          { t: 0.5, forward: 0, side: -0.12 },
+          { t: 0.88, forward: distance + 0.22, side: -0.16 },
+          { t: 1.55, forward: distance + 0.22, side: -0.16 },
+        ];
+        rightSteps = [
+          { t: 0, forward: 0, side: 0.12 },
+          { t: 1.05, forward: 0, side: 0.12 },
+          { t: 1.35, forward: distance - 0.08, side: 0.14 },
+          { t: 1.55, forward: distance - 0.08, side: 0.14 },
+        ];
+      } else if (putt) {
         // Set a staggered stance and keep both feet planted through the putt.
         leftSteps = [{ t: 0, forward: 0, side: -0.12 }, { t: 0.22, forward: 0.16, side: -0.19 }, { t: 1.55, forward: 0.16, side: -0.19 }];
         rightSteps = [{ t: 0, forward: 0, side: 0.12 }, { t: 0.08, forward: 0, side: 0.12 }, { t: 0.28, forward: -0.12, side: 0.19 }, { t: 1.55, forward: -0.12, side: 0.19 }];
@@ -326,6 +378,10 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
 
       legs.forEach((limb, i) => {
         const step = sampleFoot(i === 0 ? leftSteps : rightSteps, t);
+        if (mode === "jump") {
+          step.forward = distance * progress + (i === 0 ? 0.1 : -0.1) * progress;
+          step.lift = jumpHeight;
+        }
         const side = diagonal
           ? diagonalSide(step.forward) + step.side * width - endSide * clamp(step.forward / distance, 0, 1)
           : step.side * width;
@@ -355,8 +411,11 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       grip.y = 0;
       if (grip.lengthSq() < 0.0001) grip.copy(forward);
       grip.normalize();
-      // At release, the disc leads the hand toward the target.
-      grip.lerp(forward, releaseWeight).normalize();
+      // A backhand keeps the disc on the inside of the hand until the final snap.
+      const gripWeight = !forehand && !putt
+        ? smooth((t - 0.97) / 0.03) * (1 - smooth((t - 1.1) / 0.3))
+        : releaseWeight;
+      grip.lerp(forward, gripWeight).normalize();
       return { hand, grip };
     },
   };

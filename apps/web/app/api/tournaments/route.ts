@@ -47,10 +47,12 @@ export async function GET(request: Request) {
   });
   const name = (query.get("q") ?? "").trim().slice(0, 100);
   if (name) params.set("OfficialName", name);
-  const state = query.get("state") ?? "";
-  if (state && stateByAbbr(state)) params.set("State[]", state.toUpperCase());
-  const tier = query.get("tier") ?? "";
-  if (TIERS.has(tier)) params.set("Tier[]", tier);
+  for (const state of (query.get("state") ?? "").split(",")) {
+    if (state && stateByAbbr(state)) params.append("State[]", state.toUpperCase());
+  }
+  for (const tier of (query.get("tier") ?? "").split(",")) {
+    if (TIERS.has(tier)) params.append("Tier[]", tier);
+  }
   const classification = query.get("classification") ?? "";
   if (["Pro", "Am", "Pro-Am"].includes(classification)) params.set("Classification[]", classification);
 

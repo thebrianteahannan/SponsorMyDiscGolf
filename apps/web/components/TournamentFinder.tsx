@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import DesiredTournamentEditor from "@/components/DesiredTournamentEditor";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
+import { useTournamentSuggestions } from "@/components/useTournamentSuggestions";
 import {
   dateRange,
   EMPTY_PLAN,
@@ -40,6 +41,9 @@ export default function TournamentFinder() {
   const [plan, setPlan] = useState<TournamentPlanData>(EMPTY_PLAN);
   const [editing, setEditing] = useState<DesiredTournament | null>(null);
   const [message, setMessage] = useState("");
+  const [suggestedOnly, setSuggestedOnly] = useState(() => Boolean(user));
+  const [suggestedPage, setSuggestedPage] = useState(0);
+  const suggestions = useTournamentSuggestions(Boolean(user), search.filters);
 
   useEffect(() => {
     if (!user) return;
@@ -79,6 +83,7 @@ export default function TournamentFinder() {
   }, [search]);
 
   function run(next: Filters, page = 0) {
+    setSuggestedPage(0);
     setLoading(true);
     setSearch({ filters: next, page });
   }
@@ -87,6 +92,22 @@ export default function TournamentFinder() {
     const next = { ...filters, [key]: value };
     setFilters(next);
     if (key !== "q") run(next);
+  }
+
+  const suggestedPageSize = 10;
+  const visibleTournaments = suggestedOnly
+    ? suggestions.tournaments.slice(suggestedPage * suggestedPageSize, (suggestedPage + 1) * suggestedPageSize)
+    : result?.tournaments ?? [];
+  const visibleLoading = suggestedOnly ? suggestions.loading : loading;
+  const visibleError = suggestedOnly ? suggestions.error : error;
+  const visibleTotal = suggestedOnly ? suggestions.tournaments.length : result?.total ?? 0;
+  const visiblePage = suggestedOnly ? suggestedPage : result?.page ?? 0;
+  const visibleHasMore = suggestedOnly ? (suggestedPage + 1) * suggestedPageSize < suggestions.tournaments.length : Boolean(result?.hasMore);
+
+  function changePage(page: number) {
+    if (suggestedOnly) setSuggestedPage(page);
+    else run(search.filters, page);
+    window.scrollTo({ top: 0 });
   }
 
   const profileHref = user?.profile.slug ? `/players/${user.profile.slug}#desired-tournaments` : "/profile";
@@ -106,7 +127,7 @@ export default function TournamentFinder() {
       {!user ? (
         <p className="mt-5 rounded-xl border border-line bg-card p-4 text-sm text-muted">
           <Link href="/login" className="font-semibold text-forest">Log in</Link> or{" "}
-          <Link href="/profile" className="font-semibold text-forest">create a profile</Link> to save tournaments to your profile.
+          <Link href="/profile" className="font-semibold text-forest">create a profile</Link> to see suggested tournaments and save tournaments to your profile.
         </p>
       ) : null}
 
@@ -179,22 +200,64 @@ export default function TournamentFinder() {
         </p>
       ) : null}
 
-      <div className="mt-6" aria-live="polite">
-        {loading ? (
-          <p className="text-muted">Loading upcoming tournaments…</p>
-        ) : error ? (
-          <div>
-            <p role="alert" className="text-[#ff8f8f]">{error}</p>
-            <button type="button" className="mt-2 text-sm font-semibold text-forest" onClick={() => run(search.filters, search.page)}>Try again</button>
+      {user ? (
+        <div className="mt-6">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Tournament views">
+            <button
+              type="button"
+              aria-pressed={!suggestedOnly}
+              onClick={() => setSuggestedOnly(false)}
+              className={`rounded-full border px-4 py-2 text-sm font-semibold ${!suggestedOnly ? "border-neon bg-neon text-desk" : "border-line text-ink"}`}
+            >
+              All tournaments
+            </button>
+            <button
+              type="button"
+              aria-pressed={suggestedOnly}
+              onClick={() => setSuggestedOnly(true)}
+              className={`rounded-full border px-4 py-2 text-sm font-semibold ${suggestedOnly ? "border-neon bg-neon text-desk" : "border-line text-ink"}`}
+            >
+              Suggested for you{!suggestions.loading && !suggestions.error ? ` (${suggestions.tournaments.length})` : ""}
+            </button>
           </div>
-        ) : result?.tournaments.length ? (
+          <p className="mt-2 text-sm text-muted">
+            Suggestions are based on your previous tournaments, locations, preferred tiers, and division.
+            {suggestedOnly ? " Best matches appear first." : ""}
+          </p>
+          {!suggestedOnly && suggestions.error ? (
+            <p role="status" className="mt-2 text-sm text-muted">
+              {suggestions.error}{" "}
+              <button type="button" className="font-semibold text-forest underline" onClick={suggestions.retry}>Try again</button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={user ? "mt-4" : "mt-6"} aria-live="polite">
+        {visibleLoading ? (
+          <p className="text-muted">{suggestedOnly ? "Finding tournaments suggested for you…" : "Loading upcoming tournaments…"}</p>
+        ) : visibleError ? (
+          <div>
+            <p role="alert" className="text-[#ff8f8f]">{visibleError}</p>
+            <button type="button" className="mt-2 text-sm font-semibold text-forest" onClick={() => suggestedOnly ? suggestions.retry() : run(search.filters, search.page)}>Try again</button>
+          </div>
+        ) : visibleTournaments.length ? (
           <>
-            <p className="mb-3 text-sm text-muted">{result.total.toLocaleString()} upcoming {result.total === 1 ? "event" : "events"} on PDGA</p>
+            <p className="mb-3 text-sm text-muted">
+              {visibleTotal.toLocaleString()} {suggestedOnly ? "suggested" : "upcoming"} {visibleTotal === 1 ? "event" : "events"}{suggestedOnly ? "" : " on PDGA"}
+            </p>
             <ul className="grid gap-4 md:grid-cols-2">
-              {result.tournaments.map((event) => {
+              {visibleTournaments.map((event) => {
                 const saved = plan.tournaments.find((item) => item.id === event.id);
+                const suggestion = suggestions.suggest?.(event);
                 return (
-                  <li key={event.id} className="flex flex-col rounded-2xl border border-line bg-card p-5">
+                  <li key={event.id} className={`flex flex-col rounded-2xl border bg-card p-5 ${suggestion ? "border-neon" : "border-line"}`}>
+                    {suggestion ? (
+                      <div className="mb-3">
+                        <span className="inline-block rounded-full bg-neon px-2.5 py-1 text-xs font-bold text-desk">Suggested for you</span>
+                        <p className="mt-2 text-xs text-muted">{suggestion.reasons.join(" · ")}</p>
+                      </div>
+                    ) : null}
                     <p className="text-sm font-semibold text-gold">{dateRange(event)}</p>
                     <h2 className="mt-1 font-display text-xl text-forest-dark">{event.name}</h2>
                     <p className="mt-1 text-sm text-muted">{event.location}</p>
@@ -221,17 +284,19 @@ export default function TournamentFinder() {
             </ul>
           </>
         ) : (
-          <p className="text-muted">No upcoming tournaments match these filters.</p>
+          <p className="text-muted">
+            {suggestedOnly ? "No suggested tournaments match these filters. Try changing the filters or viewing all tournaments." : "No upcoming tournaments match these filters."}
+          </p>
         )}
       </div>
 
-      {!loading && result && (result.page > 0 || result.hasMore) ? (
+      {!visibleLoading && !visibleError && (visiblePage > 0 || visibleHasMore) ? (
         <div className="mt-6 flex items-center justify-center gap-4">
-          <button type="button" disabled={result.page === 0} onClick={() => { run(search.filters, result.page - 1); window.scrollTo({ top: 0 }); }} className="rounded-full border border-line px-4 py-2 text-sm disabled:opacity-40">
+          <button type="button" disabled={visiblePage === 0} onClick={() => changePage(visiblePage - 1)} className="rounded-full border border-line px-4 py-2 text-sm disabled:opacity-40">
             Previous
           </button>
-          <span className="text-sm text-muted">Page {result.page + 1}</span>
-          <button type="button" disabled={!result.hasMore} onClick={() => { run(search.filters, result.page + 1); window.scrollTo({ top: 0 }); }} className="rounded-full border border-line px-4 py-2 text-sm disabled:opacity-40">
+          <span className="text-sm text-muted">Page {visiblePage + 1}</span>
+          <button type="button" disabled={!visibleHasMore} onClick={() => changePage(visiblePage + 1)} className="rounded-full border border-line px-4 py-2 text-sm disabled:opacity-40">
             Next
           </button>
         </div>

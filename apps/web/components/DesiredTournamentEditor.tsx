@@ -10,8 +10,26 @@ import {
   type TournamentPlanData,
 } from "@/lib/desiredTournaments";
 import { tournamentPlanRequest } from "@/lib/tournamentPlanClient";
+import { getCurrentUser } from "@/lib/storage";
 
 const inputClass = "mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2 text-ink";
+
+type DivisionFee = { division: string; name: string; fee: number };
+
+function defaultDivision(divisions: DivisionFee[], playerDivision: string) {
+  const exact = divisions.find((item) => item.division === playerDivision.toUpperCase());
+  if (exact) return exact;
+  const pro = /^[MF]P/i.test(playerDivision);
+  const female = /^F/i.test(playerDivision);
+  const candidates = pro
+    ? female ? ["FPO", "MPO"] : ["MPO", "FPO"]
+    : female ? ["FA1", "FA2", "FA3", "MA1", "MA2"] : ["MA1", "MA2", "MA3", "FA1"];
+  for (const candidate of candidates) {
+    const found = divisions.find((item) => item.division === candidate);
+    if (found) return found;
+  }
+  return divisions[0];
+}
 
 export default function DesiredTournamentEditor({
   initial,
@@ -31,11 +49,56 @@ export default function DesiredTournamentEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const manual = initial.id.startsWith("manual-");
+  const [divisions, setDivisions] = useState<DivisionFee[]>([]);
+  const [feeDivision, setFeeDivision] = useState("");
+  const [feeMessage, setFeeMessage] = useState("");
+  const [loadingFee, setLoadingFee] = useState(false);
+  const entryEdited = useRef(false);
 
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
   }, []);
+
+  useEffect(() => {
+    if (initial.expenses.entry !== undefined || initial.id.startsWith("manual-")) return;
+    const pdga = initial.id.match(/^pdga-(\d+)$/)?.[1];
+    if (!pdga && !initial.id.startsWith("scheduled-")) return;
+    const params = pdga
+      ? new URLSearchParams({ id: pdga })
+      : new URLSearchParams({ name: initial.name, date: initial.date });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => setLoadingFee(true), 0);
+    fetch(`/api/tournaments/fee?${params}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load fee");
+        return (await response.json()) as { divisions: DivisionFee[] };
+      })
+      .then(({ divisions: found }) => {
+        if (controller.signal.aborted) return;
+        const selected = defaultDivision(found, getCurrentUser()?.profile.division ?? "");
+        setDivisions(found);
+        if (selected) {
+          setFeeDivision(selected.division);
+          if (!entryEdited.current) {
+            setExpenses((current) => ({ ...current, entry: String(selected.fee) }));
+          }
+        } else {
+          setFeeMessage("No USD entry fee is listed for this tournament. Enter it manually if you know it.");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFeeMessage("Could not load the entry fee. You can enter it manually.");
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+        if (!controller.signal.aborted) setLoadingFee(false);
+      });
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [initial]);
 
   const parsedExpenses: DesiredTournament["expenses"] = {};
   for (const { key } of EXPENSE_CATEGORIES) {
@@ -135,20 +198,46 @@ export default function DesiredTournamentEditor({
                   max="1000000"
                   step="0.01"
                   inputMode="decimal"
-                  placeholder="0.00"
                   className={inputClass}
                   value={expenses[key]}
-                  onChange={(e) => setExpenses((current) => ({ ...current, [key as ExpenseKey]: e.target.value }))}
+                  onChange={(e) => {
+                    if (key === "entry") entryEdited.current = true;
+                    setExpenses((current) => ({ ...current, [key as ExpenseKey]: e.target.value }));
+                  }}
                 />
               </label>
             ))}
           </div>
+          {loadingFee ? <p role="status" className="mt-2 text-xs text-muted">Loading entry fee…</p> : null}
+          {feeMessage ? <p role="status" className="mt-2 text-xs text-muted">{feeMessage}</p> : null}
+          {divisions.length ? (
+            <label className="mt-3 block text-xs text-muted">
+              Entry fee division
+              <select
+                className={inputClass}
+                value={feeDivision}
+                onChange={(e) => {
+                  const selected = divisions.find((item) => item.division === e.target.value);
+                  if (!selected) return;
+                  entryEdited.current = true;
+                  setFeeDivision(selected.division);
+                  setExpenses((current) => ({ ...current, entry: String(selected.fee) }));
+                }}
+              >
+                {divisions.map((item, index) => (
+                  <option key={`${item.division}-${index}`} value={item.division}>
+                    {item.division} · {item.name} · {money(item.fee)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <p className="mt-3 text-sm font-semibold">Total expected expenses: <span className="text-neon">{money(Number.isFinite(total) ? total : 0)}</span></p>
         </fieldset>
 
         <label className="block text-sm">
           Amount already covered (USD, optional)
-          <input type="number" min="0" max="1000000" step="0.01" inputMode="decimal" placeholder="0.00" className={inputClass} value={funded} onChange={(e) => setFunded(e.target.value)} />
+          <input type="number" min="0" max="1000000" step="0.01" inputMode="decimal" className={inputClass} value={funded} onChange={(e) => setFunded(e.target.value)} />
         </label>
         <label className="block text-sm">
           Your plan for this tournament
@@ -166,7 +255,7 @@ export default function DesiredTournamentEditor({
           <button type="button" disabled={saving} onClick={onClose} className="rounded-full border border-line px-4 py-2 text-sm font-semibold">
             Cancel
           </button>
-          <button type="button" disabled={saving} onClick={() => void save()} className="rounded-full bg-neon px-4 py-2 text-sm font-bold text-desk disabled:opacity-50">
+          <button type="button" disabled={saving || loadingFee} onClick={() => void save()} className="rounded-full bg-neon px-4 py-2 text-sm font-bold text-desk disabled:opacity-50">
             {saving ? "Saving…" : "Save to profile"}
           </button>
         </div>

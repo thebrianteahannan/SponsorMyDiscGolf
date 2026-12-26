@@ -11,6 +11,8 @@ import ReportImpersonation from "@/components/ReportImpersonation";
 import PastTournamentList from "@/components/PastTournamentList";
 import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
+import { PublicProfileAvatar } from "@/components/avatar/ProfileAvatar";
+import ProfileAces from "@/components/game/ProfileAces";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
 import WorldsQualificationCard from "@/components/WorldsQualificationCard";
 import SponsorScoreBadge from "@/components/SponsorScoreBadge";
@@ -188,6 +190,8 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
       </div>
 
       <aside className="space-y-6">
+        <PublicProfileAvatar key={player.slug} slug={player.slug} />
+        <ProfileAces key={`aces-${player.slug}`} slug={player.slug} />
         <Section title="Sponsorship">
           {player.sponsorshipInterests.length ? (
             <>

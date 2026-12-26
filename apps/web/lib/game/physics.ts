@@ -1,0 +1,412 @@
+import {
+  BASKET_SCALE, FT, MPH, basketOf, clamp, distance, headingTo, holeBounds, inWater,
+  type Hole, type Point,
+} from "./holes";
+
+export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
+export type Stability = "understable" | "stock" | "overstable";
+export type Flight = { speed: number; glide: number; turn: number; fade: number };
+export type Disc = { id: string; type: DiscType; color: string; flight: Flight };
+
+export const DISCS: Disc[] = [
+  { id: "putter", type: "Putter", color: "#f4f1ea", flight: { speed: 2, glide: 3, turn: 0, fade: 1 } },
+  { id: "putter-glide", type: "Putter", color: "#f4f1ea", flight: { speed: 3, glide: 4, turn: -1, fade: 1 } },
+  { id: "approach", type: "Approach", color: "#ff8a3d", flight: { speed: 3, glide: 3, turn: 0, fade: 2 } },
+  { id: "approach-straight", type: "Approach", color: "#ff8a3d", flight: { speed: 4, glide: 4, turn: -1, fade: 1 } },
+  { id: "midrange", type: "Midrange", color: "#3dff6e", flight: { speed: 5, glide: 5, turn: -1, fade: 1 } },
+  { id: "midrange-glide", type: "Midrange", color: "#3dff6e", flight: { speed: 5, glide: 6, turn: -2, fade: 1 } },
+  { id: "fairway", type: "Fairway", color: "#4cc9f0", flight: { speed: 7, glide: 5, turn: -1, fade: 2 } },
+  { id: "fairway-fast", type: "Fairway", color: "#4cc9f0", flight: { speed: 9, glide: 5, turn: -2, fade: 2 } },
+  { id: "driver", type: "Driver", color: "#ffd23f", flight: { speed: 12, glide: 5, turn: -1, fade: 2 } },
+  { id: "driver-fast", type: "Driver", color: "#ffd23f", flight: { speed: 13, glide: 6, turn: -2, fade: 2 } },
+];
+
+export function flightFor(disc: Disc, stability: Stability): Flight {
+  const f = { ...disc.flight };
+  if (stability === "understable") {
+    f.turn = clamp(f.turn - 2, -5, 1);
+    f.fade = clamp(f.fade - 1, 0, 5);
+  } else if (stability === "overstable") {
+    f.turn = clamp(f.turn + 2, -5, 1);
+    f.fade = clamp(f.fade + 1, 0, 5);
+  }
+  return f;
+}
+
+export function flightLabel(f: Flight) {
+  return `${f.speed} / ${f.glide} / ${f.turn} / ${f.fade}`;
+}
+
+export type ThrowStyle = "backhand" | "forehand";
+export type ThrowSettings = {
+  discId: string;
+  stability: Stability;
+  /** Degrees; positive aims right. */
+  aim: number;
+  launch: number;
+  /** Degrees; negative is hyzer, positive is anhyzer. */
+  hyzer: number;
+  /** Degrees; positive is nose up. */
+  nose: number;
+  /** mph */
+  velocity: number;
+  /** 0 to 100 */
+  spin: number;
+  style: ThrowStyle;
+};
+
+/** Wind vector in m/s, pointing where the air is moving. */
+export type Wind = { x: number; z: number };
+
+export type Frame = { x: number; y: number; z: number; bank: number; nose: number; heading: number };
+export type Outcome = "landed" | "holed" | "water" | "ob";
+export type Simulation = {
+  frames: Frame[];
+  dt: number;
+  outcome: Outcome;
+  rest: Point;
+  next: Point;
+  treeHits: number;
+  carried: number;
+  message: string;
+};
+
+const RAD = Math.PI / 180;
+const STEP = 1 / 60;
+
+export function randomWind(rand = Math.random): Wind {
+  const speed = Math.round(rand() * 12) * MPH;
+  const angle = rand() * Math.PI * 2;
+  return { x: Math.sin(angle) * speed, z: Math.cos(angle) * speed };
+}
+
+export function describeWind(w: Wind, aim: number) {
+  const a = aim * RAD;
+  const forward = w.x * Math.sin(a) + w.z * Math.cos(a);
+  const right = w.x * Math.cos(a) - w.z * Math.sin(a);
+  const speed = Math.round(Math.hypot(w.x, w.z) / MPH);
+  const parts: string[] = [];
+  if (Math.abs(forward) / MPH >= 1.5) parts.push(forward > 0 ? "Tailwind" : "Headwind");
+  if (Math.abs(right) / MPH >= 1.5) parts.push(right > 0 ? "Left to right" : "Right to left");
+  return {
+    speed,
+    forward,
+    right,
+    label: speed === 0 ? "Calm" : parts.join(" · ") || "Light wind",
+    /** Screen rotation; 0 means the arrow points up. */
+    arrow: (Math.atan2(right, forward) * 180) / Math.PI,
+  };
+}
+
+export function treeShape(scale: number, pine: boolean) {
+  return pine
+    ? { trunk: 0.25 * scale, canopyY: 4.1 * scale, canopyR: 1.65 * scale, canopyH: 3.1 * scale }
+    : { trunk: 0.28 * scale, canopyY: 4.1 * scale, canopyR: 1.85 * scale, canopyH: 1.65 * scale };
+}
+
+export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
+  const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
+  const f = flightFor(disc, settings.stability);
+  const hand = settings.style === "backhand" ? 1 : -1;
+  const aim = settings.aim * RAD;
+  const launch = settings.launch * RAD;
+  const v0 = settings.velocity * MPH;
+  let x = start.x;
+  let y = 1.5;
+  let z = start.z;
+  let vx = Math.sin(aim) * Math.cos(launch) * v0;
+  let vy = Math.sin(launch) * v0;
+  let vz = Math.cos(aim) * Math.cos(launch) * v0;
+  let bank = settings.hyzer * RAD * hand;
+  let nose = settings.nose * RAD;
+  const spin = clamp(settings.spin / 100, 0.1, 1);
+  const rated = 10 + f.speed * 1.35;
+  const basket = basketOf(hole);
+  const bounds = holeBounds(hole);
+  const startDistance = distance(start, basket);
+  const startFeet = startDistance / FT;
+  // Short putts are very forgiving; assistance tapers off toward the edge of Circle 1.
+  const puttAssist = startFeet <= 20.0001 ? 1 : clamp((33 - startFeet) / 13, 0, 1);
+  const basketHeading = headingTo(start, basket);
+  const aimError = Math.abs(Math.atan2(Math.sin(aim - basketHeading), Math.cos(aim - basketHeading)));
+  const assistedPutt =
+    puttAssist > 0 &&
+    (disc.type === "Putter" || disc.type === "Approach") &&
+    aimError <= 12 * puttAssist * RAD &&
+    Math.abs(settings.hyzer) <= 30 &&
+    settings.launch >= -10 && settings.launch <= 30 &&
+    settings.velocity >= Math.max(3, startFeet * 0.45) &&
+    settings.velocity <= 50;
+  const frames: Frame[] = [];
+  let treeHits = 0;
+  let cooldown = 0;
+  let outcome: Outcome = "landed";
+  let landed = false;
+  let groundTime = 0;
+  let message = "";
+  const hitTrees = new Set<number>();
+
+  const record = () => {
+    frames.push({
+      x, y, z,
+      bank: landed ? bank * Math.max(0, 1 - groundTime / 0.3) : bank,
+      nose: landed ? 0 : nose,
+      heading: Math.hypot(vx, vz) > 0.2 ? Math.atan2(vx, vz) : (frames[frames.length - 1]?.heading ?? aim),
+    });
+  };
+  record();
+
+  for (let i = 1; i <= 60 * 15; i++) {
+    const t = i * STEP;
+    if (!landed) {
+      const ax = vx - wind.x;
+      const ay = vy;
+      const az = vz - wind.z;
+      const air = Math.max(0.01, Math.hypot(ax, ay, az));
+      const horizontal = Math.max(0.01, Math.hypot(ax, az));
+      const flightAngle = Math.atan2(ay, horizontal);
+      const attack = clamp(nose - flightAngle, -0.6, 0.8);
+
+      // High-speed turn and low-speed fade. Headwinds increase airspeed.
+      const ratio = air / rated;
+      const high = clamp((ratio - 0.48) / 0.65, 0, 1.35);
+      const low = clamp((0.82 - ratio) / 0.65, 0, 1);
+      const spinStability = 1.35 - spin * 0.45;
+      const turnForce = (-f.turn * 0.09 + 0.01) * high * high;
+      const fadeForce = (0.12 + f.fade * 0.14) * low;
+      const wobble = settings.style === "forehand" ? 1.08 : 1;
+      bank += hand * (turnForce - fadeForce) * spinStability * wobble * STEP;
+      // Extreme angles tend to continue falling toward the ground.
+      if (Math.abs(bank) > 0.65) bank += Math.sign(bank) * 0.35 * STEP;
+      bank = clamp(bank, -1.35, 1.35);
+      nose += (0.035 + Math.max(0, nose) * 0.04) * STEP;
+
+      const liftCoefficient = (0.78 + f.glide * 0.085) * (1 + attack * 0.85);
+      const lift = clamp(9.81 * liftCoefficient * (air * air) / (air * air + 150), -5, 16);
+      const dragCoefficient =
+        (0.0038 + (13 - f.speed) * 0.00030) *
+        (1 + Math.abs(attack) * 0.85 + Math.max(0, nose) * 0.8) *
+        (f.speed >= 10 && air < 12 ? 1.15 : 1);
+      const drag = dragCoefficient * air;
+
+      // Lateral force is perpendicular to the direction of travel.
+      const travel = Math.max(0.01, Math.hypot(vx, vz));
+      const rx = vz / travel;
+      const rz = -vx / travel;
+      const lateral = lift * Math.sin(bank);
+      let fx = -drag * ax + rx * lateral;
+      let fz = -drag * az + rz * lateral;
+      let fy = -9.81 + lift * Math.cos(bank) - drag * ay * 0.35;
+
+      // Air moving across the disc also carries it.
+      fx += wind.x * 0.12;
+      fz += wind.z * 0.12;
+      if (air < 3) {
+        fx = wind.x * 0.2;
+        fz = wind.z * 0.2;
+        fy = -9.81;
+      }
+
+      vx += fx * STEP;
+      vy += fy * STEP;
+      vz += fz * STEP;
+
+      if (assistedPutt && treeHits === 0) {
+        const dx = basket.x - x;
+        const dy = 0.92 * BASKET_SCALE - y;
+        const dz = basket.z - z;
+        const remaining = Math.hypot(dx, dy, dz);
+        const progress = clamp(1 - Math.hypot(dx, dz) / Math.max(startDistance, 0.01), 0, 1);
+        const speed = Math.max(Math.hypot(vx, vy, vz), 6);
+        const strength = puttAssist * puttAssist;
+        const blend = 1 - Math.exp(-(5 + 15 * progress) * strength * STEP);
+        if (remaining > 0.001) {
+          vx += ((dx / remaining) * speed - vx) * blend;
+          vy += ((dy / remaining) * speed - vy) * blend;
+          vz += ((dz / remaining) * speed - vz) * blend;
+        }
+      }
+
+      x += vx * STEP;
+      y += vy * STEP;
+      z += vz * STEP;
+
+      cooldown -= STEP;
+      for (let j = 0; j < hole.trees.length; j++) {
+        const tree = hole.trees[j];
+        const dx = x - tree.x;
+        const dz = z - tree.z;
+        if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
+        const shape = treeShape(tree.scale, tree.pine);
+        const d = Math.hypot(dx, dz);
+        const trunk = y < shape.canopyY && d < shape.trunk + 0.12;
+        const cy = (y - shape.canopyY) / shape.canopyH;
+        const canopyRadius = tree.pine
+          ? shape.canopyR * clamp((1 - cy) / 2, 0, 1)
+          : shape.canopyR * Math.sqrt(Math.max(0, 1 - cy * cy));
+        const canopy = Math.abs(cy) < 1 && d < canopyRadius;
+        if (trunk || canopy) {
+          if (!hitTrees.has(j)) {
+            hitTrees.add(j);
+            treeHits++;
+          }
+          if (trunk && cooldown <= 0) {
+            const nx = d > 0.001 ? dx / d : -vx / Math.max(0.01, Math.hypot(vx, vz));
+            const nz = d > 0.001 ? dz / d : -vz / Math.max(0.01, Math.hypot(vx, vz));
+            const dot = vx * nx + vz * nz;
+            if (dot < 0) {
+              vx = (vx - 2 * dot * nx) * 0.18;
+              vz = (vz - 2 * dot * nz) * 0.18;
+            }
+            x = tree.x + nx * (shape.trunk + 0.14);
+            z = tree.z + nz * (shape.trunk + 0.14);
+            cooldown = 0.15;
+            bank *= 0.5;
+          } else if (canopy) {
+            const slow = Math.exp(-7.5 * STEP);
+            vx *= slow;
+            vz *= slow;
+            vy -= 5 * STEP;
+          }
+        }
+      }
+
+      const bx = x - basket.x;
+      const bz = z - basket.z;
+      const bd = Math.hypot(bx, bz);
+      const s = BASKET_SCALE;
+      if (bd < 0.43 * s && y >= 0.5 * s && y <= 1.25 * s) {
+        const speed = Math.hypot(vx, vy, vz);
+        // Very fast, steeply tilted discs can spit out.
+        if (speed > 27 && Math.abs(bank) > 0.7) {
+          vx *= -0.15;
+          vz *= -0.15;
+          x = basket.x + (bx / Math.max(bd, 0.01)) * (0.46 * s);
+          z = basket.z + (bz / Math.max(bd, 0.01)) * (0.46 * s);
+          message = "The disc hit the basket and bounced away.";
+        } else {
+          outcome = "holed";
+          x = basket.x;
+          z = basket.z;
+          y = 0.72 * s;
+          bank = 0;
+          record();
+          break;
+        }
+      } else if (bd < 0.12 * s && y < 0.5 * s) {
+        vx *= -0.2;
+        vz *= -0.2;
+      }
+
+      if (y <= 0.04) {
+        y = 0.04;
+        landed = true;
+        if (hole.water.some((w) => inWater({ x, z }, w))) {
+          outcome = "water";
+          record();
+          break;
+        }
+        vy = 0;
+        // Putters and approach discs sit down; faster discs skip farther.
+        const skip = 0.12 + f.speed * 0.025;
+        vx *= skip;
+        vz *= skip;
+      }
+    } else {
+      groundTime += STEP;
+      const slow = Math.exp(-4.5 * STEP);
+      vx *= slow;
+      vz *= slow;
+      const nx = x + vx * STEP;
+      const nz = z + vz * STEP;
+      const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine).trunk);
+      if (!blocked) {
+        x = nx;
+        z = nz;
+      }
+      if (hole.water.some((w) => inWater({ x, z }, w))) {
+        outcome = "water";
+        record();
+        break;
+      }
+      if (groundTime > 0.8 || Math.hypot(vx, vz) < 0.15) {
+        record();
+        break;
+      }
+    }
+
+    if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) {
+      outcome = "ob";
+      record();
+      break;
+    }
+    if (i % 2 === 0) record();
+    if (t >= 15) record();
+  }
+
+  const rest = { x, z };
+  const last = frames[frames.length - 1];
+  if (!last || last.x !== x || last.z !== z || last.y !== y) record();
+
+  let next = rest;
+  if (outcome === "water" || outcome === "ob") {
+    next = { ...start };
+    message = outcome === "water"
+      ? "Water hazard. One penalty stroke; throw again from your previous lie."
+      : "Out of bounds. One penalty stroke; throw again from your previous lie.";
+  } else if (outcome === "holed") {
+    message = "The disc is in the basket!";
+  } else {
+    // Keep the next lie clear of the basket itself.
+    const bd = distance(rest, basket);
+    if (bd < 0.8) {
+      const h = bd > 0.001 ? headingTo(basket, rest) : aim + Math.PI;
+      next = { x: basket.x + Math.sin(h) * 0.8, z: basket.z + Math.cos(h) * 0.8 };
+    }
+    if (!message) {
+      message = treeHits
+        ? `Hit ${treeHits === 1 ? "a tree" : `${treeHits} trees`}. ${Math.round(distance(next, basket) / FT)} ft to the basket.`
+        : `Landed ${Math.round(distance(next, basket) / FT)} ft from the basket.`;
+    }
+  }
+  return { frames, dt: STEP * 2, outcome, rest, next, treeHits, carried: distance(start, rest), message };
+}
+
+/** Find a level putt that reaches the basket, if one exists. */
+export function solvePutt(hole: Hole, start: Point, current: ThrowSettings, wind: Wind): ThrowSettings {
+  const basket = basketOf(hole);
+  const d = distance(start, basket);
+  const aim = headingTo(start, basket) / RAD;
+  const base: ThrowSettings = {
+    ...current,
+    discId: "putter",
+    stability: "stock",
+    aim,
+    launch: d < 8 ? 0 : 3,
+    hyzer: 0,
+    nose: 2,
+    spin: 70,
+  };
+  let best = base;
+  let bestScore = Infinity;
+  const offsets = d < 4 ? [0, -4, 4, -8, 8] : [0, -2, 2, -4, 4, -7, 7, -10, 10];
+  // Choose a comfortable speed in the middle of the successful short-putt range.
+  const minimumVelocity = d <= 20 * FT + 0.0001 ? Math.max(3, Math.round((d / FT) * 1.1)) : 3;
+  for (const offset of offsets) {
+    for (let velocity = minimumVelocity; velocity <= 36; velocity += 0.5) {
+      const candidate = { ...base, aim: aim + offset, velocity };
+      const sim = simulateThrow(hole, start, candidate, wind);
+      if (sim.outcome === "holed") return candidate;
+      let closest = Infinity;
+      for (const fr of sim.frames) {
+        closest = Math.min(closest, Math.hypot(fr.x - basket.x, fr.z - basket.z, fr.y - 0.9 * BASKET_SCALE));
+      }
+      if (closest < bestScore) {
+        bestScore = closest;
+        best = candidate;
+      }
+    }
+    if (bestScore < 0.3) break;
+  }
+  return best;
+}

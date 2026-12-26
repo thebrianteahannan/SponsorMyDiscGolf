@@ -1,0 +1,500 @@
+import * as THREE from "three";
+import { acquireSceneSlot, createBarkTexture, createHoleSky, createRenderer, createTurfTexture, detectQuality, releaseSceneSlot } from "@smdg/engine";
+import { createPuttingCircles } from "./puttingCircles";
+import { BASKET_SCALE, basketOf, holeBounds, teeOf, type Hole, type Point } from "@/lib/game/holes";
+import { treeShape, type Frame, type Simulation, type Wind } from "@/lib/game/physics";
+import { attachAimDrag } from "./aimDrag";
+import { attachAngleHover } from "./angleHover";
+import { createGameAvatar } from "@/components/avatar/gameAvatar";
+import type { Avatar } from "@/lib/game/avatar";
+import { createGameDisc } from "./gameDisc";
+import type { ThrowSettings } from "@/lib/game/physics";
+
+export type CameraMode = "player" | "overview";
+export type SceneState = {
+  lie: Point;
+  aim: number;
+  preview: Frame[];
+  color: string;
+  settings?: ThrowSettings;
+  avatar?: Avatar | null;
+  camera: CameraMode;
+  wind: Wind;
+};
+export type GameScene = {
+  update: (state: SceneState) => void;
+  play: (sim: Simulation, color: string, done: () => void) => void;
+  onAim: (handler: (aim: number, launch?: number) => void) => void;
+  onAngle: (handler: (delta: number) => void) => void;
+  skip: () => void;
+  dispose: () => void;
+};
+
+const RAD = Math.PI / 180;
+const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
+
+export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene | null {
+  if (!acquireSceneSlot()) return null;
+  let renderer: THREE.WebGLRenderer;
+  const quality = detectQuality();
+  try {
+    renderer = createRenderer(canvas, quality);
+  } catch (error) {
+    releaseSceneSlot();
+    throw error;
+  }
+  const shadows = quality.tier !== "mobile";
+  renderer.shadowMap.enabled = shadows;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.setClearColor(0xb9cddd, 1);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xb9cddd, 180, 650);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1200);
+  const sky = createHoleSky();
+  sky.mesh.scale.setScalar(3);
+  scene.add(sky.mesh);
+  scene.add(new THREE.HemisphereLight(0xe0efff, 0x40552d, 1.7));
+
+  const bounds = holeBounds(hole);
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const width = bounds.maxX - bounds.minX;
+  const length = bounds.maxZ - bounds.minZ;
+  const sun = new THREE.DirectionalLight(0xfff0d5, 2.4);
+  sun.position.set(cx - 60, 120, -cz + 40);
+  sun.target.position.copy(vec(cx, 0, cz));
+  if (shadows) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const extent = Math.max(width, length) * 0.65;
+    Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 1, far: 500 });
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.04;
+  }
+  scene.add(sun, sun.target);
+
+  const rough = createTurfTexture("rough");
+  rough.repeat.set(100, 100);
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(1600, 1600),
+    new THREE.MeshStandardMaterial({ map: rough, color: 0xb5c9a5, roughness: 1 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.copy(vec(cx, -0.02, cz));
+  ground.receiveShadow = shadows;
+  scene.add(ground);
+
+  const fairwayTexture = createTurfTexture("fairway");
+  fairwayTexture.repeat.set(1, 1);
+  const fairwayMaterial = new THREE.MeshStandardMaterial({ map: fairwayTexture, color: 0xd5e8bd, roughness: 0.95 });
+  for (let i = 1; i < hole.path.length; i++) {
+    const a = hole.path[i - 1];
+    const b = hole.path[i];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const geometry = new THREE.PlaneGeometry(hole.fairwayWidth, len);
+    const uv = geometry.attributes.uv;
+    for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * hole.fairwayWidth / 8, uv.getY(j) * len / 8);
+    geometry.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geometry, fairwayMaterial);
+    mesh.position.copy(vec((a.x + b.x) / 2, 0.01 + i * 0.001, (a.z + b.z) / 2));
+    mesh.rotation.y = -Math.atan2(b.x - a.x, b.z - a.z);
+    mesh.receiveShadow = shadows;
+    scene.add(mesh);
+  }
+  for (const p of hole.path) {
+    const geometry = new THREE.CircleGeometry(hole.fairwayWidth / 2, 32);
+    const uv = geometry.attributes.uv;
+    for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * hole.fairwayWidth / 8, uv.getY(j) * hole.fairwayWidth / 8);
+    const mesh = new THREE.Mesh(geometry, fairwayMaterial);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.copy(vec(p.x, 0.008, p.z));
+    mesh.receiveShadow = shadows;
+    scene.add(mesh);
+  }
+
+  const tee = teeOf(hole);
+  const pad = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 0.08, 3),
+    new THREE.MeshStandardMaterial({ color: 0xaaa69a, roughness: 0.9 }),
+  );
+  pad.position.copy(vec(tee.x, 0.04, tee.z));
+  pad.receiveShadow = shadows;
+  scene.add(pad);
+
+  // Boundary markers show where the playable area ends.
+  const markerGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6);
+  const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xf4f1ea });
+  const markerPositions: Point[] = [];
+  for (let x = bounds.minX; x <= bounds.maxX; x += 10) {
+    markerPositions.push({ x, z: bounds.minZ }, { x, z: bounds.maxZ });
+  }
+  for (let z = bounds.minZ; z <= bounds.maxZ; z += 10) {
+    markerPositions.push({ x: bounds.minX, z }, { x: bounds.maxX, z });
+  }
+  const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, markerPositions.length);
+  const dummy = new THREE.Object3D();
+  markerPositions.forEach((p, i) => {
+    dummy.position.copy(vec(p.x, 0.4, p.z));
+    dummy.updateMatrix();
+    markers.setMatrixAt(i, dummy.matrix);
+  });
+  scene.add(markers);
+
+  const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x287fa8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.92 });
+  for (const w of hole.water) {
+    const geometry = new THREE.CircleGeometry(1, 48);
+    const positions = geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const u = positions.getX(i) * w.rx;
+      const v = positions.getY(i) * w.rz;
+      const c = Math.cos(w.rotation);
+      const s = Math.sin(w.rotation);
+      const x = u * c + v * s;
+      const z = -u * s + v * c;
+      positions.setXYZ(i, w.x + x, 0.035, -(w.z + z));
+    }
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geometry, waterMaterial);
+    mesh.material.side = THREE.DoubleSide;
+    scene.add(mesh);
+  }
+
+  const bark = createBarkTexture();
+  const trunkGeometry = new THREE.CylinderGeometry(0.65, 1, 1, 8);
+  const leafGeometry = new THREE.IcosahedronGeometry(1, 1);
+  const pineGeometry = new THREE.ConeGeometry(1, 1, 9);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ map: bark, color: 0xc8b49b, roughness: 1 });
+  const leafMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+  const count = Math.max(1, hole.trees.length);
+  const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, count);
+  const leaves = new THREE.InstancedMesh(leafGeometry, leafMaterial, count * 3);
+  const pines = new THREE.InstancedMesh(pineGeometry, leafMaterial, count);
+  let leafCount = 0;
+  let pineCount = 0;
+  const setInstance = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+    dummy.position.copy(vec(x, y, z));
+    dummy.rotation.set(0, index * 1.7, 0);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index, dummy.matrix);
+  };
+  hole.trees.forEach((t, i) => {
+    const shape = treeShape(t.scale, t.pine);
+    const trunkHeight = shape.canopyY;
+    setInstance(trunks, i, t.x, trunkHeight / 2, t.z, shape.trunk, trunkHeight, shape.trunk);
+    if (t.pine) {
+      setInstance(pines, pineCount, t.x, shape.canopyY, t.z, shape.canopyR, shape.canopyH * 2, shape.canopyR);
+      pines.setColorAt(pineCount++, new THREE.Color(i % 2 ? 0x245c3b : 0x2c6840));
+    } else {
+      const offsets = [[0, 0, 0, 0.82], [0.38, -0.12, 0.15, 0.62], [-0.32, 0.15, -0.2, 0.65]];
+      offsets.forEach(([ox, oy, oz, size], j) => {
+        setInstance(
+          leaves, leafCount,
+          t.x + ox * shape.canopyR, shape.canopyY + oy * shape.canopyH, t.z + oz * shape.canopyR,
+          shape.canopyR * size, shape.canopyH * size, shape.canopyR * size,
+        );
+        leaves.setColorAt(leafCount++, new THREE.Color([0x397d35, 0x478b3b, 0x2f6e32][(i + j) % 3]));
+      });
+    }
+  });
+  trunks.count = hole.trees.length;
+  leaves.count = leafCount;
+  pines.count = pineCount;
+  for (const mesh of [trunks, leaves, pines]) {
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = shadows;
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+  }
+
+  const basket = basketOf(hole);
+  const pin = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0xd8dee3, metalness: 0.65, roughness: 0.3 });
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xffcf33, emissive: 0x4d3800, roughness: 0.4 });
+  const addPart = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = shadows;
+    pin.add(mesh);
+    return mesh;
+  };
+  addPart(new THREE.CylinderGeometry(0.035, 0.04, 1.25, 12), metal, 0, 0.625, 0);
+  addPart(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 16), metal, 0, 0.02, 0);
+  addPart(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 24), yellow, 0, 1.2, 0);
+  addPart(new THREE.CylinderGeometry(0.34, 0.25, 0.18, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xc9d0d6, metalness: 0.6, roughness: 0.3, side: THREE.DoubleSide, wireframe: true }), 0, 0.6, 0);
+  const ring = addPart(new THREE.TorusGeometry(0.34, 0.018, 6, 32), metal, 0, 0.69, 0);
+  ring.rotation.x = Math.PI / 2;
+  addPart(new THREE.CylinderGeometry(0.25, 0.25, 0.025, 20), metal, 0, 0.51, 0);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const from = new THREE.Vector3(Math.cos(a) * 0.3, 1.16, Math.sin(a) * 0.3);
+    const to = new THREE.Vector3(Math.cos(a) * 0.12, 0.7, Math.sin(a) * 0.12);
+    const direction = to.clone().sub(from);
+    const chain = addPart(new THREE.CylinderGeometry(0.009, 0.009, direction.length(), 4), metal, 0, 0, 0);
+    chain.position.copy(from).add(to).multiplyScalar(0.5);
+    chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  }
+  pin.scale.setScalar(BASKET_SCALE);
+  pin.position.copy(vec(basket.x, 0, basket.z));
+  scene.add(pin);
+
+  const beacon = new THREE.Group();
+  const beaconMaterial = new THREE.MeshBasicMaterial({ color: 0xffdc45, transparent: true, opacity: 0.85 });
+  const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.65), beaconMaterial);
+  diamond.position.y = 4.2;
+  beacon.add(diamond);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 2, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffdc45, transparent: true, opacity: 0.45 }),
+  );
+  beam.position.y = 2.9;
+  beacon.add(beam);
+  beacon.position.copy(pin.position);
+  scene.add(beacon);
+
+  const puttingCircles = createPuttingCircles(scene, canvas, hole);
+  const discModel = createGameDisc(shadows);
+  const disc = discModel.group;
+  scene.add(disc);
+  const avatar = createGameAvatar(scene, shadows, disc, basketOf(hole), tee);
+
+  const lieRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.7, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff5c8a, side: THREE.DoubleSide }),
+  );
+  lieRing.rotation.x = -Math.PI / 2;
+  scene.add(lieRing);
+
+  const makeLine = (color: number, opacity: number) => {
+    const geometry = new THREE.BufferGeometry();
+    const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+    const line = new THREE.Line(geometry, material);
+    line.frustumCulled = false;
+    scene.add(line);
+    return line;
+  };
+  const previewLine = makeLine(0xffffff, 0.85);
+  const trailLine = makeLine(0xffe066, 0.9);
+  const landing = new THREE.Mesh(
+    new THREE.RingGeometry(0.7, 1, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
+  );
+  landing.rotation.x = -Math.PI / 2;
+  scene.add(landing);
+
+  function setLine(line: THREE.Line, frames: Frame[]) {
+    line.geometry.dispose();
+    line.geometry = new THREE.BufferGeometry().setFromPoints(frames.map((f) => vec(f.x, Math.max(0.08, f.y), f.z)));
+    line.visible = frames.length > 1;
+  }
+
+  const particleCount = 90;
+  const particlePositions = new Float32Array(particleCount * 3);
+  const particleSeeds = Array.from({ length: particleCount }, () => [Math.random(), Math.random(), Math.random()]);
+  const particleGeometry = new THREE.BufferGeometry();
+  particleGeometry.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
+  const particles = new THREE.Points(
+    particleGeometry,
+    new THREE.PointsMaterial({ color: 0xf2f5df, size: 0.12, transparent: true, opacity: 0.65, depthWrite: false }),
+  );
+  particles.frustumCulled = false;
+  scene.add(particles);
+
+  let state: SceneState = {
+    lie: tee, aim: 0, preview: [], color: "#ffd23f", camera: "player", wind: { x: 0, z: 0 },
+  };
+  let animation: { sim: Simulation; elapsed: number; done: () => void } | null = null;
+  let disposed = false;
+  let frameId = 0;
+  let last = performance.now();
+  let snap = true;
+  const look = new THREE.Vector3();
+  const desired = new THREE.Vector3();
+  const desiredLook = new THREE.Vector3();
+
+  function placeDisc(f: Frame) {
+    disc.position.copy(vec(f.x, Math.max(0.08, f.y), f.z));
+    disc.rotation.set(f.nose, -f.heading, -f.bank, "YXZ");
+  }
+
+  function finish() {
+    if (!animation) return;
+    const current = animation;
+    animation = null;
+    avatar.playback.finish();
+    const frames = current.sim.frames;
+    placeDisc(frames[frames.length - 1]);
+    setLine(trailLine, avatar.playback.trail(frames, frames.length - 1, current.sim.dt, true));
+    current.done();
+  }
+
+  const resize = () => {
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = camera.aspect < 1 ? 75 : 60;
+    camera.updateProjectionMatrix();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  resize();
+
+  let aimHandler: ((aim: number, launch?: number) => void) | null = null;
+  const aimDrag = attachAimDrag({
+    canvas,
+    camera,
+    getState: () => state,
+    disabled: () => !aimHandler || Boolean(animation) || disposed,
+    onAim: (aim, launch) => aimHandler?.(aim, launch),
+  });
+
+  const angleHover = attachAngleHover({
+    canvas, camera, getState: () => state,
+    disabled: () => !aimHandler || Boolean(animation) || disposed,
+    dragging: () => aimDrag.active(),
+  });
+
+  function tick(now: number) {
+    if (disposed) return;
+    const delta = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    let focus: Frame | null = null;
+    const time = now / 1000;
+    const updatedAvatar = Boolean(animation);
+    if (animation && avatar.playback.advance(animation, state, delta, time)) {
+      const { sim } = animation;
+      const index = Math.min(Math.floor(animation.elapsed / sim.dt), sim.frames.length - 1);
+      if (index >= sim.frames.length - 1 && !avatar.playback.holdFinish()) {
+        finish();
+      } else {
+        focus = sim.frames[index];
+        avatar.playback.place(placeDisc, focus, sim.frames[0]);
+        if (focus.y > 0.1) discModel.spin(delta, (state.settings?.spin ?? 75) / 100);
+        if (index % 3 === 0) setLine(trailLine, avatar.playback.trail(sim.frames, index, sim.dt));
+      }
+    }
+
+    if (state.camera === "overview") {
+      const size = Math.max(length, width / Math.max(0.5, camera.aspect));
+      desired.copy(vec(cx, size * 1.05 + 15, cz - size * 0.28));
+      desiredLook.copy(vec(cx, 0, cz));
+    } else if (focus && animation) {
+      const a = state.aim * RAD;
+      // Follow the original throwing direction to keep the camera stable.
+      const fx = Math.sin(a);
+      const fz = Math.cos(a);
+      desired.copy(vec(focus.x - fx * 7, Math.max(3.2, focus.y + 2.8), focus.z - fz * 7));
+      desiredLook.copy(vec(focus.x + fx * 8, Math.max(1, focus.y * 0.65), focus.z + fz * 8));
+    } else {
+      const a = state.aim * RAD;
+      const fx = Math.sin(a);
+      const fz = Math.cos(a);
+      const remaining = Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z);
+      const back = remaining < 15 ? 4.5 : 7;
+      desired.copy(vec(state.lie.x - fx * back, remaining < 15 ? 2.8 : 4, state.lie.z - fz * back));
+      desiredLook.copy(vec(state.lie.x + fx * Math.min(25, Math.max(5, remaining)), 1.2, state.lie.z + fz * Math.min(25, Math.max(5, remaining))));
+    }
+
+    avatar.playback.camera(state, desired, desiredLook);
+    const blend = aimDrag.active() && !animation ? 0 : snap ? 1 : 1 - Math.exp(-delta * (animation ? 5 : 7));
+    camera.position.lerp(desired, blend);
+    look.lerp(desiredLook, blend);
+    camera.lookAt(look);
+    snap = false;
+    sky.mesh.position.copy(camera.position);
+    diamond.rotation.y += delta * 1.5;
+
+    const anchor = focus ?? { x: state.lie.x, y: 0, z: state.lie.z };
+    for (let i = 0; i < particleCount; i++) {
+      const [a, b, c] = particleSeeds[i];
+      const wrap = (v: number, range: number) => ((v % range) + range) % range - range / 2;
+      const px = wrap(a * 40 + state.wind.x * time - anchor.x, 40) + anchor.x;
+      const pz = wrap(c * 40 + state.wind.z * time - anchor.z, 40) + anchor.z;
+      particlePositions[i * 3] = px;
+      particlePositions[i * 3 + 1] = 0.4 + b * 6 + Math.sin(time + i) * 0.2;
+      particlePositions[i * 3 + 2] = -pz;
+    }
+    particleGeometry.attributes.position.needsUpdate = true;
+    particles.visible = Math.hypot(state.wind.x, state.wind.z) > 0.2;
+
+    puttingCircles.render(focus ?? state.lie, state.aim);
+    angleHover.render();
+    if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
+    renderer.render(scene, camera);
+    frameId = requestAnimationFrame(tick);
+  }
+  frameId = requestAnimationFrame(tick);
+
+  return {
+    update(next) {
+      const changedLie = next.lie.x !== state.lie.x || next.lie.z !== state.lie.z;
+      state = next;
+      lieRing.position.copy(vec(next.lie.x, 0.06, next.lie.z));
+      if (!animation) {
+        if (next.settings) discModel.setDisc(next.settings);
+        const a = next.aim * RAD;
+        disc.position.copy(vec(next.lie.x + Math.sin(a) * 0.5, 1.5, next.lie.z + Math.cos(a) * 0.5));
+        const hand = next.settings?.style === "forehand" ? -1 : 1;
+        disc.rotation.set(
+          (next.settings?.nose ?? 0) * RAD,
+          -a,
+          -(next.settings?.hyzer ?? 0) * hand * RAD,
+          "YXZ",
+        );
+        if (changedLie) setLine(trailLine, []);
+      }
+      setLine(previewLine, animation ? [] : next.preview);
+      const end = next.preview[next.preview.length - 1];
+      landing.visible = Boolean(end && !animation);
+      if (end) landing.position.copy(vec(end.x, 0.07, end.z));
+    },
+    play(sim, _color, done) {
+      if (state.settings) discModel.setDisc(state.settings);
+      previewLine.visible = false;
+      landing.visible = false;
+      setLine(trailLine, []);
+      animation = { sim, elapsed: 0, done };
+      avatar.playback.start(state);
+    },
+    onAim(handler) {
+      aimHandler = handler;
+    },
+    onAngle(handler) {
+      angleHover.onChange(handler);
+    },
+    skip: finish,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      aimDrag.dispose();
+      angleHover.dispose();
+      puttingCircles.dispose();
+      animation = null;
+      cancelAnimationFrame(frameId);
+      observer.disconnect();
+      const geometries = new Set<THREE.BufferGeometry>();
+      const materials = new Set<THREE.Material>();
+      scene.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (mesh.geometry) geometries.add(mesh.geometry);
+        if (mesh.material) {
+          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(m);
+        }
+        if ((node as THREE.InstancedMesh).isInstancedMesh) (node as THREE.InstancedMesh).dispose();
+      });
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      discModel.dispose();
+      avatar.dispose();
+      rough.dispose();
+      fairwayTexture.dispose();
+      bark.dispose();
+      sun.shadow.dispose();
+      renderer.dispose();
+      releaseSceneSlot();
+    },
+  };
+}

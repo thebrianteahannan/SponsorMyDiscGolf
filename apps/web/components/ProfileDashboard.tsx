@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import AccountSecurity from "@/components/AccountSecurity";
+import ProfileAvatar from "@/components/avatar/ProfileAvatar";
+import ProfileAces from "@/components/game/ProfileAces";
 import SpinDyeCollection from "@/components/SpinDyeCollection";
 import { securityRequest } from "@/lib/securityClient";
 import MessageInbox from "@/components/MessageInbox";
@@ -72,6 +74,8 @@ export default function ProfileDashboard() {
   return (
     <div>
       {verification === "approved" ? <ProfileSectionNav /> : null}
+      <ProfileAvatar key={`avatar-${user.id}`} />
+      <ProfileAces key={`aces-${user.id}`} userId={user.id} />
       <MessageInbox inquiries={inquiries} userId={user.id} />
       <AccountSecurity key={`security-${user.id}`} />
       {verification && verification !== "frozen" && verification !== "removed" && verification !== "error" ? (

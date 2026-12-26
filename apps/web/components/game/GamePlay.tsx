@@ -1,0 +1,476 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HoleMap from "./HoleMap";
+import ThrowControls from "./ThrowControls";
+import type { CameraMode, GameScene } from "./gameScene";
+import type { Avatar } from "@/lib/game/avatar";
+import dynamic from "next/dynamic";
+import { aceDisc, type AceReplay as AceReplayData } from "@/lib/game/aces";
+
+const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
+import { saveAce } from "@/lib/game/acesClient";
+import { getCurrentUser } from "@/lib/storage";
+import {
+  basketOf, clamp, distance, feet, formatRelative, headingTo, holeLength,
+  scoreName, teeOf, type Hole, type Point,
+} from "@/lib/game/holes";
+import {
+  DISCS, describeWind, randomWind, simulateThrow, solvePutt,
+  type Simulation, type ThrowSettings, type Wind,
+} from "@/lib/game/physics";
+
+type Round = {
+  lie: Point;
+  strokes: number;
+  penalties: number;
+  finished: boolean;
+  wind: Wind;
+  history: string[];
+};
+
+const DEG = 180 / Math.PI;
+
+function initialAim(hole: Hole, lie: Point) {
+  const target = distance(lie, teeOf(hole)) < 0.1 && hole.path.length > 1 ? hole.path[1] : basketOf(hole);
+  return Math.round(headingTo(lie, target) * DEG * 2) / 2;
+}
+
+function initialSettings(hole: Hole): ThrowSettings {
+  return {
+    discId: holeLength(hole) > 85 ? "driver" : holeLength(hole) > 55 ? "fairway" : "midrange",
+    stability: "stock",
+    aim: initialAim(hole, teeOf(hole)),
+    launch: 8,
+    hyzer: -5,
+    nose: 2,
+    velocity: 50,
+    spin: 75,
+    style: "backhand",
+  };
+}
+
+function newRound(hole: Hole): Round {
+  return { lie: { ...teeOf(hole) }, strokes: 0, penalties: 0, finished: false, wind: { x: 1.5, z: -1 }, history: [] };
+}
+
+export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?: string; avatar?: Avatar | null }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<GameScene | null>(null);
+  const [round, setRound] = useState<Round>(() => newRound(hole));
+  const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(hole));
+  const [flying, setFlying] = useState(false);
+  const flyingRef = useRef(false);
+  const [message, setMessage] = useState("Choose a disc and set up your drive.");
+  const [camera, setCamera] = useState<CameraMode>("player");
+  const [previewMode, setPreviewMode] = useState<"full" | "short" | "off">("full");
+  const [sceneError, setSceneError] = useState(false);
+  const [sceneReady, setSceneReady] = useState(0);
+  const [best, setBest] = useState<number | null>(null);
+  const [lastTrail, setLastTrail] = useState<Simulation | null>(null);
+  const [aceStatus, setAceStatus] = useState("");
+  const [aceReplay, setAceReplay] = useState<AceReplayData | null>(null);
+  const [showReplay, setShowReplay] = useState(false);
+
+  const basket = basketOf(hole);
+  const remaining = distance(round.lie, basket);
+  const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
+  const wind = describeWind(round.wind, settings.aim);
+
+  const simulation = useMemo(
+    () => simulateThrow(hole, round.lie, settings, round.wind),
+    [hole, round.lie, settings, round.wind],
+  );
+  const preview = useMemo(() => {
+    if (round.finished || previewMode === "off") return [];
+    if (previewMode === "short") return simulation.frames.slice(0, Math.max(2, Math.ceil(simulation.frames.length * 0.35)));
+    return simulation.frames;
+  }, [simulation, previewMode, round.finished]);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) setRound((r) => r.strokes === 0 && !flyingRef.current ? { ...r, wind: randomWind() } : r);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(`smdg-game-best-${hole.id}`);
+      const value = saved ? Number(saved) : NaN;
+      void Promise.resolve().then(() => setBest(Number.isFinite(value) && value > 0 ? value : null));
+    } catch {
+      // Scores still work when browser storage is unavailable.
+    }
+  }, [hole.id]);
+
+  useEffect(() => {
+    if (showReplay) return;
+    let cancelled = false;
+    let timer = 0;
+    let attempts = 0;
+    let mounted: GameScene | null = null;
+    void import("./gameScene").then(({ mountGameScene }) => {
+      const start = () => {
+        if (cancelled || !canvasRef.current) return;
+        try {
+          mounted = mountGameScene(canvasRef.current, hole);
+          if (!mounted && attempts++ < 20) {
+            timer = window.setTimeout(start, 150);
+            return;
+          }
+          if (!mounted) {
+            setSceneError(true);
+            return;
+          }
+          sceneRef.current = mounted;
+          setSceneError(false);
+          setSceneReady((n) => n + 1);
+        } catch {
+          setSceneError(true);
+        }
+      };
+      start();
+    }).catch(() => {
+      if (!cancelled) setSceneError(true);
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      mounted?.dispose();
+      sceneRef.current = null;
+    };
+  }, [hole, showReplay]);
+
+  useEffect(() => {
+    sceneRef.current?.update({
+      lie: round.lie,
+      aim: settings.aim,
+      preview,
+      color: disc.color,
+      settings,
+      avatar,
+      camera,
+      wind: round.wind,
+    });
+  }, [round.lie, round.wind, settings, avatar, preview, disc.color, camera, sceneReady]);
+
+  useEffect(() => {
+    sceneRef.current?.onAim((aim, launch) => {
+      if (!flyingRef.current && !round.finished) setSettings((s) => ({ ...s, aim, launch: launch ?? s.launch }));
+    });
+    sceneRef.current?.onAngle((delta) => {
+      if (!flyingRef.current && !round.finished) {
+        setSettings((s) => ({ ...s, hyzer: clamp(s.hyzer + delta, -45, 45) }));
+      }
+    });
+  }, [sceneReady, round.finished]);
+
+  const complete = useCallback((sim: Simulation) => {
+    flyingRef.current = false;
+    setFlying(false);
+    setLastTrail(sim);
+    setMessage(sim.message);
+    const penalty = sim.outcome === "water" || sim.outcome === "ob" ? 1 : 0;
+    const strokes = round.strokes + 1 + penalty;
+    const finished = sim.outcome === "holed";
+    const nextWind = randomWind();
+    const shortPutt = !finished && distance(sim.next, basketOf(hole)) <= 10;
+    setRound((r) => ({
+      ...r,
+      lie: finished ? { ...basketOf(hole) } : sim.next,
+      strokes,
+      penalties: r.penalties + penalty,
+      finished,
+      wind: finished ? r.wind : nextWind,
+      history: [...r.history, `${feet(sim.carried)} ft — ${sim.message}`],
+    }));
+    if (finished) {
+      setBest((previous) => {
+        const next = previous === null ? strokes : Math.min(previous, strokes);
+        try {
+          window.localStorage.setItem(`smdg-game-best-${hole.id}`, String(next));
+        } catch {
+          // Ignore unavailable browser storage.
+        }
+        return next;
+      });
+    } else if (shortPutt) {
+      setSettings((s) => solvePutt(hole, sim.next, s, nextWind));
+      setMessage(`${sim.message} Putt lined up; adjust the settings or throw.`);
+    } else {
+      setSettings((s) => ({ ...s, aim: initialAim(hole, sim.next) }));
+    }
+  }, [hole, round.strokes]);
+
+  function throwDisc() {
+    if (flyingRef.current || round.finished) return;
+    flyingRef.current = true;
+    setFlying(true);
+    setMessage("Disc in flight…");
+    const sim = simulation;
+    if (round.strokes === 0 && sim.outcome === "holed") {
+      const userId = getCurrentUser()?.id ?? null;
+      const replay = { hole, settings: { ...settings }, wind: { ...round.wind }, avatar: avatar ?? null };
+      setAceReplay(replay);
+      setAceStatus("Saving ace…");
+      void saveAce({
+        replay,
+        id: crypto.randomUUID(),
+        holeId: hole.id,
+        holeName: hole.name,
+        distance: feet(holeLength(hole)),
+        par: hole.par,
+        disc: aceDisc(settings.discId, settings.stability),
+        createdAt: new Date().toISOString(),
+      }, userId)
+        .then((result) => setAceStatus(result === "saved"
+          ? "Ace saved to your profile."
+          : "Ace saved in this browser. Log in to add it to your profile."))
+        .catch(() => setAceStatus("Could not save your ace. Open your profile later to try again."));
+    }
+    if (sceneRef.current) sceneRef.current.play(sim, disc.color, () => complete(sim));
+    else complete(sim);
+  }
+
+  function restart() {
+    if (flyingRef.current) return;
+    setRound({ ...newRound(hole), wind: randomWind() });
+    setSettings(initialSettings(hole));
+    setMessage("Choose a disc and set up your drive.");
+    setLastTrail(null);
+    setAceReplay(null);
+    setCamera("player");
+  }
+
+  function change(patch: Partial<ThrowSettings>) {
+    if (!flyingRef.current) setSettings((s) => ({ ...s, ...patch }));
+  }
+
+  function lineUpPutt() {
+    setSettings(solvePutt(hole, round.lie, settings, round.wind));
+    setMessage("Putt lined up. Adjust the settings or throw.");
+  }
+
+  function suggestThrow() {
+    if (remaining <= 30) {
+      lineUpPutt();
+      return;
+    }
+    const target = distance(round.lie, teeOf(hole)) < 0.1 && hole.path.length > 2
+      ? hole.path[1]
+      : basket;
+    let bestSettings = settings;
+    let bestScore = Infinity;
+    const discIds = remaining > 100 ? ["driver", "fairway"] : remaining > 65 ? ["fairway", "midrange", "driver"] : ["midrange", "approach"];
+    const baseAim = headingTo(round.lie, target) * DEG;
+    for (const discId of discIds) {
+      for (const offset of [-12, -6, 0, 6, 12]) {
+        for (let velocity = 20; velocity <= 70; velocity += 5) {
+          const candidate: ThrowSettings = {
+            ...settings,
+            discId,
+            stability: "stock",
+            aim: baseAim + offset,
+            launch: 8,
+            hyzer: -5,
+            nose: 2,
+            velocity,
+            spin: 75,
+          };
+          const sim = simulateThrow(hole, round.lie, candidate, round.wind);
+          const score = sim.outcome === "holed"
+            ? -1
+            : sim.outcome === "water" || sim.outcome === "ob"
+              ? 1000
+              : distance(sim.next, basket) + (target !== basket ? distance(sim.next, target) * 0.35 : 0);
+          if (score < bestScore) {
+            bestScore = score;
+            bestSettings = candidate;
+          }
+        }
+      }
+    }
+    setSettings(bestSettings);
+    setMessage("Suggested throw selected. Adjust any setting or throw.");
+  }
+
+  const shownStrokes = round.strokes + (flying ? 1 : 0);
+  const relative = round.finished
+    ? formatRelative(round.strokes - hole.par)
+    : shownStrokes > hole.par
+      ? formatRelative(shownStrokes - hole.par)
+      : "—";
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 space-y-4">
+        <div className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-card p-3 text-center sm:grid-cols-6">
+          {[
+            ["Hole", "1"],
+            ["Par", String(hole.par)],
+            ["Throws", String(shownStrokes)],
+            ["+/- Par", relative],
+            ["To basket", round.finished ? "In" : `${feet(remaining)} ft`],
+            ["Best", best === null ? "—" : `${best} (${formatRelative(best - hole.par)})`],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <div className="text-xs uppercase tracking-wider text-muted">{label}</div>
+              <div data-testid={`score-${label}`} className="font-display text-2xl text-ink">{value}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="relative overflow-hidden rounded-xl border border-line bg-[#23452b]">
+          <canvas ref={canvasRef} className="block h-[420px] w-full sm:h-[560px]" aria-label="3D disc golf course" />
+          {sceneError ? (
+            <div className="absolute inset-0 flex items-center justify-center bg-desk/80 p-6 text-center">
+              3D view is unavailable. You can still play using the hole map below.
+            </div>
+          ) : null}
+          <div className="absolute left-3 top-3 flex items-center gap-2 rounded-lg bg-desk/85 px-3 py-2 backdrop-blur">
+            <span
+              aria-hidden="true"
+              className="inline-block text-2xl leading-none text-neon"
+              style={{ transform: `rotate(${Math.round(wind.arrow)}deg)` }}
+            >
+              {wind.speed ? "↑" : "•"}
+            </span>
+            <div>
+              <div className="text-sm font-semibold">Wind {wind.speed} mph</div>
+              <div className="text-xs text-muted">{wind.label}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCamera((c) => c === "player" ? "overview" : "player")}
+            className="absolute right-3 top-3 rounded-lg bg-desk/85 px-3 py-2 text-sm font-semibold text-ink"
+          >
+            {camera === "player" ? "Overview" : "Player view"}
+          </button>
+
+          {!flying && !round.finished && !sceneError ? (
+            <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
+              Drag the trajectory line left or right to aim, up or down to change launch angle · Hover over it to adjust hyzer or anhyzer
+            </div>
+          ) : null}
+
+          {round.finished ? (
+            <div className="absolute inset-x-3 bottom-3 rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
+              <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>
+              <p className="mt-1">
+                {round.strokes} {round.strokes === 1 ? "throw" : "throws"} · Par {hole.par} · {formatRelative(round.strokes - hole.par)}
+              </p>
+              {round.penalties ? <p className="text-sm text-muted">Includes {round.penalties} penalty {round.penalties === 1 ? "stroke" : "strokes"}.</p> : null}
+              {round.strokes === 1 && aceStatus ? <p className="mt-2 text-sm text-muted">{aceStatus}</p> : null}
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {aceReplay && !sceneError ? (
+                  <button type="button" onClick={() => setShowReplay(true)} className="rounded-full border border-neon px-5 py-2 font-semibold text-neon">Watch replay</button>
+                ) : null}
+                <button type="button" onClick={restart} className="rounded-full bg-neon px-5 py-2 font-semibold text-desk">Play again</button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card p-3">
+          {flying ? (
+            <button type="button" onClick={() => sceneRef.current?.skip()} className="rounded-full border border-neon px-5 py-2.5 font-semibold text-neon">
+              Skip animation
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={throwDisc}
+              disabled={round.finished}
+              className="rounded-full bg-neon px-7 py-2.5 font-sport text-lg font-bold uppercase tracking-wider text-desk disabled:opacity-40"
+            >
+              Throw disc
+            </button>
+          )}
+          {!round.finished ? (
+            <>
+              <button type="button" disabled={flying} onClick={() => change({ aim: Math.round(headingTo(round.lie, basket) * DEG * 2) / 2 })} className="rounded-full border border-line px-4 py-2 text-sm disabled:opacity-40">
+                Aim at basket
+              </button>
+              <button type="button" disabled={flying} onClick={suggestThrow} className="rounded-full border border-line px-4 py-2 text-sm disabled:opacity-40">
+                {remaining <= 30 ? "Line up putt" : "Suggest a throw"}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            disabled={flying}
+            onClick={() => {
+              if (round.strokes === 0 || round.finished || window.confirm("Restart this hole and reset your score?")) restart();
+            }}
+            className="ml-auto rounded-full border border-line px-4 py-2 text-sm text-muted disabled:opacity-40"
+          >
+            Restart hole
+          </button>
+          <p role="status" className="w-full text-sm text-ink">{message}</p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="rounded-xl border border-line bg-card p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg">Hole map</h2>
+              <select
+                aria-label="Trajectory preview"
+                value={previewMode}
+                onChange={(e) => setPreviewMode(e.target.value as typeof previewMode)}
+                className="rounded-md border border-line bg-inset px-2 py-1 text-xs"
+              >
+                <option value="full">Full trajectory</option>
+                <option value="short">Short trajectory</option>
+                <option value="off">Hide trajectory</option>
+              </select>
+            </div>
+            <HoleMap
+              hole={hole}
+              lie={round.lie}
+              trail={round.finished ? lastTrail?.frames : preview}
+              aim={round.finished ? undefined : settings.aim}
+              draggable
+              className="max-h-[420px]"
+              onPick={flying || round.finished ? undefined : (p) => {
+                if (distance(p, round.lie) > 0.5) change({ aim: clamp(headingTo(round.lie, p) * DEG, -180, 180) });
+              }}
+            />
+            <p className="mt-2 text-xs text-muted">Click or drag on the map to aim. Pink marks your lie; yellow marks the basket.</p>
+          </div>
+          <div className="rounded-xl border border-line bg-card p-4">
+            <h2 className="font-display text-xl">{hole.name}</h2>
+            <p className="mt-1 text-sm text-muted">{feet(holeLength(hole))} ft · Par {hole.par}</p>
+            {notice ? <p className="mt-2 text-sm text-neon">{notice}</p> : null}
+            {hole.note ? <p className="mt-2 text-xs text-muted">{hole.note}</p> : null}
+            {!round.finished ? (
+              <p className="mt-3 text-sm">
+                {previewMode === "full"
+                  ? simulation.outcome === "holed"
+                    ? "Predicted flight: into the basket."
+                    : `Predicted flight: ${feet(simulation.carried)} ft${simulation.treeHits ? " · hits a tree" : ""}${simulation.outcome === "water" ? " · water hazard" : simulation.outcome === "ob" ? " · out of bounds" : ""}`
+                  : `Selected: ${disc.type}`}
+              </p>
+            ) : null}
+            <h3 className="mb-2 mt-4 font-display text-lg">Scorecard</h3>
+            {round.history.length ? (
+              <ol className="max-h-64 space-y-2 overflow-auto text-sm">
+                {round.history.map((item, i) => (
+                  <li key={i} className="border-b border-line pb-2"><span className="mr-2 font-semibold text-neon">{i + 1}.</span>{item}</li>
+                ))}
+              </ol>
+            ) : <p className="text-sm text-muted">Your throws will appear here.</p>}
+            <p className="mt-3 text-xs text-muted">Water and out-of-bounds throws add one penalty stroke and return you to your previous lie.</p>
+          </div>
+        </div>
+      </div>
+
+      {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
+      <aside className="rounded-xl border border-line bg-card p-4 lg:self-start">
+        <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} estimatedDistance={feet(simulation.carried)} />
+      </aside>
+    </div>
+  );
+}

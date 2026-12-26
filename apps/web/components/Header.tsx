@@ -14,6 +14,7 @@ const links = [
   { href: "/featured", label: "Featured Players" },
   { href: "/admin", label: "All Players" },
   { href: "/tournaments", label: "Tournaments" },
+  { href: "/game", label: "Play" },
 ];
 
 export default function Header() {

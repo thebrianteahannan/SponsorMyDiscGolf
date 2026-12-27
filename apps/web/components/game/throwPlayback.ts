@@ -55,6 +55,15 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     ));
     const carried = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0, "YXZ"));
     disc.quaternion.copy(carried.slerp(target, align));
+    if (settings?.style === "backhand" && (motion.mode === "drive" || motion.mode === "approach")) {
+      // Tilt the carried disc with the body from the start of the reach back.
+      const tiltWeight = smooth((t - 0.30) / 0.38);
+      const tilted = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(-Math.sin(motion.aim), 0, Math.cos(motion.aim)),
+        -settings.hyzer * Math.PI / 180 * tiltWeight,
+      );
+      disc.quaternion.copy(tilted.multiply(carried).slerp(target, align));
+    }
     disc.scale.setScalar(0.8);
     disc.position.copy(grip.hand).addScaledVector(grip.grip, 0.19);
     disc.visible = true;

@@ -26,24 +26,22 @@ const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1
 
 // Hand positions are relative to the hips in the torso's own coordinates.
 // The character faces -Z; +X is the character's right.
-// Right-handed backhand: turn sideways, reach straight back, pull the disc
-// across the chest with a bent elbow, and rotate through the release.
+// Right-handed backhand: reach back, pull the disc close across the chest,
+// and let the rotation of the whole body carry the arm through the release.
 const BACKHAND: Pose[] = [
   { t: 0, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
-  { t: 0.18, yaw: -0.35, lean: -0.06, right: [0.10, 0.43, -0.32], left: [-0.14, 0.41, -0.34], grip: [-1, 0, -0.3], elbow: [0.8, -0.3, -0.2] },
-  { t: 0.4, yaw: -1.309, lean: -0.08, right: [0.495, 0.5, -0.334], left: [-0.48, 0.43, -0.3], grip: [-0.35, 0, -0.94], elbow: [0.797, -0.171, 0.579] },
-  { t: 0.6, yaw: -1.658, lean: -0.08, right: [0.812, 0.5, -0.147], left: [-0.72, 0.48, -0.12], grip: [-0.35, 0, -0.94], elbow: [0.132, -0.576, 0.807] },
-  { t: 0.74, yaw: -1.745, lean: -0.08, right: [0.821, 0.5, -0.124], left: [-0.76, 0.49, -0.08], grip: [-0.35, 0, -0.94], elbow: [0.063, -0.682, 0.729] },
-  { t: 0.79, yaw: -1.745, lean: -0.08, right: [0.751, 0.5, -0.254], left: [-0.74, 0.49, -0.08], grip: [-0.35, 0, -0.94], elbow: [0.381, -0.378, 0.844] },
-  { t: 0.83, yaw: -1.658, lean: -0.12, right: [0.277, 0.5, -0.347], left: [-0.65, 0.46, -0.1], grip: [-0.611, 0, -0.792], elbow: [0.987, -0.153, 0.056] },
-  { t: 0.87, yaw: -1.484, lean: -0.12, right: [0.141, 0.5, -0.229], left: [-0.55, 0.42, -0.08], grip: [-0.944, 0, -0.33], elbow: [0.883, -0.137, -0.449] },
-  { t: 0.91, yaw: -1.134, lean: -0.12, right: [0.077, 0.5, -0.238], left: [-0.48, 0.36, 0.02], grip: [-0.967, 0, -0.255], elbow: [0.792, -0.144, -0.594] },
-  { t: 0.94, yaw: -0.611, lean: -0.12, right: [0.006, 0.5, -0.304], left: [-0.43, 0.3, 0.1], grip: [-0.916, 0, -0.402], elbow: [0.766, -0.171, -0.62] },
-  { t: 0.97, yaw: 0.0, lean: -0.12, right: [-0.016, 0.5, -0.442], left: [-0.42, 0.28, 0.15], grip: [-0.664, 0, -0.748], elbow: [0.824, -0.305, -0.477] },
-  { t: 1, yaw: 0.611, lean: -0.12, right: [0.075, 0.5, -0.536], left: [-0.45, 0.3, 0.18], grip: [-0.256, 0, -0.967], elbow: [0.282, -0.188, -0.941] },
-  { t: 1.08, yaw: 1.484, lean: -0.12, right: [0.196, 0.5, -0.565], left: [-0.55, 0.35, 0.15], grip: [-0.065, 0, -0.998], elbow: [0.282, -0.188, -0.941] },
-  { t: 1.2, yaw: 2.182, lean: -0.06, right: [0.32, 0.5, -0.568], left: [-0.6, 0.38, 0.1], grip: [0.065, 0, -0.998], elbow: [0.282, -0.188, -0.941] },
-  { t: 1.32, yaw: 2.182, lean: -0.06, right: [0.369, 0.5, -0.561], left: [-0.58, 0.35, 0.08], grip: [0.129, 0, -0.992], elbow: [0.282, -0.188, -0.941] },
+  { t: 0.18, yaw: -0.65, lean: 0, right: [0.05, 0.40, -0.30], left: [-0.15, 0.40, -0.32], grip: [-0.8, 0, -0.6], elbow: [0.8, -0.4, -0.3] },
+  { t: 0.40, yaw: -1.40, lean: 0, right: [0.48, 0.42, -0.34], left: [-0.48, 0.40, -0.28], grip: [-0.65, 0, -0.76], elbow: [0.8, -0.3, 0.1] },
+  { t: 0.60, yaw: -1.75, lean: 0, right: [0.76, 0.43, -0.25], left: [-0.65, 0.43, -0.25], grip: [-0.35, 0, -0.94], elbow: [0.7, -0.3, 0.2] },
+  { t: 0.70, yaw: -1.80, lean: 0, right: [0.76, 0.43, -0.25], left: [-0.68, 0.43, -0.25], grip: [-0.35, 0, -0.94], elbow: [0.7, -0.3, 0.2] },
+  { t: 0.78, yaw: -1.65, lean: 0, right: [0.43, 0.42, -0.29], left: [-0.62, 0.40, -0.22], grip: [-0.75, 0, -0.66], elbow: [0.8, -0.2, -0.5] },
+  { t: 0.85, yaw: -1.35, lean: 0, right: [0.08, 0.42, -0.25], left: [-0.52, 0.38, -0.15], grip: [-1, 0, -0.25], elbow: [0.65, -0.15, -0.8] },
+  { t: 0.91, yaw: -0.80, lean: 0, right: [-0.08, 0.43, -0.28], left: [-0.45, 0.35, -0.05], grip: [-1, 0, -0.35], elbow: [0.45, -0.15, -0.9] },
+  { t: 0.96, yaw: -0.15, lean: 0, right: [-0.12, 0.44, -0.39], left: [-0.43, 0.33, 0.05], grip: [-0.85, 0, -0.53], elbow: [0.3, -0.2, -0.9] },
+  { t: 1, yaw: 0.65, lean: 0, right: [-0.08, 0.46, -0.46], left: [-0.45, 0.32, 0.12], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
+  { t: 1.10, yaw: 1.65, lean: 0, right: [-0.10, 0.49, -0.46], left: [-0.48, 0.34, 0.12], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
+  { t: 1.22, yaw: 2.35, lean: 0, right: [-0.05, 0.48, -0.45], left: [-0.48, 0.34, 0.12], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
+  { t: 1.35, yaw: 2.35, lean: 0, right: [0.00, 0.42, -0.42], left: [-0.45, 0.30, 0.10], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
   { t: 1.55, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
 ];
 
@@ -95,7 +93,7 @@ function samplePose(poses: Pose[], t: number): Pose {
   const b = poses[i + 1];
   const u = clamp((t - a.t) / (b.t - a.t), 0, 1);
   // Accelerate into the release, then ease through the follow-through.
-  const e = poses === BACKHAND && a.t >= 0.79 && b.t <= 1.2
+  const e = poses === BACKHAND && a.t >= 0.70 && b.t <= 1.2
     ? u
     : b.t === 1 ? u * (0.65 + 0.35 * u) : smooth(u);
   return {
@@ -212,6 +210,9 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       limb.original.forEach((m) => { m.visible = !on; });
     }
     if (!on) {
+      model.body.position.x = 0;
+      model.body.position.z = 0;
+      model.body.quaternion.identity();
       model.head.rotation.set(0, 0, 0);
       model.torso.rotation.set(0, 0, 0, "XYZ");
       for (const leg of legs) leg.leg.quaternion.identity();
@@ -222,6 +223,8 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
     enable,
     apply(settings: ThrowSettings | undefined, mode: ThrowMode, t: number, origin: THREE.Vector3, aim: number, pathHeading = aim) {
       enable(true);
+      model.body.position.set(0, 0, 0);
+      model.body.quaternion.identity();
       const movingPutt = mode === "jump" || mode === "step";
       const forehand = settings?.style === "forehand" && !movingPutt;
       const putt = mode === "putt" || movingPutt;
@@ -280,6 +283,75 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
 
       model.torso.rotation.set(pose.lean, pose.yaw, 0, "YXZ");
       model.head.rotation.set(0, clamp(-pose.yaw * 0.65, -1.15, 1.15), 0);
+
+      const backhand = !putt && !forehand;
+      const backhandFeet: THREE.Vector3[] = [];
+      if (backhand) {
+        const hip = 0.12 * width;
+        const endSide = lateralEnd + 0.45;
+        const point = (f: number, side: number) => {
+          const lateralSide = diagonal
+            ? diagonalSide(f) + side
+            : side + endSide * clamp(f / distance, 0, 1);
+          return pathOrigin.clone().addScaledVector(pathForward, f).addScaledVector(pathRight, lateralSide);
+        };
+        // The right foot takes the first step and plants ahead of the left foot.
+        const rightRun: FootStep[] = [
+          { t: 0, forward: 0, side: hip },
+          { t: 0.20, forward: distance * 0.32, side: hip },
+          { t: 0.32, forward: distance * 0.32, side: hip },
+          { t: 0.47, forward: distance * 0.68, side: hip },
+          { t: 0.54, forward: distance * 0.68, side: hip },
+          { t: 0.70, forward: distance - 0.05, side: hip },
+          { t: 1.55, forward: distance - 0.05, side: hip },
+        ];
+        const leftRun: FootStep[] = [
+          { t: 0, forward: 0, side: -hip },
+          { t: 0.18, forward: 0, side: -hip },
+          { t: 0.34, forward: distance * 0.32, side: -hip },
+          { t: 0.43, forward: distance * 0.32, side: -hip },
+          { t: 0.58, forward: distance * 0.65, side: -hip },
+          { t: 0.60, forward: distance * 0.65, side: -hip },
+          { t: 0.72, forward: distance - 0.25, side: -hip },
+          { t: 1.55, forward: distance - 0.25, side: -hip },
+        ];
+        for (const steps of [leftRun, rightRun]) {
+          const step = sampleFoot(steps, t);
+          backhandFeet.push(point(step.forward, step.side).setY(0.08 + step.lift));
+        }
+
+        // Rotate the hips and torso together around the planted right leg.
+        // The axis tilts by the selected hyzer or anhyzer angle.
+        const pivotWeight = smooth((t - 0.52) / 0.18);
+        const tiltWeight = smooth((t - 0.30) / 0.38) * (1 - smooth((t - 1.35) / 0.20));
+        const tilt = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 0, 1),
+          -(settings?.hyzer ?? 0) * Math.PI / 180 * tiltWeight,
+        );
+        const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw);
+        const rotation = tilt.multiply(yaw);
+        model.group.updateMatrixWorld(true);
+        const pivot = model.group.worldToLocal(backhandFeet[1].clone());
+        pivot.y = 0.08;
+        const crouch = 0.06 * smooth(t / 0.2) * (1 - smooth((t - 1.35) / 0.2));
+        const anchor = new THREE.Vector3(hip, 0.08 + crouch, 0).applyQuaternion(rotation);
+        const pivoted = pivot.clone().sub(anchor);
+
+        model.body.position.lerp(pivoted, pivotWeight);
+        model.body.quaternion.slerp(rotation, pivotWeight);
+        model.torso.quaternion.copy(model.body.quaternion.clone().invert().multiply(rotation));
+        model.group.updateMatrixWorld(true);
+
+        // The trailing left foot swings around the planted right leg.
+        if (t > 0.84) {
+          const swing = smooth((t - 0.84) / 0.40);
+          const offset = new THREE.Vector3(-0.38 * width, 0, 0.10)
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), t > 1.35 ? 2.35 : pose.yaw);
+          const target = model.group.localToWorld(new THREE.Vector3(pivot.x + offset.x, 0.08, pivot.z + offset.z));
+          backhandFeet[0].lerp(target, swing);
+          backhandFeet[0].y = 0.08 + Math.sin(Math.PI * swing) * 0.13;
+        }
+      }
       model.group.updateMatrixWorld(true);
 
       const launch = (settings?.launch ?? 0) * Math.PI / 180;
@@ -353,27 +425,8 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
           { t: 1.55, forward: distance + 0.02, side: endSide + 0.15 },
         ];
       } else {
-        leftSteps = [
-          { t: 0, forward: 0, side: -0.12 },
-          { t: 0.10, forward: 0, side: -0.12 },
-          { t: 0.32, forward: distance * 0.27, side: -0.12 },
-          { t: 0.43, forward: distance * 0.27, side: -0.12 },
-          { t: 0.64, forward: distance * 0.78, side: endSide * 0.5 - 0.12 },
-          { t: 0.74, forward: distance * 0.78, side: endSide * 0.5 - 0.12 },
-          { t: 0.91, forward: distance + 0.25, side: endSide - 0.16 },
-          { t: 1.55, forward: distance + 0.25, side: endSide - 0.16 },
-        ];
-        rightSteps = [
-          { t: 0, forward: 0, side: 0.12 },
-          { t: 0.28, forward: 0, side: 0.12 },
-          { t: 0.46, forward: distance * 0.43, side: 0.12 },
-          { t: 0.60, forward: distance * 0.43, side: 0.12 },
-          // X-step: the right foot crosses behind the left foot.
-          { t: 0.76, forward: distance * 0.74, side: endSide * 0.6 - 0.06 },
-          { t: 1.04, forward: distance * 0.74, side: endSide * 0.6 - 0.06 },
-          { t: 1.28, forward: distance + 0.02, side: endSide + 0.15 },
-          { t: 1.55, forward: distance + 0.02, side: endSide + 0.15 },
-        ];
+        leftSteps = [{ t: 0, forward: 0, side: 0 }, { t: 1.55, forward: 0, side: 0 }];
+        rightSteps = leftSteps;
       }
 
       legs.forEach((limb, i) => {
@@ -389,8 +442,9 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
           .addScaledVector(pathForward, step.forward)
           .addScaledVector(pathRight, side)
           .add(new THREE.Vector3(0, 0.08 + step.lift, 0));
+        if (backhand) target.copy(backhandFeet[i]);
         const pole = new THREE.Vector3(i === 0 ? -0.15 : 0.15, 0, -1)
-          .applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw * 0.55);
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw * (backhand ? 1 : 0.55));
         pole.applyQuaternion(model.group.getWorldQuaternion(new THREE.Quaternion()));
         solveLimb(limb.leg, limb.lower, target, pole, 0.40, 0.40);
 
@@ -398,7 +452,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         limb.foot.updateWorldMatrix(true, false);
         const footWorld = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0),
-          -aim + pose.yaw * (i === 1 ? 0.65 : 0.35),
+          -aim + pose.yaw * (backhand ? (i === 1 ? 0.65 : 1) : (i === 1 ? 0.65 : 0.35)),
         );
         const parentWorld = limb.lower.getWorldQuaternion(new THREE.Quaternion());
         limb.foot.quaternion.copy(parentWorld.invert().multiply(footWorld));
@@ -408,14 +462,22 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       const hand = arms[1].hand.getWorldPosition(new THREE.Vector3());
       const grip = new THREE.Vector3(...pose.grip).normalize();
       grip.applyQuaternion(model.torso.getWorldQuaternion(new THREE.Quaternion()));
+      if (backhand) {
+        // Keep the disc in front of the chest, leading the hand across the body.
+        grip.normalize();
+        const release = forward.clone().applyQuaternion(
+          new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), -aim),
+            -(settings?.hyzer ?? 0) * Math.PI / 180,
+          ),
+        );
+        grip.lerp(release, smooth((t - 0.94) / 0.06) * (1 - smooth((t - 1.1) / 0.3))).normalize();
+        return { hand, grip };
+      }
       grip.y = 0;
       if (grip.lengthSq() < 0.0001) grip.copy(forward);
       grip.normalize();
-      // A backhand keeps the disc on the inside of the hand until the final snap.
-      const gripWeight = !forehand && !putt
-        ? smooth((t - 0.97) / 0.03) * (1 - smooth((t - 1.1) / 0.3))
-        : releaseWeight;
-      grip.lerp(forward, gripWeight).normalize();
+      grip.lerp(forward, releaseWeight).normalize();
       return { hand, grip };
     },
   };

@@ -6,7 +6,7 @@ import { planUpshot, upshotPoint } from "./upshots";
 import { isPutting, realisticPutt } from "./puttingFlight";
 import { intentionalRoller, startRoller, stepRoller, type Roller } from "./rollers";
 import { isTombstone } from "./tombstones"; import { skipLanding } from "./skips";
-import type { SpinDye } from "../spinDye";
+import type { SpinDye } from "../spinDye"; import { getStraddle, type StraddleChoice } from "./straddle";
 
 export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
 export type Stability = "understable" | "stock" | "overstable";
@@ -60,7 +60,7 @@ export type ThrowSettings = {
   style: ThrowStyle;
   puttType?: "short" | "long" | "jump" | "step"; throwType?: "air" | "roller" | "skip";
   skillResult?: { make: boolean; miss: number; angle: number };
-  dye?: SpinDye; flightScale?: number;
+  dye?: SpinDye; flightScale?: number; straddle?: StraddleChoice;
 };
 
 /** Wind vector in m/s, pointing where the air is moving. */
@@ -128,9 +128,8 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
   const aim = settings.aim * RAD;
   const launch = settings.launch * RAD;
   const v0 = settings.velocity * MPH;
-  let x = start.x;
-  let y = 1.5;
-  let z = start.z;
+  const release = getStraddle(hole, start, settings)?.release ?? start;
+  let x = release.x, y = 1.5, z = release.z;
   let vx = Math.sin(aim) * Math.cos(launch) * v0;
   let vy = Math.sin(launch) * v0;
   let vz = Math.cos(aim) * Math.cos(launch) * v0;
@@ -254,7 +253,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       }
 
       if (upshot && treeHits === 0) {
-        const p = upshotPoint(start, upshot, t);
+        const p = upshotPoint(release, upshot, t);
         vx = (p.x - x) / STEP;
         vy = (p.y - y) / STEP;
         vz = (p.z - z) / STEP;

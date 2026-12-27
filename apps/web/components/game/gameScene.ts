@@ -237,7 +237,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const discModel = createGameDisc(shadows);
   const disc = discModel.group;
   scene.add(disc);
-  const avatar = createGameAvatar(scene, shadows, disc, basketOf(hole), tee);
+  const avatar = createGameAvatar(scene, shadows, disc, basketOf(hole), tee, hole);
   const sponsorAds = createSponsorAds(scene, hole);
 
   const lieRing = new THREE.Mesh(

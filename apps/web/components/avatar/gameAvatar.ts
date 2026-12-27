@@ -7,7 +7,9 @@ import { createThrowRig, throwDuration, type ThrowMode } from "./throwAnimation"
 import { createThrowPlayback, getThrowMode } from "@/components/game/throwPlayback";
 import { applyIdleStance } from "./idleStance";
 import { createGripHand } from "./gripHand";
-import type { Point } from "@/lib/game/holes";
+import type { Hole, Point } from "@/lib/game/holes";
+import { getStraddle } from "@/lib/game/straddle";
+import { applyStraddle } from "./straddleStance";
 
 export type Motion = {
   time: number;
@@ -19,7 +21,7 @@ export type Motion = {
   pathHeading: number;
 };
 
-export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THREE.Group, basket: Point, tee: Point) {
+export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THREE.Group, basket: Point, tee: Point, hole?: Hole) {
   let model: AvatarModel | null = null;
   let rig: ReturnType<typeof createThrowRig> | null = null;
   let key = "";
@@ -74,8 +76,15 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       if (motion) {
         motion.time += delta;
         const t = motion.time / motion.release;
-        if (t < 1.55) {
-          grip = rig.apply(motion.settings, motion.mode, t, motion.origin, motion.aim, motion.pathHeading);
+        const lie = {
+          x: motion.origin.x + Math.cos(motion.aim) * 0.45,
+          z: -motion.origin.z - Math.sin(motion.aim) * 0.45,
+        };
+        const straddle = hole && motion.settings ? getStraddle(hole, lie, { ...motion.settings, aim: motion.aim * 180 / Math.PI }) : null;
+        if (t < 1.55 || (flying && straddle)) {
+          grip = straddle
+            ? applyStraddle(model, rig, straddle, lie, motion.settings, t, motion.mode === "putt" || motion.mode === "long" || motion.mode === "jump" || motion.mode === "step")
+            : rig.apply(motion.settings, motion.mode, t, motion.origin, motion.aim, motion.pathHeading);
           if (t >= 1) gripHand?.hide();
           rigged = true;
           model.heldDisc.visible = false;
@@ -109,7 +118,16 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
         } else {
           idleTime += delta;
         }
-        applyIdleStance(model, rig, state, disc, mode, idleTime);
+        const straddle = hole ? getStraddle(hole, state.lie, state.settings) : null;
+        if (straddle) {
+          const putting = mode === "putt" || mode === "long" || mode === "jump" || mode === "step";
+          const held = applyStraddle(model, rig, straddle, state.lie, state.settings, null, putting);
+          const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(disc.quaternion);
+          const direction = held.grip.clone().addScaledVector(normal, -held.grip.dot(normal)).normalize();
+          disc.position.copy(held.hand).addScaledVector(direction, 0.345).addScaledVector(normal, 0.018);
+        } else {
+          applyIdleStance(model, rig, state, disc, mode, idleTime);
+        }
         gripHand?.show(disc, state.settings?.style === "forehand" && mode !== "jump" && mode !== "step");
         rigged = true;
       }

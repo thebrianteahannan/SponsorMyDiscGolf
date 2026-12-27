@@ -374,7 +374,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             </div>
           ) : null}
 
-          {!flying && !round.finished && !round.water && !showReplay ? <QuickThrowControls settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
+          {!flying && !round.finished && !round.water && !showReplay ? <QuickThrowControls hole={hole} lie={round.lie} settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
           <WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
             <div data-game="result" className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
               <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>

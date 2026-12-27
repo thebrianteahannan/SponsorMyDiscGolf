@@ -5,6 +5,7 @@ import { intentionalRoller } from "./rollers";
 import { planUpshot } from "./upshots";
 import { discMaxDistance, type PlayerSkill } from "./skills";
 import { powerLoss, scaledThrow } from "./flightScale";
+import { getStraddle, lockStraddle } from "./straddle";
 
 const RAD = Math.PI / 180;
 
@@ -135,6 +136,8 @@ export function executeSkillThrow(
   hole: Hole, start: Point, settings: ThrowSettings, wind: Wind, skill: PlayerSkill,
   preview?: SkillThrow, rand: () => number = Math.random,
 ): SkillThrow {
+  settings = lockStraddle(hole, start, settings);
+  const straddling = getStraddle(hole, start, settings) !== null;
   const intended = preview ?? limitThrow(hole, start, settings, wind, skill);
   const basket = basketOf(hole);
   const d = distance(start, basket);
@@ -166,9 +169,10 @@ export function executeSkillThrow(
     }
     const loss = powerLoss(settings.velocity);
     chance *= 1 - 0.75 * loss;
+    if (straddling) chance *= 0.8;
     const make = rand() < chance;
     const mistake = !make && rand() < mistakeChance(hole, start, settings, wind, skill);
-    const spread = 2.7 + (2 + rand() * 10) * (0.25 + inaccuracy * 1.8) + loss * 15;
+    const spread = 2.7 + (2 + rand() * 10) * (0.25 + inaccuracy * 1.8) + loss * 15 + (straddling ? 2 : 0);
     const miss = mistake ? spread + 5 + rand() * 10 * (0.5 + inaccuracy) : Math.min(spread, putting && d <= 10 ? 7 : 18);
     const angle = heading + side * (Math.PI / 2) + (rand() - 0.5) * 1.2;
     const actual: ThrowSettings = { ...settings, skillResult: { make, miss, angle } };
@@ -184,13 +188,15 @@ export function executeSkillThrow(
 
   const difficulty = throwDifficulty(hole, start, settings, wind, skill);
   const loss = powerLoss(settings.velocity);
-  const baseMistake = mistakeChance(hole, start, settings, wind, skill);
+  const normalMistake = mistakeChance(hole, start, settings, wind, skill);
+  const baseMistake = straddling ? Math.min(0.8, normalMistake + 0.1) : normalMistake;
   const mistake = rand() < baseMistake + (1 - baseMistake) * 0.55 * loss;
   const actual = { ...settings };
   let text = "";
   const variation = () => rand() * 2 - 1;
 
   actual.aim += variation() * 6 * inaccuracy * difficulty;
+  if (straddling) actual.aim += variation() * (2 + 3 * inaccuracy);
   actual.velocity = Math.max(roller ? 15 : 3, settings.velocity * (1 + variation() * 0.08 * inaccuracy));
   if (loss > 0) {
     actual.aim += side * loss * (8 + rand() * 12);

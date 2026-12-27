@@ -4,6 +4,7 @@ import { isPutting } from "./puttingFlight";
 import { intentionalRoller } from "./rollers";
 import { planUpshot } from "./upshots";
 import { discMaxDistance, type PlayerSkill } from "./skills";
+import { getStraddle } from "./straddle";
 
 const openHole: Hole = {
   id: "distance-estimate", name: "Distance estimate", par: 5,
@@ -13,6 +14,15 @@ const openHole: Hole = {
 const baselines = new Map<string, number>();
 
 export function scaledThrow(hole: Hole, start: Point, settings: ThrowSettings, skill: PlayerSkill): ThrowSettings {
+  const scaled = normalScaledThrow(hole, start, settings, skill);
+  if (!getStraddle(hole, start, settings)) return scaled;
+  // A straddle stance prevents a full run-up.
+  if (scaled.flightScale !== undefined) return { ...scaled, flightScale: scaled.flightScale * 0.8 };
+  if (intentionalRoller(scaled)) return { ...scaled, velocity: Math.max(Math.min(15, scaled.velocity), scaled.velocity * 0.85) };
+  return scaled;
+}
+
+function normalScaledThrow(hole: Hole, start: Point, settings: ThrowSettings, skill: PlayerSkill): ThrowSettings {
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   if (
     intentionalRoller(settings) ||

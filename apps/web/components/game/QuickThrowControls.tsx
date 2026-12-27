@@ -3,15 +3,18 @@
 import { useEffect } from "react";
 import type { ThrowSettings } from "@/lib/game/physics";
 import { powerPercent } from "@/lib/game/flightScale";
-import { clamp } from "@/lib/game/holes";
+import { clamp, type Hole, type Point } from "@/lib/game/holes";
+import StraddleControls from "./StraddleControls";
 
 export default function QuickThrowControls({
-  settings, onChange, fullscreen, estimatedDistance,
+  settings, onChange, fullscreen, estimatedDistance, hole, lie,
 }: {
   settings: ThrowSettings;
   onChange: (patch: Partial<ThrowSettings>) => void;
   fullscreen: boolean;
   estimatedDistance: number;
+  hole: Hole;
+  lie: Point;
 }) {
   const power = powerPercent(settings.velocity);
 
@@ -86,6 +89,7 @@ export default function QuickThrowControls({
         {power >= 100 ? "Maximum power · low control" : power > 75 ? "High power · reduced control" : "Controlled power"}
         {" · "}about {estimatedDistance} ft
       </p>
+      <StraddleControls hole={hole} lie={lie} settings={settings} onChange={onChange} />
     </div>
   );
 }

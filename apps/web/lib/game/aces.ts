@@ -1,4 +1,5 @@
 import { parseAvatar, type Avatar } from "./avatar";
+import type { StraddleChoice } from "./straddle";
 import { parseSpinDye } from "../spinDye";
 import { parseHole, type Hole } from "./holes";
 import { DISCS, flightFor, flightLabel, type ThrowSettings, type Wind } from "./physics";
@@ -41,6 +42,15 @@ export function parseAceReplay(value: unknown): AceReplay | null {
       ...(parseSpinDye(s.dye) ? { dye: parseSpinDye(s.dye)! } : {}),
       ...(parseSkillResult(s.skillResult) ? { skillResult: parseSkillResult(s.skillResult)! } : {}),
       ...(finite(s.flightScale) && (s.flightScale as number) > 0 && (s.flightScale as number) <= 10 ? { flightScale: s.flightScale as number } : {}),
+      ...(s.straddle && typeof s.straddle === "object" && [-1, 1].includes((s.straddle as StraddleChoice).side) &&
+        finite((s.straddle as StraddleChoice).x) && finite((s.straddle as StraddleChoice).z) &&
+        ((s.straddle as StraddleChoice).aim === undefined || finite((s.straddle as StraddleChoice).aim))
+        ? { straddle: {
+            side: (s.straddle as StraddleChoice).side,
+            x: (s.straddle as StraddleChoice).x,
+            z: (s.straddle as StraddleChoice).z,
+            ...((s.straddle as StraddleChoice).aim !== undefined ? { aim: (s.straddle as StraddleChoice).aim } : {}),
+          } } : {}),
       aim: s.aim as number,
       launch: s.launch as number,
       hyzer: s.hyzer as number,

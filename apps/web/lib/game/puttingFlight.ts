@@ -1,5 +1,6 @@
 import { BASKET_SCALE, MPH, basketOf, clamp, distance, headingTo, type Hole, type Point } from "./holes";
 import { treeShape, type Frame, type Simulation, type ThrowSettings } from "./physics";
+import { getStraddle } from "./straddle";
 
 export function isPutting(remaining: number, settings: ThrowSettings | undefined, discType: string | undefined) {
   if (settings?.throwType === "roller" || settings?.throwType === "skip") return false;
@@ -12,6 +13,7 @@ export function isPutting(remaining: number, settings: ThrowSettings | undefined
 // A made putt flies directly into the chains, stops there, and drops into the basket.
 export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation): Simulation {
   if (sim.outcome !== "holed") return sim;
+  start = getStraddle(hole, start, settings)?.release ?? start;
   const basket = basketOf(hole);
   const d = distance(start, basket);
   const heading = headingTo(start, basket);

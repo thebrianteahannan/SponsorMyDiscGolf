@@ -195,7 +195,7 @@ export function createGuidedThrowMenu({
 
     const closeToBasket = g.remaining <= 60;
     const directPutt = g.remaining <= 10 && !otherDisc && (step === "disc" || puttingFlow);
-    const sequence: Step[] = directPutt ? ["disc", "ready"] : ["disc", "type", ...(closeToBasket ? ["putt" as const] : []), "line", "angles", "ready"];
+    const sequence: Step[] = directPutt || puttingFlow ? ["disc", "ready"] : ["disc", "type", ...(closeToBasket ? ["putt" as const] : []), "line", "angles", "ready"];
     const index = sequence.indexOf(step);
     text(`Step ${index + 1} of ${sequence.length}`, "text-[11px] font-semibold uppercase tracking-wide text-neon");
 
@@ -275,6 +275,7 @@ export function createGuidedThrowMenu({
         if (details.isConnected) reasonExpanded = details.open;
       });
       root.appendChild(details);
+      if (g.remaining > 10 && g.remaining <= 60 && h.select) for (const type of ["jump", "step"] as const) button(type === "jump" ? "Jump putt" : "Step putt", () => { puttingFlow = true; internalDiscChange = true; handler?.guide?.prepareLongPutt(type); step = "ready"; lastKey = ""; awaitingLineUp = true; throwPromptAt = 0; render(); open(); }, { span: "col-span-3" });
       quick.add(root, unavailable);
       if (g.remaining <= 10 && otherDisc) {
         button("Back to putting styles", () => {
@@ -400,7 +401,7 @@ export function createGuidedThrowMenu({
         setStep("ready");
         throwPromptAt = 0;
         open();
-      });
+      }, () => setStep("line"));
       return;
     } else if (step === "ready") {
       text("Check your line and adjust it if needed, then release the disc.", "mb-1 text-xs text-muted");

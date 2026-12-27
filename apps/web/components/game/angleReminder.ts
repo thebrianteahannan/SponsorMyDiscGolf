@@ -1,6 +1,6 @@
 import type { ThrowGuide } from "@/lib/game/lineUp";
 
-export function renderAngleReminder(root: HTMLElement, guide: ThrowGuide, unavailable: () => boolean, done: () => void) {
+export function renderAngleReminder(root: HTMLElement, guide: ThrowGuide, unavailable: () => boolean, done: () => void, back: () => void) {
   const s = guide.settings;
   const addText = (content: string, className: string) => {
     const p = document.createElement("p");
@@ -35,7 +35,11 @@ export function renderAngleReminder(root: HTMLElement, guide: ThrowGuide, unavai
   addButton("Nose down 1°", () => guide.change({ nose: clamp(s.nose - 1, -10, 15) }), s.nose <= -10);
   addButton("Nose up 1°", () => guide.change({ nose: clamp(s.nose + 1, -10, 15) }), s.nose >= 15);
   addText("You can also drag the disc or the arrows around it.", "mt-1 text-[11px] text-muted");
+  addButton("Back", back);
   addButton("Done", done, false, true);
+  const [backButton, doneButton] = Array.from(root.children).slice(-2) as HTMLElement[];
+  backButton.classList.add("mt-1");
+  doneButton.classList.replace("col-span-6", "col-span-3");
 }
 
 export function positionAngleReminder(menu: HTMLElement, canvas: HTMLCanvasElement, x: number, y: number) {

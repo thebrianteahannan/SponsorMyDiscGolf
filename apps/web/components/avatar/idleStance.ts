@@ -35,9 +35,11 @@ export function applyIdleStance(
   const forward = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
   const right = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
   const forehand = state.settings?.style === "forehand" && mode !== "jump" && mode !== "step";
-  const putt = mode === "putt" || mode === "jump" || mode === "step";
+  const putt = mode === "putt" || mode === "long" || mode === "jump" || mode === "step";
   const routine = !forehand && !putt;
-  const { arm, foot } = routine ? extension(time) : { arm: 1, foot: 0 };
+  const { arm, foot } = routine
+    ? mode === "short" ? { arm: 0.65, foot: 0 } : extension(time)
+    : { arm: 1, foot: 0 };
   const width = model.arms[1].position.x / 0.27;
 
   const point = (x: number, f: number, y: number) =>

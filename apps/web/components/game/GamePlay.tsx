@@ -12,6 +12,8 @@ import { aceDisc, type AceReplay as AceReplayData } from "@/lib/game/aces";
 
 const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
 import { saveAce } from "@/lib/game/acesClient";
+import { throwHandler } from "@/lib/game/shortGame";
+import { isPutting } from "@/lib/game/puttingFlight";
 import { getCurrentUser } from "@/lib/storage";
 import {
   basketOf, clamp, distance, feet, formatRelative, headingTo, holeLength,
@@ -79,6 +81,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const basket = basketOf(hole);
   const remaining = distance(round.lie, basket);
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
+  const putting = isPutting(remaining, settings, disc.type);
   const wind = describeWind(round.wind, settings.aim);
 
   const simulation = useMemo(
@@ -239,7 +242,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   }
 
   useEffect(() => {
-    sceneRef.current?.onThrow(round.finished ? null : throwDisc);
+    sceneRef.current?.onThrow(round.finished ? null : throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text)));
   });
 
   function restart() {
@@ -403,7 +406,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
               disabled={round.finished}
               className="rounded-full bg-neon px-7 py-2.5 font-sport text-lg font-bold uppercase tracking-wider text-desk disabled:opacity-40"
             >
-              Throw disc
+              {putting ? "Putt" : "Throw disc"}
             </button>
           )}
           {!round.finished ? (
@@ -484,7 +487,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         </div>
       </div>
 
-      <FullscreenGame fs={fs} flying={flying} finished={round.finished} message={message} onThrow={throwDisc} onSkip={() => sceneRef.current?.skip()} />
+      <FullscreenGame fs={fs} putting={putting} flying={flying} finished={round.finished} message={message} onThrow={throwDisc} onSkip={() => sceneRef.current?.skip()} />
       {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
       <aside data-game="controls" className="rounded-xl border border-line bg-card p-4 lg:self-start">
         <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} estimatedDistance={feet(simulation.carried)} remaining={remaining} />

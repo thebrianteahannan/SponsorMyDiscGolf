@@ -28,7 +28,7 @@ export function parseAceReplay(value: unknown): AceReplay | null {
       discId: s.discId,
       stability: s.stability,
       style: s.style,
-      ...(s.puttType === "jump" || s.puttType === "step" ? { puttType: s.puttType } : {}),
+      ...(s.puttType === "short" || s.puttType === "long" || s.puttType === "jump" || s.puttType === "step" ? { puttType: s.puttType } : {}),
       ...(parseSpinDye(s.dye) ? { dye: parseSpinDye(s.dye)! } : {}),
       aim: s.aim as number,
       launch: s.launch as number,

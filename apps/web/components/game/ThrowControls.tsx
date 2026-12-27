@@ -5,6 +5,8 @@ import {
   type DiscType, type Stability, type ThrowSettings,
 } from "@/lib/game/physics";
 import { canChoosePutt } from "@/lib/game/upshots";
+import { SHORT_GAME } from "@/lib/game/shortGame";
+import { clamp } from "@/lib/game/holes";
 import DyePicker from "./DyePicker";
 
 const TYPES: DiscType[] = ["Putter", "Approach", "Midrange", "Fairway", "Driver"];
@@ -149,22 +151,27 @@ export default function ThrowControls({
         {remaining !== undefined && canChoosePutt(remaining) ? (
           <div role="group" aria-label="Putting option">
             <p className="mb-2 text-sm">Throw or putt</p>
-            <div className="grid grid-cols-3 gap-1">
+            <div className="grid grid-cols-2 gap-1">
               {([
+                ...SHORT_GAME,
                 { value: undefined, label: "Normal throw" },
-                { value: "jump", label: "Jump putt" },
-                { value: "step", label: "Step putt" },
               ] as const).map((option) => (
                 <button
                   type="button"
                   key={option.label}
                   aria-pressed={settings.puttType === option.value}
-                  onClick={() => onChange(option.value ? {
+                  onClick={() => onChange(option.value === "short" ? {
+                    puttType: "short",
+                    launch: 8,
+                    hyzer: -5,
+                    velocity: Math.round(clamp(12 + remaining * 0.65, 15, 50)),
+                    ...(disc.type === "Putter" || disc.type === "Approach" || disc.type === "Midrange" ? {} : { discId: "approach" }),
+                  } : option.value ? {
                     puttType: option.value,
                     style: "backhand",
                     ...(disc.type === "Putter" || disc.type === "Approach" ? {} : { discId: "putter" }),
                   } : { puttType: undefined })}
-                  className={`rounded-md border px-2 py-2 text-xs font-semibold ${
+                  className={`rounded-md border px-2 py-2 text-xs font-semibold ${option.value ? "" : "col-span-2"} ${
                     settings.puttType === option.value ? "border-neon bg-neon/15 text-neon" : "border-line text-muted hover:text-ink"
                   }`}
                 >

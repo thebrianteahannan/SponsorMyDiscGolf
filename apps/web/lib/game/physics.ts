@@ -3,6 +3,7 @@ import {
   type Hole, type Point,
 } from "./holes";
 import { planUpshot, upshotPoint } from "./upshots";
+import { isPutting, realisticPutt } from "./puttingFlight";
 import type { SpinDye } from "../spinDye";
 
 export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
@@ -55,7 +56,7 @@ export type ThrowSettings = {
   /** 0 to 100 */
   spin: number;
   style: ThrowStyle;
-  puttType?: "jump" | "step";
+  puttType?: "short" | "long" | "jump" | "step";
   dye?: SpinDye;
 };
 
@@ -109,6 +110,14 @@ export function treeShape(scale: number, pine: boolean) {
 }
 
 export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
+  const sim = simulateFlight(hole, start, settings, wind);
+  const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
+  return isPutting(distance(start, basketOf(hole)), settings, disc.type)
+    ? realisticPutt(hole, start, settings, sim)
+    : sim;
+}
+
+function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   const f = flightFor(disc, settings.stability);
   const hand = settings.style === "backhand" ? 1 : -1;

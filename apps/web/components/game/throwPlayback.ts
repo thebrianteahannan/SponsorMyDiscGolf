@@ -20,16 +20,17 @@ type PlaybackAvatar = {
   holdGrip?: (forehand: boolean) => void;
 };
 
-export function getThrowMode(state: SceneState, basket: Point): ThrowMode {
+export function getThrowMode(state: SceneState, basket: Point, tee?: Point): ThrowMode {
   const remaining = Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z);
   const type = DISCS.find((d) => d.id === state.settings?.discId)?.type;
   if (canChoosePutt(remaining) && state.settings?.puttType) return state.settings.puttType;
-  return remaining <= 10 && (type === "Putter" || type === "Approach")
-    ? "putt"
-    : remaining <= 30 || (state.settings?.velocity ?? 50) < 30 ? "approach" : "drive";
+  if (remaining <= 10 && (type === "Putter" || type === "Approach")) return "putt";
+  const onTee = tee ? Math.hypot(tee.x - state.lie.x, tee.z - state.lie.z) < 0.1 : false;
+  if (remaining <= 30 && !onTee) return "short";
+  return remaining <= 30 || (state.settings?.velocity ?? 50) < 30 ? "approach" : "drive";
 }
 
-export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, basket: Point) {
+export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, basket: Point, tee?: Point) {
   let released = false;
   let flightTime = 0;
   const offset = new THREE.Vector3();
@@ -43,7 +44,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     const settings: ThrowSettings | undefined = motion.settings;
     const hand = settings?.style === "forehand" ? -1 : 1;
     const t = motion.time / motion.release;
-    const align = (motion.mode === "putt" && settings?.style !== "forehand") || motion.mode === "jump" || motion.mode === "step"
+    const align = (motion.mode === "putt" && settings?.style !== "forehand") || motion.mode === "jump" || motion.mode === "step" || motion.mode === "long"
       ? smooth(t / 0.22)
       : smooth((t - 0.75) / 0.25);
     const yaw = Math.atan2(-grip.grip.x, -grip.grip.z);
@@ -55,7 +56,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     ));
     const carried = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0, "YXZ"));
     disc.quaternion.copy(carried.slerp(target, align));
-    if (settings?.style === "backhand" && (motion.mode === "drive" || motion.mode === "approach")) {
+    if (settings?.style === "backhand" && (motion.mode === "drive" || motion.mode === "approach" || motion.mode === "short")) {
       // Tilt the carried disc with the body from the start of the reach back.
       const tiltWeight = smooth((t - 0.30) / 0.38);
       const tilted = new THREE.Quaternion().setFromAxisAngle(
@@ -75,9 +76,19 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     avatar.holdGrip?.(settings?.style === "forehand" && motion.mode !== "jump" && motion.mode !== "step");
   }
 
+  function releaseBlend(f: Frame, first: Frame, time: number) {
+    const blend = smooth(time / 0.65);
+    const mode = avatar.motion()?.mode;
+    if (mode !== "putt" && mode !== "long" && mode !== "jump" && mode !== "step") return blend;
+    // Remove the release offset well before a putt reaches the basket.
+    const total = Math.hypot(basket.x - first.x, basket.z - first.z);
+    const remaining = Math.hypot(basket.x - f.x, basket.z - f.z);
+    return Math.max(blend, smooth((1 - remaining / Math.max(total, 0.001)) / 0.6));
+  }
+
   return {
     start(state: SceneState) {
-      const mode = getThrowMode(state, basket);
+      const mode = getThrowMode(state, basket, tee);
       released = false;
       flightTime = 0;
       offset.set(0, 0, 0);
@@ -111,7 +122,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
         offset.sub(disc.position);
         placeDisc(focus);
       }
-      const blend = smooth(flightTime / 0.65);
+      const blend = releaseBlend(focus, first, flightTime);
       disc.position.addScaledVector(offset, 1 - blend);
       disc.scale.setScalar(THREE.MathUtils.lerp(releaseScale, 1, smooth(flightTime / 0.25)));
       if (flightTime < 0.15) {
@@ -122,7 +133,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     trail(frames: Frame[], index: number, dt: number, finished = false) {
       return frames.slice(0, index + 1).map((f, i) => {
         if (finished && i === index) return f;
-        const remaining = 1 - smooth((i * dt / 1.35) / 0.65);
+        const remaining = 1 - releaseBlend(f, frames[0], i * dt / 1.35);
         if (remaining <= 0) return f;
         return {
           ...f,
@@ -134,7 +145,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     },
     holdFinish() {
       const motion = avatar.motion();
-      return Boolean(motion && (motion.mode === "putt" || motion.mode === "jump" || motion.mode === "step") && motion.time < motion.release * 1.38);
+      return Boolean(motion && (motion.mode === "putt" || motion.mode === "long" || motion.mode === "jump" || motion.mode === "step") && motion.time < motion.release * 1.38);
     },
     finish() {
       avatar.finish();

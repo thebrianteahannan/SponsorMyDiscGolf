@@ -1,5 +1,5 @@
 import * as THREE from "three";
-
+import { SHORT_GAME, type ThrowHandler } from "@/lib/game/shortGame";
 type Options = {
   canvas: HTMLCanvasElement;
   camera: THREE.PerspectiveCamera;
@@ -19,7 +19,42 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   button.hidden = true;
   parent.appendChild(button);
 
-  let handler: (() => void) | null = null;
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "group");
+  menu.setAttribute("aria-label", "Choose a throw");
+  menu.setAttribute("data-disc-choices", "");
+  menu.className = "absolute z-20 grid w-[224px] -translate-x-1/2 -translate-y-full grid-cols-2 gap-1 rounded-xl border border-line bg-desk/95 p-1.5 shadow-lg";
+  menu.hidden = true;
+  parent.appendChild(menu);
+
+  const choices = SHORT_GAME.map((option) => {
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.textContent = option.label;
+    choice.addEventListener("click", () => {
+      if (unavailable() || !handler?.select) return;
+      handler.select(option.value);
+    });
+    menu.appendChild(choice);
+    return { choice, value: option.value };
+  });
+  const menuThrow = document.createElement("button");
+  menuThrow.type = "button";
+  menuThrow.textContent = "Throw";
+  menuThrow.setAttribute("aria-label", "Throw disc");
+  menuThrow.className = "col-span-2 cursor-pointer rounded-lg bg-neon px-3 py-1.5 text-sm font-bold uppercase tracking-wider text-desk hover:brightness-110 focus-visible:outline-2 focus-visible:outline-neon";
+  menuThrow.addEventListener("click", () => click());
+  menu.appendChild(menuThrow);
+
+  function showChoices() {
+    return Boolean(handler?.select);
+  }
+
+  function inControls(target: EventTarget | null) {
+    return target === button || (target instanceof Node && menu.contains(target));
+  }
+
+  let handler: ThrowHandler | null = null;
   let visible = false;
   let timer = 0;
   let touchStart: { x: number; y: number } | null = null;
@@ -30,6 +65,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     visible = false;
     anchor = null;
     button.hidden = true;
+    menu.hidden = true;
   }
 
   function bounds() {
@@ -88,6 +124,36 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!anchor) anchor = { x: b.x, y: b.top - 10 };
+    const label = handler?.putting ? "Putt" : "Throw";
+    for (const control of [button, menuThrow]) {
+      if (control.textContent !== label) {
+        control.textContent = label;
+        control.setAttribute("aria-label", handler?.putting ? "Putt disc" : "Throw disc");
+      }
+    }
+    if (showChoices()) {
+      button.hidden = true;
+      menu.hidden = false;
+      const selected = handler?.selected;
+      for (const { choice, value } of choices) {
+        const active = selected === value;
+        const key = active ? "active" : "inactive";
+        if (choice.dataset.state !== key) {
+          choice.dataset.state = key;
+          choice.setAttribute("aria-pressed", String(active));
+          choice.className = `cursor-pointer rounded-lg border px-2 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-neon ${
+            active ? "border-neon bg-neon/15 text-neon" : "border-line text-ink hover:bg-neon hover:text-desk"
+          }`;
+        }
+      }
+      const half = menu.offsetWidth / 2;
+      const x = Math.max(half + 4, Math.min(width - half - 4, anchor.x));
+      const y = Math.max(menu.offsetHeight + 4, Math.min(height - 4, anchor.y));
+      menu.style.left = `${canvas.offsetLeft + x}px`;
+      menu.style.top = `${canvas.offsetTop + y}px`;
+      return;
+    }
+    menu.hidden = true;
     const x = Math.max(48, Math.min(width - 48, anchor.x));
     const y = Math.max(42, Math.min(height - 8, anchor.y));
     button.hidden = false;
@@ -107,7 +173,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       hide();
       return;
     }
-    if (e.target === button || overDisc(e)) {
+    if (inControls(e.target) || overDisc(e)) {
       show();
       return;
     }
@@ -115,7 +181,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       // Allow the pointer to travel from the disc up to the button.
       const rect = canvas.getBoundingClientRect();
       const b = bounds();
-      const r = button.getBoundingClientRect();
+      const r = (menu.hidden ? button : menu).getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
       const left = Math.min(b.x - b.rx, r.left - rect.left) - 4;
@@ -128,7 +194,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   }
 
   function down(e: PointerEvent) {
-    if (e.target === button) return;
+    if (inControls(e.target)) return;
     touchStart = e.pointerType === "touch" && overDisc(e) ? { x: e.clientX, y: e.clientY } : null;
     hide();
   }
@@ -170,7 +236,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   return {
     active: () => visible,
     overDisc,
-    onThrow(next: (() => void) | null) {
+    onThrow(next: ThrowHandler | null) {
       handler = next;
       if (!next) hide();
     },
@@ -184,6 +250,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       parent.removeEventListener("pointerleave", leave);
       parent.removeEventListener("pointerenter", enter);
       button.remove();
+      menu.remove();
     },
   };
 }

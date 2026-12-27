@@ -101,7 +101,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       right.rotation.set(0, 0, 0.1);
       model.heldDisc.visible = false;
       if (!flying) {
-        const mode = getThrowMode(state, basket);
+        const mode = getThrowMode(state, basket, tee);
         const idleKey = `${state.lie.x},${state.lie.z},${state.settings?.style ?? "backhand"},${mode}`;
         if (idleKey !== previousIdle) {
           idleTime = 0;
@@ -153,5 +153,5 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
     position: () => model?.group.position ?? null,
     dispose: remove,
   };
-  return Object.assign(api, { playback: createThrowPlayback(api, disc, basket) });
+  return Object.assign(api, { playback: createThrowPlayback(api, disc, basket, tee) });
 }

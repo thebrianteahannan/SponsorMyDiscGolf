@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { AvatarModel } from "./avatarModel";
 import type { ThrowSettings } from "@/lib/game/physics";
 import { applyBackhandBody, BACKHAND, curve } from "./backhandAnimation";
+import { applyStandstill } from "./standstillAnimation";
 
 type V3 = [number, number, number];
 export type ThrowPose = {
@@ -14,7 +15,7 @@ export type ThrowPose = {
   elbow?: V3;
 };
 type FootStep = { t: number; forward: number; side: number };
-export type ThrowMode = "drive" | "approach" | "putt" | "jump" | "step";
+export type ThrowMode = "drive" | "approach" | "short" | "long" | "putt" | "jump" | "step";
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const clamp = THREE.MathUtils.clamp;
@@ -67,7 +68,7 @@ export function diagonalRun(settings: ThrowSettings | undefined, mode: ThrowMode
 export const DIAGONAL_SIDE = 0.43;
 
 export function throwDuration(settings: ThrowSettings | undefined, mode: ThrowMode) {
-  if (mode === "putt" || mode === "jump" || mode === "step") return 1.2;
+  if (mode === "putt" || mode === "jump" || mode === "step" || mode === "short" || mode === "long") return 1.2;
   const base = settings?.style === "forehand" ? 1.4 : 1.7;
   return mode === "approach" ? base * 0.8 : base;
 }
@@ -216,7 +217,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
     }
   }
 
-  return {
+  const rig = {
     enable,
     rightHand: arms[1].hand,
     holdOut(target: THREE.Vector3, stance?: {
@@ -260,6 +261,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       enable(true);
       model.body.position.set(0, 0, 0);
       model.body.quaternion.identity();
+      if (mode === "short" || mode === "long") return applyStandstill(model, rig.holdOut, settings, mode, t, origin, aim);
       const movingPutt = mode === "jump" || mode === "step";
       const forehand = settings?.style === "forehand" && !movingPutt;
       const putt = mode === "putt" || movingPutt;
@@ -460,4 +462,5 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       return { hand, grip };
     },
   };
+  return rig;
 }

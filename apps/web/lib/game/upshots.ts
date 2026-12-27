@@ -37,8 +37,8 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
   const basket = basketOf(hole);
   const d = distance(start, basket);
   if (!canChoosePutt(d)) return null;
-  const putting = settings.puttType === "jump" || settings.puttType === "step";
-  if (!putting && distance(start, teeOf(hole)) < 0.1) return null;
+  const putting = settings.puttType === "long" || settings.puttType === "jump" || settings.puttType === "step";
+  if (!putting && settings.puttType !== "short" && distance(start, teeOf(hole)) < 0.1) return null;
 
   const heading = headingTo(start, basket);
   const aim = settings.aim * RAD;

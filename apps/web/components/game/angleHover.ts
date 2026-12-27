@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { SceneState } from "./gameScene";
+import { attachDiscHover } from "./discHover";
 
 type Options = {
+  disc: THREE.Object3D;
   canvas: HTMLCanvasElement;
   camera: THREE.PerspectiveCamera;
   getState: () => SceneState;
@@ -9,7 +11,8 @@ type Options = {
   dragging: () => boolean;
 };
 
-export function attachAngleHover({ canvas, camera, getState, disabled, dragging }: Options) {
+export function attachAngleHover({ canvas, camera, disc, getState, disabled, dragging }: Options) {
+  const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging });
   const parent = canvas.parentElement ?? document.body;
   const overlay = document.createElement("div");
   overlay.className = "pointer-events-none absolute z-10";
@@ -76,6 +79,11 @@ export function attachAngleHover({ canvas, camera, getState, disabled, dragging 
   }
 
   function render() {
+    discHover.render();
+    if (discHover.active()) {
+      hide();
+      return;
+    }
     if (!anchor) return;
     const state = getState();
     if (disabled() || !handler || dragging() || state.preview.length < 2) {
@@ -125,6 +133,10 @@ export function attachAngleHover({ canvas, camera, getState, disabled, dragging 
 
   function move(e: PointerEvent) {
     if (e.pointerType === "touch") return;
+    if (discHover.active()) {
+      hide();
+      return;
+    }
     if (disabled() || dragging()) {
       hide();
       return;
@@ -165,7 +177,7 @@ export function attachAngleHover({ canvas, camera, getState, disabled, dragging 
     if (e.pointerType !== "touch" || !touchStart) return;
     const moved = Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y);
     touchStart = null;
-    if (e.target === canvas && moved < 8 && !disabled()) {
+    if (e.target === canvas && moved < 8 && !disabled() && !discHover.overDisc(e)) {
       const point = nearLine(e.clientX, e.clientY);
       if (point) {
         // Wait until the drag handler has released the pointer.
@@ -200,9 +212,11 @@ export function attachAngleHover({ canvas, camera, getState, disabled, dragging 
     onChange(next: (delta: number) => void) {
       handler = next;
     },
+    onThrow: discHover.onThrow,
     render,
     dispose() {
       hide();
+      discHover.dispose();
       parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up);

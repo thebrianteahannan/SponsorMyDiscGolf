@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import CoursePicker from "./CoursePicker";
 import GamePlay from "./GamePlay";
 import HoleEditor from "./HoleEditor";
+import Link from "next/link";
+import { FullscreenMenuContext } from "./FullscreenGame";
+import fullscreenStyles from "./fullscreen.module.css";
 import dynamic from "next/dynamic";
 import useAvatar from "@/components/avatar/useAvatar";
 import { STARTER_HOLE, feet, holeLength, parseHole, type Hole } from "@/lib/game/holes";
@@ -78,7 +81,37 @@ export default function DiscGolfGame() {
     </button>
   );
 
+  const fullscreenMenu = (
+    <div className={fullscreenStyles.menu}>
+      <h2 className="font-display text-xl">Game menu</h2>
+      {tab("courses", "Choose a course")}
+      {tab("create", "Create a hole")}
+      {tab("avatar", avatarState.avatar ? "Edit avatar" : "Create avatar")}
+      {active.hole.id !== STARTER_HOLE.id ? (
+        <button type="button" onClick={() => play(STARTER_HOLE)} className="rounded-full border border-line bg-card px-4 py-2 text-sm font-semibold">
+          Play starter hole
+        </button>
+      ) : null}
+      {custom.length ? (
+        <>
+          <h3 className="mt-3 font-display text-lg">My custom holes</h3>
+          {custom.map((h) => (
+            <div key={h.id} className="rounded-lg border border-line bg-inset p-3">
+              <p className="mb-2 text-sm font-semibold">{h.name}</p>
+              <div className="flex gap-3 text-sm">
+                <button type="button" className="text-neon" onClick={() => play(h)}>Play</button>
+                <button type="button" onClick={() => { setEditing(h); setView("create"); }}>Edit</button>
+              </div>
+            </div>
+          ))}
+        </>
+      ) : null}
+      <Link href="/" className="mt-3 rounded-full border border-line bg-card px-4 py-2 text-sm font-semibold">Back to home</Link>
+    </div>
+  );
+
   return (
+    <FullscreenMenuContext.Provider value={{ visible: view === "play", items: fullscreenMenu }}>
     <div className="mx-auto max-w-[1500px] px-3 py-5 sm:px-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl sm:text-4xl">Disc Golf Game</h1>
@@ -169,5 +202,6 @@ export default function DiscGolfGame() {
         </section>
       ) : null}
     </div>
+    </FullscreenMenuContext.Provider>
   );
 }

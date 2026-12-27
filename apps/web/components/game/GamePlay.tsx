@@ -238,6 +238,10 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     else complete(sim);
   }
 
+  useEffect(() => {
+    sceneRef.current?.onThrow(round.finished ? null : throwDisc);
+  });
+
   function restart() {
     if (flyingRef.current) return;
     setRound({ ...newRound(hole), wind: randomWind() });

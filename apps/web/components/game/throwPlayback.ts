@@ -17,6 +17,7 @@ type PlaybackAvatar = {
   finish: () => void;
   motion: () => Motion | null;
   grip: () => { hand: THREE.Vector3; grip: THREE.Vector3 } | null;
+  holdGrip?: (forehand: boolean) => void;
 };
 
 export function getThrowMode(state: SceneState, basket: Point): ThrowMode {
@@ -64,8 +65,14 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
       disc.quaternion.copy(tilted.multiply(carried).slerp(target, align));
     }
     disc.scale.setScalar(0.8);
-    disc.position.copy(grip.hand).addScaledVector(grip.grip, 0.19);
+    const outward = grip.grip.clone().negate();
+    const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(disc.quaternion);
+    outward.addScaledVector(normal, -outward.dot(normal)).normalize();
+    disc.position.copy(grip.hand)
+      .addScaledVector(outward, -0.29)
+      .addScaledVector(normal, 0.018);
     disc.visible = true;
+    avatar.holdGrip?.(settings?.style === "forehand" && motion.mode !== "jump" && motion.mode !== "step");
   }
 
   return {

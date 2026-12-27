@@ -4,7 +4,9 @@ import { DEFAULT_AVATAR } from "@/lib/game/avatar";
 import type { ThrowSettings } from "@/lib/game/physics";
 import { createAvatarModel, type AvatarModel } from "./avatarModel";
 import { createThrowRig, throwDuration, type ThrowMode } from "./throwAnimation";
-import { createThrowPlayback } from "@/components/game/throwPlayback";
+import { createThrowPlayback, getThrowMode } from "@/components/game/throwPlayback";
+import { applyIdleStance } from "./idleStance";
+import { createGripHand } from "./gripHand";
 import type { Point } from "@/lib/game/holes";
 
 export type Motion = {
@@ -24,6 +26,9 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
   let motion: Motion | null = null;
   let grip: { hand: THREE.Vector3; grip: THREE.Vector3 } | null = null;
   let rigged = false;
+  let gripHand: ReturnType<typeof createGripHand> | null = null;
+  let idleTime = 0;
+  let previousIdle = "";
 
   function remove() {
     if (!model) return;
@@ -31,6 +36,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
     model.dispose();
     model = null;
     rig = null;
+    gripHand = null;
     key = "";
     rigged = false;
   }
@@ -43,6 +49,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
   }
 
   function resetRig() {
+    gripHand?.hide();
     if (rig && rigged) rig.enable(false);
     rigged = false;
   }
@@ -56,6 +63,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
         if (avatar) {
           model = createAvatarModel(avatar, shadows);
           rig = createThrowRig(model, shadows);
+          gripHand = createGripHand(model, rig.rightHand, shadows);
           scene.add(model.group);
         }
         key = nextKey;
@@ -68,6 +76,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
         const t = motion.time / motion.release;
         if (t < 1.55) {
           grip = rig.apply(motion.settings, motion.mode, t, motion.origin, motion.aim, motion.pathHeading);
+          if (t >= 1) gripHand?.hide();
           rigged = true;
           model.heldDisc.visible = false;
           return;
@@ -92,26 +101,16 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       right.rotation.set(0, 0, 0.1);
       model.heldDisc.visible = false;
       if (!flying) {
-        const a = state.aim * Math.PI / 180;
-        const forward = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
-        const side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-        const hand = state.settings?.style === "forehand" ? -1 : 1;
-        const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-          (state.settings?.nose ?? 0) * Math.PI / 180,
-          -a,
-          -(state.settings?.hyzer ?? 0) * hand * Math.PI / 180,
-          "YXZ",
-        ));
-        // Hold the near rim of the disc at the start of the aiming line.
-        const target = new THREE.Vector3(state.lie.x, 1.5, -state.lie.z)
-          .addScaledVector(forward, 0.5)
-          .add(new THREE.Vector3(-0.16, -0.025, 0.205).applyQuaternion(rotation));
-        // Stay to the left of the aiming line so the disc and trajectory remain visible.
-        model.group.position.set(state.lie.x, 0, -state.lie.z)
-          .addScaledVector(side, -0.60)
-          .addScaledVector(forward, -0.08);
-        model.group.position.y = 0;
-        rig.holdOut(target);
+        const mode = getThrowMode(state, basket);
+        const idleKey = `${state.lie.x},${state.lie.z},${state.settings?.style ?? "backhand"},${mode}`;
+        if (idleKey !== previousIdle) {
+          idleTime = 0;
+          previousIdle = idleKey;
+        } else {
+          idleTime += delta;
+        }
+        applyIdleStance(model, rig, state, disc, mode, idleTime);
+        gripHand?.show(disc, state.settings?.style === "forehand" && mode !== "jump" && mode !== "step");
         rigged = true;
       }
       const heldMaterial = model.heldDisc.material as THREE.MeshStandardMaterial;
@@ -141,12 +140,16 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       grip = null;
     },
     finish() {
+      previousIdle = "";
       motion = null;
       grip = null;
       resetRig();
     },
     motion: () => motion,
     grip: () => grip,
+    holdGrip(forehand: boolean) {
+      gripHand?.show(disc, forehand);
+    },
     position: () => model?.group.position ?? null,
     dispose: remove,
   };

@@ -1,12 +1,24 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type PointerEvent } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type PointerEvent } from "react";
 import styles from "./fullscreen.module.css";
 
+export const FullscreenMenuContext = createContext<{ visible: boolean; items: ReactNode }>({ visible: true, items: null });
+
 export function useGameFullscreen(root: RefObject<HTMLDivElement | null>) {
-  const [active, setActive] = useState(false);
+  const menu = useContext(FullscreenMenuContext);
+  const [enabled, setActive] = useState(true);
+  const active = enabled && menu.visible;
   const [open, setOpen] = useState(false);
-  const activeRef = useRef(false);
+  const activeRef = useRef(true);
+  const visibleRef = useRef(menu.visible);
+
+  useEffect(() => {
+    visibleRef.current = menu.visible;
+    if (!menu.visible && document.fullscreenElement && document.fullscreenElement === root.current) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  }, [menu.visible, root]);
 
   function enter() {
     const el = root.current;
@@ -36,8 +48,9 @@ export function useGameFullscreen(root: RefObject<HTMLDivElement | null>) {
 
   useEffect(() => {
     const el = root.current;
+    activeRef.current = true;
     const changed = () => {
-      if (!document.fullscreenElement && activeRef.current) {
+      if (!document.fullscreenElement && activeRef.current && visibleRef.current) {
         activeRef.current = false;
         setActive(false);
         setOpen(false);
@@ -69,7 +82,7 @@ export function useGameFullscreen(root: RefObject<HTMLDivElement | null>) {
     };
   }, [active, root]);
 
-  return { root, active, open, setOpen, enter, exit, className: active ? styles.root : "" };
+  return { root, active, open, setOpen, enter, exit, menu: menu.items, className: active ? styles.root : "" };
 }
 
 export default function FullscreenGame({
@@ -88,14 +101,15 @@ export default function FullscreenGame({
   onSkip: () => void;
 }) {
   const content = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<"controls" | "map">("controls");
+  const [tab, setTab] = useState<"controls" | "map" | "menu">("controls");
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const { active, open, setOpen, root } = fs;
 
   useLayoutEffect(() => {
-    if (!active || !root.current || !content.current) return;
-    const el = root.current;
+    // On the initial render, the parent's ref is attached after this child effect.
+    const el = root.current ?? content.current?.closest("aside")?.parentElement;
+    if (!active || !el || !content.current) return;
     const controls = el.querySelector<HTMLElement>('[data-game="controls"]');
     const actions = el.querySelector<HTMLElement>('[data-game="actions"]');
     const maps = el.querySelector<HTMLElement>('[data-game="maps"]');
@@ -178,11 +192,20 @@ export default function FullscreenGame({
           <div className={styles.tabs} role="tablist" aria-label="Game control panels">
             <button type="button" role="tab" aria-selected={tab === "controls"} onClick={() => { setTab("controls"); content.current?.scrollTo({ top: 0 }); }}>Disc &amp; throw</button>
             <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => { setTab("map"); content.current?.scrollTo({ top: 0 }); }}>Map &amp; score</button>
+            {fs.menu ? <button type="button" role="tab" aria-selected={tab === "menu"} onClick={() => { setTab("menu"); content.current?.scrollTo({ top: 0 }); }}>Game menu</button> : null}
           </div>
           <button type="button" className={styles.close} onClick={() => setOpen(false)} aria-label="Close controls">✕</button>
         </div>
-        <div ref={content} className={styles.content} />
+        <div ref={content} className={styles.content} hidden={tab === "menu"} />
+        {fs.menu && tab === "menu" ? <div className={styles.content} onClick={(e) => { if ((e.target as HTMLElement).closest("button")) setOpen(false); }}>{fs.menu}</div> : null}
       </aside>
+
+      {!open ? (
+        <button type="button" className={styles.edgeToggle} aria-label="Show controls" aria-expanded={open} aria-controls="game-fullscreen-drawer" onClick={toggle} {...swipe}>
+          <span aria-hidden="true">‹</span>
+          <span>Controls</span>
+        </button>
+      ) : null}
 
       <div className={styles.bottom}>
         {!finished ? <div className={styles.message}>{message}</div> : null}

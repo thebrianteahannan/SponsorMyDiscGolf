@@ -27,6 +27,7 @@ export type GameScene = {
   play: (sim: Simulation, color: string, done: () => void) => void;
   onAim: (handler: (aim: number, launch?: number) => void) => void;
   onAngle: (handler: (delta: number) => void) => void;
+  onThrow: (handler: (() => void) | null) => void;
   skip: () => void;
   dispose: () => void;
 };
@@ -352,7 +353,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   });
 
   const angleHover = attachAngleHover({
-    canvas, camera, getState: () => state,
+    canvas, camera, disc, getState: () => state,
     disabled: () => !aimHandler || Boolean(animation) || disposed,
     dragging: () => aimDrag.active(),
   });
@@ -461,9 +462,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     onAim(handler) {
       aimHandler = handler;
     },
-    onAngle(handler) {
-      angleHover.onChange(handler);
-    },
+    onAngle(handler) { angleHover.onChange(handler); },
+    onThrow: angleHover.onThrow,
     skip: finish,
     dispose() {
       if (disposed) return;

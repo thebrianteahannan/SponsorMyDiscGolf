@@ -218,7 +218,13 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
 
   return {
     enable,
-    holdOut(target: THREE.Vector3) {
+    rightHand: arms[1].hand,
+    holdOut(target: THREE.Vector3, stance?: {
+      feet: [THREE.Vector3, THREE.Vector3];
+      footYaw: [number, number];
+      leftHand: THREE.Vector3;
+      leftLift: number;
+    }) {
       enable(true);
       arms[0].arm.rotation.set(0, 0, -0.1);
       arms[0].lower.quaternion.identity();
@@ -231,6 +237,24 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       const pole = new THREE.Vector3(0.55, -1, 0.1)
         .applyQuaternion(model.torso.getWorldQuaternion(new THREE.Quaternion()));
       solveLimb(arms[1].arm, arms[1].lower, target, pole, 0.28, 0.29);
+      if (!stance) return arms[1].hand.getWorldPosition(new THREE.Vector3());
+
+      const torsoRotation = model.torso.getWorldQuaternion(new THREE.Quaternion());
+      solveLimb(arms[0].arm, arms[0].lower, stance.leftHand,
+        new THREE.Vector3(-0.7, -1, 0.2).applyQuaternion(torsoRotation), 0.28, 0.29);
+      const groupRotation = model.group.getWorldQuaternion(new THREE.Quaternion());
+      legs.forEach((limb, i) => {
+        const knee = new THREE.Vector3(i === 0 ? -0.15 : 0.15, 0, -1)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), stance.footYaw[i])
+          .applyQuaternion(groupRotation);
+        solveLimb(limb.leg, limb.lower, stance.feet[i], knee, 0.40, 0.40);
+        const footWorld = groupRotation.clone()
+          .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), stance.footYaw[i]));
+        if (i === 0) footWorld.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.55 * stance.leftLift));
+        limb.foot.quaternion.copy(limb.lower.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(footWorld));
+      });
+      model.group.updateMatrixWorld(true);
+      return arms[1].hand.getWorldPosition(new THREE.Vector3());
     },
     apply(settings: ThrowSettings | undefined, mode: ThrowMode, t: number, origin: THREE.Vector3, aim: number, pathHeading = aim) {
       enable(true);

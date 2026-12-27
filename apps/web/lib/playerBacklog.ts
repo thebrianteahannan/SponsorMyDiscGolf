@@ -12,6 +12,7 @@ import { preferredPhoto, safePlayerPhoto, type PhotoChoice } from "@/lib/playerP
 import { getAuthEmailByUserId } from "@/lib/supabaseAuth";
 import { supabaseRest } from "@/lib/supabaseRest";
 import { stateByAbbr, stateFromHometown } from "@/lib/usStates";
+import { mergeCareerStats } from "@/lib/careerStats";
 
 export type BacklogPlayer = PdgaLookup & {
   pdgaNumber: string;
@@ -341,7 +342,7 @@ export async function saveBacklogPlayer(
     bio: incoming.bio ?? current?.bio,
     rating: incoming.rating ?? current?.rating ?? 0,
     highestRating: incoming.highestRating ?? current?.highestRating,
-    ratingHistory: incoming.ratingHistory ?? current?.ratingHistory,
+    ratingHistory: incoming.ratingHistory ?? current?.ratingHistory, careerStats: mergeCareerStats(incoming.careerStats, current?.careerStats),
     division: incoming.division || current?.division || "",
     classification: incoming.classification ?? current?.classification,
     membershipStatus: incoming.membershipStatus ?? current?.membershipStatus,
@@ -384,7 +385,7 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
     pdgaNumber: player.pdgaNumber,
     rating: player.rating,
     highestRating: player.highestRating,
-    ratingHistory: player.ratingHistory,
+    ratingHistory: player.ratingHistory, ...(player.careerStats ? { careerStats: player.careerStats } : {}),
     division,
     classification: player.classification,
     membershipStatus: player.membershipStatus,

@@ -211,6 +211,7 @@ async function fetchCareerPages(pdgaNumber, onProgress) {
     const memberSince = Number(currentHtml.match(/Member Since:[\s\S]{0,80}?(\d{4})/i)?.[1] ?? 0);
     const startYear = memberSince || year - 1;
     const extraHtml = [];
+    let careerComplete = true;
 
     onProgress?.("Reading career tournament history…");
     for (let statsYear = startYear; statsYear < year; statsYear += 1) {
@@ -218,12 +219,21 @@ async function fetchCareerPages(pdgaNumber, onProgress) {
         `fetch(${JSON.stringify(`https://www.pdga.com/player/${pdgaNumber}/stats/${statsYear}`)}).then((response) => response.text())`,
       );
       if (html?.includes("Tournament Results") || html?.includes("player-info")) extraHtml.push(html);
+      else careerComplete = false;
     }
 
     const historyHtml = await client.evaluate(
       `fetch(${JSON.stringify(`https://www.pdga.com/player/${pdgaNumber}/history`)}).then((response) => response.text())`,
     );
-    return { currentHtml, previousHtml: extraHtml.at(-1) ?? "", historyHtml: historyHtml ?? "", extraHtml };
+    let detailsHtml = "";
+    try {
+      detailsHtml = (await client.evaluate(
+        `fetch(${JSON.stringify(`https://www.pdga.com/player/${pdgaNumber}/details`)}, { signal: AbortSignal.timeout(20000) }).then((response) => response.ok ? response.text() : "").catch(() => "")`,
+      )) ?? "";
+    } catch {
+      // Keep the rest of the profile available if round details cannot be read.
+    }
+    return { currentHtml, previousHtml: extraHtml.at(-1) ?? "", historyHtml: historyHtml ?? "", extraHtml, detailsHtml, careerComplete };
   } finally {
     chrome.kill("SIGKILL");
     xvfb.kill("SIGKILL");
@@ -326,7 +336,7 @@ export async function previewPdgaPlayer(pdgaNumber) {
 
 export async function scrapePdgaPlayer(pdgaNumber, onProgress) {
   onProgress?.("Opening the PDGA player page…");
-  const { currentHtml, previousHtml, historyHtml, extraHtml } = await fetchCareerPages(pdgaNumber, onProgress);
+  const { currentHtml, previousHtml, historyHtml, extraHtml, detailsHtml, careerComplete } = await fetchCareerPages(pdgaNumber, onProgress);
   onProgress?.("Reading rating, ratings history, and tournament history…");
-  return parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml, extraHtml);
+  return parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml, extraHtml, careerComplete ? detailsHtml : undefined);
 }

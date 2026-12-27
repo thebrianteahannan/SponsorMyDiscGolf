@@ -11,6 +11,7 @@ export type PdgaJob = {
     rating: number;
     highestRating?: number;
     ratingHistory?: Array<{ date: string; rating: number; roundsUsed?: number }>;
+    careerStats?: import("@/lib/types").CareerStats;
     division: string;
     classification?: string;
     membershipStatus?: string;

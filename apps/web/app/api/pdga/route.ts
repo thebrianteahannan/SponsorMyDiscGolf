@@ -6,7 +6,7 @@ const PUBLIC_LOOKUP_FIELDS = [
   "pdgaNumber", "name", "hometown", "photoUrl", "rating", "highestRating", "ratingHistory",
   "division", "classification", "membershipStatus", "country", "seasonPoints", "previousSeasonPoints",
   "tournamentsPlayedThisYear", "tournamentsPlayedPreviousYear", "upcomingTournaments",
-  "pastTournaments", "accomplishments",
+  "pastTournaments", "accomplishments", "careerStats",
 ] as const;
 
 function publicLookup(data: Record<string, unknown>, claimed: boolean) {

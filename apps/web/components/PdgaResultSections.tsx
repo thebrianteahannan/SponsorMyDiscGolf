@@ -1,5 +1,6 @@
 "use client";
 
+import CareerStats from "@/components/CareerStats";
 import LocationPicker from "@/components/LocationPicker";
 import LocationRegion from "@/components/LocationRegion";
 
@@ -129,6 +130,7 @@ export function PdgaStatsCard({ profile }: { profile: PlayerProfile }) {
           <p className="mt-1">{profile.tournamentsPlayedThisYear}</p>
         </div>
       </div>
+      <CareerStats profile={profile} />
     </section>
   );
 }

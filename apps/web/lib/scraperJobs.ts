@@ -3,6 +3,7 @@ import { supabaseRest } from "@/lib/supabaseRest";
 export type ScraperJobKind =
   | "preview"
   | "pdga"
+  | "career-stats"
   | "fetch"
   | "directory"
   | "socials"

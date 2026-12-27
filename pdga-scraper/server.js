@@ -41,7 +41,7 @@ async function updateJob(id, patch) {
 
 async function claimJob() {
   const queued = await supabaseRest(
-    "/rest/v1/scraper_jobs?status=eq.queued&kind=in.(preview,pdga,directory,fetch)&order=created_at.asc&limit=1&select=*",
+    "/rest/v1/scraper_jobs?status=eq.queued&kind=in.(preview,pdga,career-stats,directory,fetch)&order=created_at.asc&limit=1&select=*",
   );
   const job = queued[0];
   if (!job) return null;
@@ -76,6 +76,43 @@ async function runJob(job) {
         void updateJob(job.id, { message });
       });
       await updateJob(job.id, { status: "done", message: "PDGA scrape finished.", result, error: null });
+      return;
+    }
+
+    if (job.kind === "career-stats") {
+      const pdgaNumber = String(job.payload?.pdgaNumber || "").replace(/\D/g, "");
+      if (!pdgaNumber) throw new Error("Enter a PDGA number.");
+      const scraped = await scrapePdgaPlayer(pdgaNumber);
+      const careerStats = scraped.careerStats;
+      if (!careerStats || careerStats.thousandRatedRounds === undefined) {
+        throw new Error("Could not read the player's career statistics from PDGA.");
+      }
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const rows = await supabaseRest(
+          `/rest/v1/players?pdga_number=eq.${encodeURIComponent(pdgaNumber)}&select=data,updated_at`,
+        );
+        const row = rows[0];
+        if (!row) break;
+        const saved = await supabaseRest(
+          `/rest/v1/players?pdga_number=eq.${encodeURIComponent(pdgaNumber)}&updated_at=eq.${encodeURIComponent(row.updated_at)}`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify({
+              data: { ...row.data, careerStats },
+              updated_at: new Date().toISOString(),
+            }),
+          },
+        );
+        if (saved?.length) break;
+        if (attempt === 4) throw new Error("Could not save the player's career statistics.");
+      }
+      await updateJob(job.id, {
+        status: "done",
+        message: "Career statistics finished.",
+        result: { pdgaNumber, careerStats },
+        error: null,
+      });
       return;
     }
 

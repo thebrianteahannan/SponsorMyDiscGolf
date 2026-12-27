@@ -1,5 +1,6 @@
 "use client";
 
+import CareerStats from "@/components/CareerStats";
 import LocationRegion from "@/components/LocationRegion";
 
 import { FavoriteBrandsDisplay } from "@/components/FavoriteBrandsField";
@@ -159,6 +160,12 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
             </div>
           ) : null}
         </section>
+
+        {player.pdgaNumber ? (
+          <section className="rounded-2xl border border-line bg-card p-5 [&>div]:mt-0 [&>div]:border-0 [&>div]:pt-0">
+            <CareerStats profile={player} />
+          </section>
+        ) : null}
 
         <SponsorRatingCard player={player} />
 

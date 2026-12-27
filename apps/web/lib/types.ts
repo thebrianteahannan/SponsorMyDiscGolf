@@ -64,6 +64,26 @@ export type SeasonPoints = {
   byDivision: SeasonDivisionPoints[];
 };
 
+export type CareerStats = {
+  pdgaNumber: string;
+  highestRound?: {
+    rating: number;
+    name: string;
+    date: string;
+    round: string;
+    division: string;
+  } | null;
+  thousandRatedRounds?: number;
+  bestFinishes: Array<{
+    tier: string;
+    place: number;
+    name: string;
+    date: string;
+    division: string;
+  }>;
+  updatedAt: string;
+};
+
 export type RatingHistoryEntry = {
   date: string;
   rating: number;
@@ -100,6 +120,7 @@ export type PlayerProfile = {
   rating: number;
   highestRating?: number;
   ratingHistory?: RatingHistoryEntry[];
+  careerStats?: CareerStats;
   division: Division;
   classification?: string;
   membershipStatus?: string;

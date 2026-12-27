@@ -20,6 +20,7 @@ export type PdgaLookup = {
   rating: number;
   highestRating?: number;
   ratingHistory?: RatingHistoryEntry[];
+  careerStats?: PlayerProfile["careerStats"];
   division: Division | "";
   classification?: string;
   membershipStatus?: string;
@@ -77,6 +78,7 @@ export function applyPdgaLookup(
     rating: data.rating || current.rating,
     highestRating: data.highestRating || current.highestRating || data.rating || current.rating,
     ratingHistory: data.ratingHistory?.length ? data.ratingHistory : current.ratingHistory,
+    careerStats: data.careerStats ?? current.careerStats,
     division: data.division || current.division,
     classification: data.classification || current.classification,
     membershipStatus: data.membershipStatus || current.membershipStatus,

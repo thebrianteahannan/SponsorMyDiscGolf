@@ -1,4 +1,5 @@
 import { parseCountry, parseResults, parseSeasonTotals } from "./parsePoints.js";
+import { buildCareerStats } from "./careerStats.js";
 
 const DIVISIONS = ["MPO", "FPO", "MA1", "MA2", "MA3", "FA1", "FA2", "MJ18", "FJ18"];
 const MONTHS = {
@@ -304,7 +305,7 @@ function uniquePast(events) {
   });
 }
 
-export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml = "", extraHtml = []) {
+export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml = "", extraHtml = [], detailsHtml = undefined) {
   if (!currentHtml.includes(`#${pdgaNumber}`) && !parseName(currentHtml)) {
     throw new Error("No PDGA player found for that number.");
   }
@@ -363,6 +364,9 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
     rating,
     highestRating,
     ratingHistory,
+    ...(detailsHtml !== undefined
+      ? { careerStats: buildCareerStats(pdgaNumber, careerResults, detailsHtml, parseResultDate) }
+      : {}),
     division: parseBestDivision(currentHtml, classification),
     classification,
     membershipStatus,

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { SceneState } from "./gameScene";
+import { discAngleEvents } from "./discAngleDrag";
 
 type Options = {
   canvas: HTMLCanvasElement;
@@ -80,7 +81,7 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim, onTil
   }
 
   function down(e: PointerEvent) {
-    if (disabled() || dragging || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (disabled() || dragging || discAngleEvents.has(e) || (e.pointerType === "mouse" && e.button !== 0)) return;
     const state = getState();
     const line = exploring?.() ? { near: false, height: 0 } : nearestLinePoint(e.clientX, e.clientY);
     // Dragging the trajectory keeps the grabbed point under the pointer.

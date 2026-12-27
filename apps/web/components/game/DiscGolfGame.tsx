@@ -102,7 +102,6 @@ export default function DiscGolfGame() {
 
   const fullscreenMenu = (
     <div className={fullscreenStyles.menu}>
-      <h2 className="font-display text-xl">Game menu</h2>
       {tab("courses", "Choose a course")}
       {tab("create", "Create a hole")}
       {tab("avatar", avatarState.avatar ? "Edit avatar" : "Create avatar")}

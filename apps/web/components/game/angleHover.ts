@@ -3,6 +3,7 @@ import type { SceneState } from "./gameScene";
 import { FT } from "@/lib/game/holes";
 import { attachDiscHover } from "./discHover";
 import { attachDiscBag } from "./discBag";
+import { attachDiscAngleDrag } from "./discAngleDrag";
 import { attachSignHover } from "./signHover";
 import type { Hole } from "@/lib/game/holes";
 
@@ -19,8 +20,14 @@ type Options = {
 };
 
 export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hole, getState, disabled, dragging }: Options) {
-  const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging });
+  let discAngleDrag: ReturnType<typeof attachDiscAngleDrag> | null = null;
+  const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging: () => dragging() || Boolean(discAngleDrag?.active()) });
   const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging });
+  discAngleDrag = attachDiscAngleDrag({
+    canvas, camera, disc, getState, disabled,
+    overDisc: discHover.overDisc,
+    menuActive: discHover.active,
+  });
   const signRaycaster = new THREE.Raycaster();
   const signHover = attachSignHover({
     scene, canvas, camera, dragging,
@@ -116,6 +123,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
 
   function render() {
     discHover.render();
+    discAngleDrag?.render();
     discBag.render();
     signHover.render();
     if (discHover.active() || discBag.active() || signHover.active()) {
@@ -219,7 +227,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     const moved = Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y);
     touchStart = null;
     const tolerance = e.pointerType === "touch" ? 12 : 8;
-    if (e.target === canvas && moved < tolerance && !disabled() && !discHover.overDisc(e) && !signHover.active()) {
+    if (e.target === canvas && moved < tolerance && !disabled() && !discHover.overDisc(e) && !discAngleDrag?.overArrow(e) && !signHover.active()) {
       const point = nearLine(e.clientX, e.clientY, e.pointerType === "touch" ? 26 : 18);
       if (point) {
         // Wait until the drag handler has released the pointer.
@@ -266,10 +274,12 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     onThrow(next: Parameters<typeof discHover.onThrow>[0]) {
       discHover.onThrow(next);
       discBag.onThrow(next);
+      discAngleDrag?.onThrow(next);
     },
     render,
     dispose() {
       hide();
+      discAngleDrag?.dispose();
       discHover.dispose();
       discBag.dispose();
       signHover.dispose();

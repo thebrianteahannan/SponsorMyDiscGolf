@@ -171,9 +171,11 @@ export function createExploreCamera(canvas: HTMLCanvasElement, hole: Hole, camer
   const style = document.createElement("style");
   style.textContent = `
     [data-exploring] [aria-label="Launch angle and power"],
+    [data-exploring] [data-game="skills"],
     [data-exploring] [data-disc-choices],
     [data-exploring] [data-disc-throw],
-    [data-exploring] [data-angle-controls] { visibility: hidden !important; }
+    [data-exploring] [data-angle-controls],
+    [data-exploring] [data-disc-angle-hint] { visibility: hidden !important; }
     @media (max-width: 639px) {
       [data-camera-tilt][data-explore-active] { left: 8px; right: 8px !important; top: auto !important; bottom: 72px; }
       [data-explore-panel] { width: 100% !important; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }

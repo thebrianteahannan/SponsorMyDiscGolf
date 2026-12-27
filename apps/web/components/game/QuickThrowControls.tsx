@@ -5,6 +5,7 @@ import { DISCS, flightFor, flightLabel, type ThrowSettings } from "@/lib/game/ph
 import { powerPercent } from "@/lib/game/flightScale";
 import { clamp, type Hole, type Point } from "@/lib/game/holes";
 import StraddleControls from "./StraddleControls";
+import DistanceUnitControl from "./DistanceUnitControl";
 import PuttingStyleControls from "./PuttingStyleControls";
 import { formatFeet, useDistanceUnit } from "@/lib/game/units";
 
@@ -45,8 +46,11 @@ export default function QuickThrowControls({
     <div
       role="group"
       aria-label="Launch angle and power"
-      className="absolute left-3 z-10 w-[190px] rounded-xl border border-line bg-desk/90 p-2 text-ink shadow-lg backdrop-blur max-sm:left-2 max-sm:w-[172px]"
-      style={{ top: fullscreen ? "calc(52px + env(safe-area-inset-top, 0px) + 78px)" : 76 }}
+      className="absolute left-3 z-10 w-[190px] overflow-y-auto overscroll-contain rounded-xl border border-line bg-desk/90 p-2 text-ink shadow-lg backdrop-blur max-sm:left-2 max-sm:w-[172px]"
+      style={{
+        top: fullscreen ? "calc(52px + env(safe-area-inset-top, 0px) + 78px)" : 76,
+        maxHeight: fullscreen ? "calc(100% - 230px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))" : "calc(100% - 142px)",
+      }}
       onPointerDown={(e) => e.stopPropagation()}
     >
       <button
@@ -92,9 +96,10 @@ export default function QuickThrowControls({
             title="Add 5° of hyzer"
             disabled={settings.hyzer <= -45}
             onClick={() => onChange({ hyzer: clamp(settings.hyzer - 5, -45, 45) })}
-            className={`min-h-9 flex-1 rounded-lg border px-1 py-1 font-semibold disabled:opacity-40 ${settings.hyzer < 0 ? "border-neon bg-neon/15 text-neon" : "border-line bg-card hover:border-neon"}`}
+            className={`min-h-9 flex-1 cursor-pointer rounded-lg border px-1 py-1 font-semibold leading-tight active:bg-neon/30 disabled:cursor-default disabled:opacity-40 ${settings.hyzer < 0 ? "border-neon bg-neon/15 text-neon" : "border-line bg-card hover:border-neon"}`}
           >
             Hyzer
+            <span className="block text-[10px] font-normal">+5°</span>
           </button>
           <button
             type="button"
@@ -102,11 +107,14 @@ export default function QuickThrowControls({
             title="Add 5° of anhyzer"
             disabled={settings.hyzer >= 45}
             onClick={() => onChange({ hyzer: clamp(settings.hyzer + 5, -45, 45) })}
-            className={`min-h-9 flex-1 rounded-lg border px-1 py-1 font-semibold disabled:opacity-40 ${settings.hyzer > 0 ? "border-neon bg-neon/15 text-neon" : "border-line bg-card hover:border-neon"}`}
+            className={`min-h-9 flex-1 cursor-pointer rounded-lg border px-1 py-1 font-semibold leading-tight active:bg-neon/30 disabled:cursor-default disabled:opacity-40 ${settings.hyzer > 0 ? "border-neon bg-neon/15 text-neon" : "border-line bg-card hover:border-neon"}`}
           >
             Anhyzer
+            <span className="block text-[10px] font-normal">+5°</span>
           </button>
         </div>
+        <p className="mt-1 text-[11px] leading-tight text-muted">Click repeatedly to adjust.</p>
+        <p className="mt-1 text-[11px] leading-tight text-muted">Drag the disc sideways to change this angle, or up and down to change the nose angle.</p>
       </div>
       <label className="mt-2 block text-xs">
         <span className="flex items-center justify-between gap-1">
@@ -142,21 +150,22 @@ export default function QuickThrowControls({
         {power >= 100 ? "Maximum power · low control" : power > 75 ? "High power · reduced control" : "Controlled power"}
         {" · "}about {formatFeet(estimatedDistance, unit)}
       </p>
+      <label className="mt-2 block border-t border-line pt-2 text-xs">
+        <span className="flex items-center justify-between gap-1">
+          <span className="text-muted">Nose angle</span>
+          <span className="font-sport font-semibold text-neon">{settings.nose === 0 ? "Level" : settings.nose < 0 ? `Down ${-settings.nose}°` : `Up ${settings.nose}°`}</span>
+        </span>
+        <input type="range" aria-label="Nose angle" className="mt-1 w-full accent-[#3dff6e]" min={-10} max={15} step={1} value={settings.nose} onChange={(e) => onChange({ nose: Number(e.target.value) })} />
+      </label>
+      <label className="mt-2 block text-xs">
+        <span className="flex items-center justify-between gap-1">
+          <span className="text-muted">Spin</span>
+          <span className="font-sport font-semibold text-neon">{settings.spin}%</span>
+        </span>
+        <input type="range" aria-label="Spin" className="mt-1 w-full accent-[#3dff6e]" min={20} max={100} step={5} value={settings.spin} onChange={(e) => onChange({ spin: Number(e.target.value) })} />
+      </label>
       <StraddleControls hole={hole} lie={lie} settings={settings} onChange={onChange} />
-      <button
-        type="button"
-        aria-controls={fullscreen ? "game-fullscreen-drawer" : undefined}
-        onClick={(e) => {
-          if (fullscreen) {
-            e.currentTarget.dispatchEvent(new CustomEvent("smdg:more-controls", { bubbles: true }));
-          } else {
-            document.querySelector('[data-game="controls"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }}
-        className="mt-2 w-full cursor-pointer rounded-lg border border-line bg-card px-2 py-2 text-xs font-semibold text-ink hover:border-neon hover:text-neon focus-visible:outline-2 focus-visible:outline-neon"
-      >
-        More controls
-      </button>
+      <DistanceUnitControl compact />
     </div>
   );
 }

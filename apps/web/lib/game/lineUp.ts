@@ -1,10 +1,11 @@
 import type { Hole, Point } from "./holes";
-import type { ThrowSettings, Wind } from "./physics";
+import { solvePutt, type ThrowSettings, type Wind } from "./physics";
 import type { PlayerSkill } from "./skills";
 import { recommendLine } from "./recommendLine";
 import type { ThrowHandler } from "./shortGame";
 import { recommendDisc, type DiscRecommendation } from "./recommendDisc";
 import { basketOf, distance } from "./holes";
+import { recommendThrowType, type ThrowTypeRecommendation } from "./recommendThrowType";
 
 export type ThrowGuide = {
   lie: Point;
@@ -12,7 +13,9 @@ export type ThrowGuide = {
   settings: ThrowSettings;
   remaining: number;
   recommend: () => DiscRecommendation;
+  recommendType: () => ThrowTypeRecommendation;
   change: (patch: Partial<ThrowSettings>) => void;
+  preparePutt: (stance: NonNullable<ThrowSettings["puttingStance"]>, release: NonNullable<ThrowSettings["puttingRelease"]>) => void;
 };
 
 export function updateThrowSettings(s: ThrowSettings, patch: Partial<ThrowSettings>): ThrowSettings {
@@ -42,7 +45,21 @@ export function withLineUp(
     lie, wind, settings,
     remaining: distance(lie, basketOf(hole)),
     recommend: () => recommendDisc(hole, lie, settings, wind, skill),
+    recommendType: () => recommendThrowType(hole, lie, settings, wind, skill),
     change,
+    preparePutt: (stance, release) => {
+      showPreview();
+      const putt = solvePutt(hole, lie, { ...settings, style: "backhand", puttingStance: stance, puttingRelease: release }, wind);
+      change({
+        ...putt,
+        discId: "putter",
+        needsDisc: false,
+        puttType: undefined,
+        throwType: undefined,
+        linedUp: true,
+      });
+      setMessage("Putt ready.");
+    },
   };
   handler.lineUp = (mode) => {
     if (settings.needsDisc) return;

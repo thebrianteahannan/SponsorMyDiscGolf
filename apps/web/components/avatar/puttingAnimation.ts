@@ -110,8 +110,9 @@ export function applyPutting(
         point(bodyX + 0.36 * width, bodyF, 0.08),
       ]
     : [
-        point(bodyX - 0.15 * width, bodyF + 0.23, 0.08),
-        point(bodyX + 0.15 * width, bodyF - 0.23, 0.08),
+        // Right-handed stagger: throwing-side foot forward, left foot back.
+        point(bodyX - 0.15 * width, bodyF - 0.23, 0.08),
+        point(bodyX + 0.15 * width, bodyF + 0.23, 0.08),
       ];
 
   for (let i = 0; i < 2; i++) {

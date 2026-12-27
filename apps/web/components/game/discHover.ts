@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { SHORT_GAME, THROW_TYPES, type ThrowHandler } from "@/lib/game/shortGame";
 import { DISCS, flightFor, flightLabel } from "@/lib/game/physics";
 import { createGuidedThrowMenu } from "./guidedThrowMenu";
+import { positionAngleReminder } from "./angleReminder";
 import { FT } from "@/lib/game/holes";
 type Options = {
   canvas: HTMLCanvasElement;
@@ -137,6 +138,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       lastActivity = Date.now();
     },
     throwDisc: () => click(),
+    open: () => showPinned(),
   });
 
   function needsLineUp() {
@@ -255,6 +257,27 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
         control.setAttribute("aria-label", needsDisc ? "Select a disc" : handler?.putting ? "Putt disc" : "Throw disc");
       }
     }
+    if (handler?.guide && guided.ready() && !choosingLine) {
+      menu.hidden = true;
+      button.hidden = false;
+      const bw = button.offsetWidth;
+      const bh = button.offsetHeight;
+      let x = Math.max(bw / 2 + 4, Math.min(width - bw / 2 - 4, b.x));
+      let bottom = b.y + Math.max(22, b.rx * 0.55 + 14) + 18 + bh;
+      if (bottom > height - 4) bottom = b.top - 32;
+      const panel = parent.querySelector<HTMLElement>('[aria-label="Launch angle and power"]');
+      if (panel) {
+        const rect = canvas.getBoundingClientRect();
+        const pr = panel.getBoundingClientRect();
+        if (x - bw / 2 < pr.right - rect.left && bottom > pr.top - rect.top && bottom - bh < pr.bottom - rect.top) {
+          x = Math.min(width - bw / 2 - 4, pr.right - rect.left + bw / 2 + 6);
+        }
+      }
+      bottom = Math.max(bh + 4, Math.min(height - 4, bottom));
+      button.style.left = `${canvas.offsetLeft + x}px`;
+      button.style.top = `${canvas.offsetTop + bottom}px`;
+      return;
+    }
     if (showChoices()) {
       button.hidden = true;
       menu.hidden = false;
@@ -263,8 +286,9 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
         menu.style.overflowY = "auto";
         guided.render();
         const half = menu.offsetWidth / 2;
-        const x = Math.max(half + 4, Math.min(width - half - 4, anchor.x));
-        const y = Math.max(menu.offsetHeight + 4, Math.min(height - 4, anchor.y));
+        let x = Math.max(half + 4, Math.min(width - half - 4, anchor.x));
+        let y = Math.max(menu.offsetHeight + 4, Math.min(height - 4, anchor.y));
+        if (guided.angles()) ({ x, y } = positionAngleReminder(menu, canvas, b.x, b.y));
         menu.style.left = `${canvas.offsetLeft + x}px`;
         menu.style.top = `${canvas.offsetTop + y}px`;
         return;
@@ -336,7 +360,6 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     }
     if (visible && idleShown) return;
     if (visible) {
-      // Allow the pointer to travel from the disc up to the button.
       const rect = canvas.getBoundingClientRect();
       const b = bounds();
       const r = (menu.hidden ? button : menu).getBoundingClientRect();
@@ -353,17 +376,22 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
 
   function down(e: PointerEvent) {
     if (inControls(e.target)) return;
-    touchStart = e.pointerType === "touch" && overDisc(e) ? { x: e.clientX, y: e.clientY } : null;
+    const canChangeLine = e.button === 0 && Boolean(handler?.guide) && guided.ready();
+    touchStart = (e.pointerType === "touch" || canChangeLine) && overDisc(e) ? { x: e.clientX, y: e.clientY } : null;
     hide();
   }
 
   function up(e: PointerEvent) {
-    if (e.pointerType !== "touch" || !touchStart) return;
+    if (!touchStart) return;
     const moved = Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y);
     touchStart = null;
     if (moved < 8 && overDisc(e)) {
       timer = window.setTimeout(() => {
-        if (!unavailable()) show();
+        if (unavailable()) return;
+        if (handler?.guide && guided.ready()) {
+          guided.changeLine();
+          showPinned();
+        } else show();
       }, 10);
     }
   }
@@ -422,6 +450,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
 
   button.addEventListener("click", click);
   parent.addEventListener("smdg:open-disc-bag", hide);
+  parent.addEventListener("smdg:open-game-popup", hide);
   parent.addEventListener("smdg:show-throw-menu", showPinned);
   parent.addEventListener("pointermove", move, true);
   parent.addEventListener("pointerdown", down, true);
@@ -456,6 +485,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       for (const event of activityEvents) document.removeEventListener(event, activity, true);
       button.removeEventListener("click", click);
       parent.removeEventListener("smdg:open-disc-bag", hide);
+      parent.removeEventListener("smdg:open-game-popup", hide);
       parent.removeEventListener("smdg:show-throw-menu", showPinned);
       parent.removeEventListener("pointermove", move, true);
       parent.removeEventListener("pointerdown", down, true);

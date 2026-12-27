@@ -18,6 +18,7 @@ export function resetThrowSettings(
     linedUp: false,
     needsDisc: true,
     puttType: undefined,
+    puttingStance: "stagger",
     throwType: undefined,
     skillResult: undefined,
     flightScale: undefined,

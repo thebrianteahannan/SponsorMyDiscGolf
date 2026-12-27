@@ -159,7 +159,7 @@ export function createPuttingCircles(scene: THREE.Scene, canvas: HTMLCanvasEleme
       const root = canvas.closest("[data-game=scene]")?.parentElement ?? parent;
       obstacles = [];
       const elements = new Set<Element>([
-        ...root.querySelectorAll('[data-game="controls"], [data-game="score"], [data-game="wind"], [data-game="camera"], [data-game="result"], [data-putting-circles], [aria-label="Launch angle and power"], [data-camera-tilt] > button, [data-camera-tilt] > [role="group"]'),
+        ...root.querySelectorAll('[data-game="skills"], [data-game="menu-links"], [data-game-popup], [data-game="score"], [data-game="wind"], [data-game="camera"], [data-game="result"], [data-putting-circles], [aria-label="Launch angle and power"], [data-camera-tilt] > button, [data-camera-tilt] > [role="group"]'),
         ...document.querySelectorAll('[data-game="score"]'),
       ]);
       for (const element of elements) {

@@ -275,6 +275,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const resize = () => {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
+    renderer.setPixelRatio(detectQuality().pixelRatio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = camera.aspect < 1 ? 75 : 60;
@@ -303,6 +304,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   function tick(now: number) {
     if (disposed) return;
+    if (renderer.getPixelRatio() !== detectQuality().pixelRatio) resize();
     const delta = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     let focus: Frame | null = null;

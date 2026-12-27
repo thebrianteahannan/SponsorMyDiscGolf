@@ -130,7 +130,10 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
           const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(disc.quaternion);
           const direction = held.grip.clone().addScaledVector(normal, -held.grip.dot(normal)).normalize();
           disc.position.copy(held.hand).addScaledVector(direction, 0.345).addScaledVector(normal, 0.018);
-        } else if ((mode === "putt" || mode === "long") && state.settings?.style !== "forehand") {
+        } else if (((mode === "putt" || mode === "long") ||
+          (state.settings?.needsDisc && Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z) <= 10 &&
+            state.settings.throwType !== "roller" && state.settings.throwType !== "skip")) &&
+          state.settings?.style !== "forehand") {
           const a = state.aim * Math.PI / 180;
           const origin = new THREE.Vector3(
             state.lie.x - Math.cos(a) * 0.45, 0,

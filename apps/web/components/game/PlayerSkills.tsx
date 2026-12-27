@@ -157,8 +157,8 @@ export function PlayerSkillsPanel() {
   const putting = isPutting(d, game.settings, disc.type);
 
   return (
-    <details open className="mb-5 rounded-lg border border-line bg-inset p-3">
-      <summary className="cursor-pointer font-display text-lg">
+    <details className="rounded-lg border border-line bg-desk/95 p-2">
+      <summary className="cursor-pointer font-display text-base">
         Player skills · {loading ? "Loading…" : skill.name}
       </summary>
       {!loading ? (

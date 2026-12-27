@@ -145,7 +145,7 @@
 .bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 10px;
   height: 64px;
 }
@@ -183,163 +183,7 @@
   letter-spacing: 0.06em;
 }
 
-.drawer {
-  position: absolute;
-  z-index: 40;
-  left: 0;
-  right: 0;
-  bottom: var(--bar-height);
-  display: flex;
-  flex-direction: column;
-  max-height: min(68%, calc(100% - var(--score-height) - var(--bar-height)));
-  height: min(620px, 68%);
-  border: 1px solid var(--line);
-  border-radius: 18px 18px 0 0;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: 0 -8px 30px rgb(0 0 0 / 35%);
-  transform: translateY(calc(100% + var(--bar-height) + 40px));
-  visibility: hidden;
-  transition: transform 240ms ease, visibility 240ms;
-}
-
-.drawer[data-open="true"] {
-  transform: translate(0, 0);
-  visibility: visible;
-}
-
-.drawerHeader {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px calc(8px + var(--right-safe)) 6px calc(8px + var(--left-safe));
-  border-bottom: 1px solid var(--line);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-
-.handle {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 100%;
-  min-height: 28px;
-  padding: 2px;
-  color: var(--muted);
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
-}
-
-.handle > span:first-child {
-  width: 44px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--muted);
-}
-
-.handleText {
-  font-size: 11px;
-  line-height: 12px;
-}
-
-.tabs {
-  display: flex;
-  flex: 1;
-  gap: 4px;
-}
-
-.tabs button {
-  flex: 1;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.tabs button[aria-selected="true"] {
-  background: color-mix(in srgb, var(--neon) 15%, transparent);
-  color: var(--neon);
-}
-
-.close {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 12px calc(12px + var(--right-safe)) 16px calc(12px + var(--left-safe));
-  min-height: 0;
-}
-
-.content > :global(*) {
-  flex-shrink: 0;
-  margin: 0;
-}
-
-.root .content [data-game="controls"] {
-  border: 0;
-  padding: 0;
-  background: transparent;
-}
-
-.drawer[data-tab="controls"] .content > :global([data-game="maps"]),
-.drawer[data-tab="controls"] .content > :global(:not([data-game])),
-.drawer[data-tab="map"] .content > :global([data-game="controls"]) {
-  display: none;
-}
-
-.drawer[data-tab="map"] .content > :global([data-game="maps"]) {
-  order: -1;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.root .content [data-game="actions"] > :global(button:first-child),
-.root .content [data-game="actions"] > :global(p[role="status"]) {
-  display: none;
-}
-
-.content :global(input[type="range"]) {
-  min-height: 32px;
-  touch-action: pan-y;
-}
-
 @media (min-width: 768px), (orientation: landscape) and (max-height: 540px) {
-  .drawer {
-    top: var(--score-height);
-    bottom: 0;
-    left: auto;
-    right: 0;
-    width: min(380px, 48vw);
-    min-width: min(280px, 100vw);
-    height: auto;
-    max-height: none;
-    border-radius: 16px 0 0 0;
-    transform: translateX(calc(100% + 40px));
-    box-shadow: -8px 0 30px rgb(0 0 0 / 35%);
-  }
-
-  .content {
-    padding-bottom: calc(16px + var(--bottom-safe));
-  }
-
-  .root:has(.drawer[data-open="true"]) .bottom {
-    right: min(380px, 48vw);
-  }
 
   .root [data-game="score"] > div:last-child {
     display: block;
@@ -349,12 +193,6 @@
 @media (orientation: landscape) and (max-height: 540px) {
   .root [data-game="score"] > div:last-child {
     display: flex;
-  }
-}
-
-@media (max-width: 767px) and (orientation: landscape) and (max-height: 540px) {
-  .root:has(.drawer[data-open="true"]) .bottom {
-    right: max(280px, 48vw);
   }
 }
 
@@ -390,20 +228,6 @@
     padding-bottom: 4px;
   }
 
-  .handle {
-    width: 32px;
-    min-height: 40px;
-  }
-
-  .handle > span:first-child {
-    width: 4px;
-    height: 28px;
-  }
-
-  .handleText {
-    display: none;
-  }
-
   .root [data-putting-circles] {
     top: calc(var(--score-height) + 8px);
     right: auto;
@@ -423,23 +247,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .drawer {
-    transition: none;
-  }
-}
-
-
-@media (max-width: 767px) and (orientation: portrait) {
-  .root:has(.drawer[data-open="true"]) .bottom {
-    background: var(--card);
-  }
-
-  .root:has(.drawer[data-open="true"]) .message {
-    display: none;
-  }
-}
-
 @media (orientation: landscape) and (max-height: 540px) {
   .root [data-game="score"] > div {
     flex-shrink: 0;
@@ -449,38 +256,6 @@
     top: calc(var(--score-height) + 66px);
     left: calc(8px + var(--left-safe));
   }
-}
-
-.content[hidden] {
-  display: none;
-}
-
-.edgeToggle {
-  position: absolute;
-  z-index: 35;
-  top: 50%;
-  right: 0;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 48px;
-  padding: 8px 10px 8px 8px;
-  transform: translateY(-50%);
-  border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: 10px 0 0 10px;
-  background: color-mix(in srgb, var(--desk) 92%, transparent);
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-}
-
-.edgeToggle > span:first-child {
-  font-size: 24px;
-  line-height: 1;
 }
 
 .menu {
@@ -497,4 +272,38 @@
 
 .root:has([data-exploring]) .message {
   visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .root {
+    --bar-height: calc(100px + var(--bottom-safe));
+  }
+
+  .bar {
+    height: 100px;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding-bottom: 12px;
+  }
+}
+
+.root:has([data-game-popup]) .bottom {
+  visibility: hidden;
+}
+
+.root:has([data-game="skills"] > details[open]) .message {
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .root [data-game="skills"]:has(> details:not([open])) {
+    max-width: calc(100% - 168px) !important;
+  }
+
+  .root [data-game="skills"] > details:not([open]) > summary {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
 }

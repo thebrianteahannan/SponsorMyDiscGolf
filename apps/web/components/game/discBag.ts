@@ -381,6 +381,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
 
   parent.addEventListener("smdg:open-disc-bag", open);
   parent.addEventListener("smdg:show-throw-menu", hide);
+  parent.addEventListener("smdg:open-game-popup", hide);
   document.addEventListener("pointerdown", outside);
   window.addEventListener("keydown", key);
 
@@ -402,6 +403,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
       parent.removeEventListener("pointerup", up, true);
       parent.removeEventListener("smdg:open-disc-bag", open);
       parent.removeEventListener("smdg:show-throw-menu", hide);
+      parent.removeEventListener("smdg:open-game-popup", hide);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("keydown", key);
       menu.remove();

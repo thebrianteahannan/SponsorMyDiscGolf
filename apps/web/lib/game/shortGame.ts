@@ -28,7 +28,7 @@ export type ThrowHandler = (() => void) & {
   throwType?: ThrowType;
   selectStyle?: (style: ThrowStyle) => void;
   selectType?: (type: ThrowType) => void;
-  discSettings?: Pick<ThrowSettings, "discId" | "stability">;
+  discSettings?: Pick<ThrowSettings, "discId" | "stability"> & { color?: string };
   selectDisc?: (patch: Partial<Pick<ThrowSettings, "discId" | "stability">>) => void;
   skill?: PlayerSkill;
 };
@@ -67,7 +67,7 @@ export function throwHandler(
     putting,
     style: settings.style,
     skill,
-    discSettings: { discId: settings.discId, stability: settings.stability },
+    discSettings: { discId: settings.discId, stability: settings.stability, color: settings.dye?.base },
     selectDisc(patch: Partial<Pick<ThrowSettings, "discId" | "stability">>) {
       change(patch);
     },

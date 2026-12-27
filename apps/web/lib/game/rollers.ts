@@ -1,4 +1,5 @@
 import { BASKET_SCALE, basketOf, clamp, pathDistance, type Hole } from "./holes";
+import { hasTerrain, terrainHeight } from "./terrain";
 import { treeShape, type Flight, type ThrowSettings } from "./physics";
 
 const RAD = Math.PI / 180;
@@ -53,7 +54,12 @@ export function stepRoller(
   const fairway = pathDistance(r, hole.path) <= hole.fairwayWidth / 2;
   const spin = clamp(settings.spin / 100, 0.1, 1);
   const friction = (fairway ? 4.5 : 6.2) * (1.15 - 0.3 * spin) * (flight.speed <= 3 ? 1.2 : 1);
-  r.speed = Math.max(0, r.speed - friction * dt);
+  let slope = 0;
+  if (hasTerrain(hole)) {
+    const ahead = { x: r.x + Math.sin(r.heading) * 0.5, z: r.z + Math.cos(r.heading) * 0.5 };
+    slope = (terrainHeight(hole, ahead) - terrainHeight(hole, r)) / 0.5;
+  }
+  r.speed = Math.max(0, r.speed - (friction + slope * 9.81) * dt);
 
   // Anhyzer rollers curve left for backhand and right for forehand.
   // Overstable discs cut more sharply, and every roller turns more as it slows.
@@ -68,7 +74,7 @@ export function stepRoller(
   let treeHit: number | null = null;
   for (let j = 0; j < hole.trees.length; j++) {
     const tree = hole.trees[j];
-    if (Math.hypot(nx - tree.x, nz - tree.z) < treeShape(tree.scale, tree.pine).trunk + 0.08) {
+    if (Math.hypot(nx - tree.x, nz - tree.z) < treeShape(tree.scale, tree.pine, tree).trunk + 0.08) {
       treeHit = j;
       break;
     }

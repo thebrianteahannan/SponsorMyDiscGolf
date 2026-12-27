@@ -10,6 +10,8 @@ import { clamp } from "@/lib/game/holes";
 import DyePicker from "./DyePicker";
 import { powerPercent } from "@/lib/game/flightScale";
 import { PlayerSkillsPanel } from "./PlayerSkills";
+import DistanceUnitControl from "./DistanceUnitControl";
+import { formatFeet, useDistanceUnit } from "@/lib/game/units";
 
 const TYPES: DiscType[] = ["Putter", "Approach", "Midrange", "Fairway", "Driver"];
 
@@ -60,12 +62,14 @@ export default function ThrowControls({
   remaining?: number;
   flying?: boolean;
 }) {
+  const unit = useDistanceUnit();
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   const flight = flightFor(disc, settings.stability);
   const aim = ((settings.aim + 180) % 360 + 360) % 360 - 180;
 
   return (
     <>
+    <DistanceUnitControl />
     <fieldset disabled={flying ?? disabled} className="min-w-0"><PlayerSkillsPanel /></fieldset>
     <fieldset disabled={disabled} className="space-y-5 disabled:opacity-70">
       <div>
@@ -198,7 +202,7 @@ export default function ThrowControls({
         </div>
         <div>
           <Slider label="Power (exit velocity)" min={3} max={75} step={0.5} value={settings.velocity} display={`${powerPercent(settings.velocity)}% · ${Math.round(settings.velocity * 10) / 10} mph`} onChange={(v) => onChange({ velocity: v })} />
-          <p className="mt-1 text-xs text-muted">Estimated distance: <span className="font-semibold text-ink">about {estimatedDistance} ft</span></p>
+          <p className="mt-1 text-xs text-muted">Estimated distance: <span className="font-semibold text-ink">about {formatFeet(estimatedDistance, unit)}</span></p>
         </div>
         <Slider label="Launch angle" min={-15} max={45} value={settings.launch} display={`${settings.launch}°`} onChange={(v) => onChange({ launch: v })} />
         <Slider

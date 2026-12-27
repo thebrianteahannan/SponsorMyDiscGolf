@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { DISCS, flightFor, flightLabel, type Stability, type Wind } from "@/lib/game/physics";
-import { createBagFlag } from "./bagFlag";
+import { DISCS, flightFor, flightLabel, type Stability } from "@/lib/game/physics";
+import { createTeeSigns } from "./teeSigns";
+import { terrainHeight } from "@/lib/game/terrain";
 import type { PlayerSkill } from "@/lib/game/skills";
 import { headingTo, teeOf, type Hole } from "@/lib/game/holes";
 import type { ThrowHandler } from "@/lib/game/shortGame";
 import { discDistances } from "@/lib/game/discDistances";
+import { formatFeet, getDistanceUnit } from "@/lib/game/units";
 
 type Options = {
   scene: THREE.Object3D;
@@ -14,10 +16,9 @@ type Options = {
   camera: THREE.PerspectiveCamera;
   disabled: () => boolean;
   dragging: () => boolean;
-  getWind: () => Wind;
 };
 
-export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging, getWind }: Options) {
+export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging }: Options) {
   const parent = canvas.parentElement ?? document.body;
   const bag = new THREE.Group();
   bag.name = "disc-bag";
@@ -27,7 +28,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
   let offset = 1.4;
   const overlapsPad = (d: number) => Math.abs(rx * d) < 1.25 && Math.abs(rz * d) < 2;
   while (overlapsPad(offset) && offset < 3) offset += 0.05;
-  bag.position.set(tee.x + rx * offset, 0, -(tee.z + rz * offset));
+  bag.position.set(tee.x + rx * offset, terrainHeight(hole, { x: tee.x + rx * offset, z: tee.z + rz * offset }), -(tee.z + rz * offset));
   bag.rotation.y = -heading;
   scene.add(bag);
 
@@ -68,7 +69,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
     mesh.rotation.x = Math.PI / 2 + (i - 3) * 0.035;
   });
 
-  const flag = createBagFlag(bag, camera);
+  const teeSigns = createTeeSigns(scene, hole);
   let flagPlayer: PlayerSkill | undefined;
 
   const menu = document.createElement("div");
@@ -81,7 +82,15 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
 
   const title = document.createElement("div");
   title.textContent = "Your disc bag";
-  title.className = "mb-1 px-1 text-sm font-bold";
+  title.className = "mb-1 flex items-center justify-between px-1 text-sm font-bold";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "✕";
+  close.setAttribute("aria-label", "Close disc bag");
+  close.className = "cursor-pointer px-2 py-0.5 text-sm text-muted hover:text-ink";
+  close.hidden = true;
+  close.addEventListener("click", () => hide());
+  title.appendChild(close);
   menu.appendChild(title);
   const estimate = document.createElement("div");
   estimate.className = "mb-2 px-1 text-[11px] text-muted";
@@ -100,6 +109,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
   let lastKey = "";
   let touchStart: { x: number; y: number } | null = null;
   let touchOpened = false;
+  let pinnedAnchor: { left: number; right: number; top: number; bottom: number; panel: boolean } | null = null;
   let mobileLayout: string | null = null;
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -111,12 +121,15 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
     visible = false;
     menu.hidden = true;
     touchOpened = false;
+    pinnedAnchor = null;
+    close.hidden = true;
     mobileLayout = null;
   }
 
   function choose(patch: { discId?: string; stability?: Stability }) {
     if (unavailable()) return;
     handler?.selectDisc?.(patch);
+    if (pinnedAnchor && patch.discId) hide();
   }
 
   const stabilities = (["understable", "stock", "overstable"] as Stability[]).map((stability) => {
@@ -201,14 +214,14 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
   }
 
   function render() {
-    flag.update(getWind(), flagPlayer);
+    teeSigns.update(flagPlayer);
     if (!visible) return;
     if (unavailable()) {
       hide();
       return;
     }
     const b = bounds();
-    if (!b.visible) {
+    if (!b.visible && !pinnedAnchor) {
       hide();
       return;
     }
@@ -217,7 +230,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
     const stability = current?.stability ?? "stock";
     const skill = handler?.skill;
     const throwStyle = handler?.style ?? "backhand";
-    const key = `${current?.discId}|${stability}|${skill?.id}|${skill?.name}|${skill?.maxDrive}|${throwStyle}`;
+    const key = `${getDistanceUnit()}|${current?.discId}|${stability}|${skill?.id}|${skill?.name}|${skill?.maxDrive}|${throwStyle}`;
     if (key !== lastKey) {
       lastKey = key;
       const style = (active: boolean) =>
@@ -239,18 +252,26 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
         item.button.className = `${style(active)} flex items-center gap-2 text-left`;
         item.button.setAttribute("aria-pressed", String(active));
         item.flight.textContent = flightLabel(flightFor(item.disc, stability));
-        item.distance.textContent = distances ? `About ${distances[item.disc.id]} ft` : "";
+        item.distance.textContent = distances ? `About ${formatFeet(distances[item.disc.id])}` : "";
       }
     }
     const width = canvas.clientWidth, height = canvas.clientHeight;
-    const mobile = touchOpened || width < 640;
+    const mobile = touchOpened || Boolean(pinnedAnchor) || width < 640;
     const layoutKey = `${width}|${height}|${canvas.offsetLeft}|${canvas.offsetTop}`;
     if (mobile && mobileLayout === layoutKey) return;
     menu.style.maxHeight = `${Math.max(100, height - 8)}px`;
     menu.style.width = "";
     const w = menu.offsetWidth, h = menu.offsetHeight;
     let x: number, y: number;
-    if (b.right + 8 + w <= width - 4) {
+    if (pinnedAnchor) {
+      if (pinnedAnchor.panel && pinnedAnchor.right + 8 + w <= width - 4) {
+        x = pinnedAnchor.right + 8;
+        y = pinnedAnchor.top;
+      } else {
+        x = (width - w) / 2;
+        y = (height - h) / 2;
+      }
+    } else if (b.right + 8 + w <= width - 4) {
       x = b.right + 8;
       y = b.bottom - h;
     } else if (b.left - 8 - w >= 4) {
@@ -296,7 +317,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
   }
 
   function move(e: PointerEvent) {
-    if (e.pointerType === "touch" || touchOpened) return;
+    if (e.pointerType === "touch" || touchOpened || pinnedAnchor) return;
     if (unavailable()) {
       hide();
       return;
@@ -352,8 +373,38 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
   }
 
   function leave(e: PointerEvent) {
-    if (e.pointerType !== "touch" && !touchOpened) laterHide();
+    if (e.pointerType !== "touch" && !touchOpened && !pinnedAnchor) laterHide();
   }
+
+  function open(e: Event) {
+    if (unavailable() || !(e.target instanceof Element)) return;
+    const panel = e.target.closest('[aria-label="Launch angle and power"]');
+    const source = panel ?? e.target.closest("[data-disc-choices]") ?? e.target;
+    const rect = canvas.getBoundingClientRect();
+    const s = source.getBoundingClientRect();
+    pinnedAnchor = {
+      left: s.left - rect.left,
+      right: s.right - rect.left,
+      top: s.top - rect.top,
+      bottom: s.bottom - rect.top,
+      panel: Boolean(panel),
+    };
+    close.hidden = false;
+    mobileLayout = null;
+    show();
+  }
+
+  function outside(e: PointerEvent) {
+    if (pinnedAnchor && !parent.contains(e.target as Node)) hide();
+  }
+
+  function key(e: KeyboardEvent) {
+    if (pinnedAnchor && e.key === "Escape") hide();
+  }
+
+  parent.addEventListener("smdg:open-disc-bag", open);
+  document.addEventListener("pointerdown", outside);
+  window.addEventListener("keydown", key);
 
   parent.addEventListener("pointermove", move);
   parent.addEventListener("pointerdown", down, true);
@@ -370,11 +421,14 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging,
     render,
     dispose() {
       hide();
-      flag.dispose();
+      teeSigns.dispose();
       parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up, true);
       parent.removeEventListener("pointerleave", leave);
+      parent.removeEventListener("smdg:open-disc-bag", open);
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", key);
       menu.remove();
     },
   };

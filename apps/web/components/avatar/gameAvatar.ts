@@ -8,8 +8,9 @@ import { createThrowPlayback, getThrowMode } from "@/components/game/throwPlayba
 import { applyIdleStance } from "./idleStance";
 import { createGripHand } from "./gripHand";
 import type { Hole, Point } from "@/lib/game/holes";
-import { getStraddle } from "@/lib/game/straddle";
+import { getLowStance as getStraddle } from "@/lib/game/lowBranches";
 import { applyStraddle } from "./straddleStance";
+import { hasTerrain, terrainHeight } from "@/lib/game/terrain";
 
 export type Motion = {
   time: number;
@@ -171,5 +172,36 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
     position: () => model?.group.position ?? null,
     dispose: remove,
   };
+  if (hasTerrain(hole)) {
+    const update = api.update;
+    let elevation = 0;
+    let elevated: AvatarModel | null = null;
+    api.update = (state, flying, delta, time) => {
+      if (model && elevated === model) {
+        model.group.position.y -= elevation;
+        model.group.updateMatrixWorld(true);
+      }
+      const previousGrip = grip;
+      update(state, flying, delta, time);
+      elevation = terrainHeight(hole, state.lie);
+      if (motion) {
+        const a = motion.aim;
+        elevation = terrainHeight(hole, {
+          x: motion.origin.x + Math.cos(a) * 0.45,
+          z: -motion.origin.z - Math.sin(a) * 0.45,
+        });
+      }
+      const current = model as AvatarModel | null;
+      elevated = current;
+      if (current) {
+        current.group.position.y += elevation;
+        current.group.updateMatrixWorld(true);
+      }
+      if (!flying) disc.position.y += elevation;
+      if (grip && grip !== previousGrip) {
+        grip = { ...grip, hand: grip.hand.clone().add(new THREE.Vector3(0, elevation, 0)) };
+      }
+    };
+  }
   return Object.assign(api, { playback: createThrowPlayback(api, disc, basket, tee) });
 }

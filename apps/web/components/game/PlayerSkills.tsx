@@ -12,6 +12,7 @@ import { powerLoss } from "@/lib/game/flightScale";
 import { basketOf, distance, type Hole, type Point } from "@/lib/game/holes";
 import { DISCS, type ThrowSettings, type Wind } from "@/lib/game/physics";
 import { isPutting } from "@/lib/game/puttingFlight";
+import { formatFeet, useDistanceUnit } from "@/lib/game/units";
 
 const GUEST = "smdg-game-skills-guest";
 
@@ -133,6 +134,7 @@ export const PlayerSkillsContext = createContext<Skills | null>(null);
 
 export function PlayerSkillsPanel() {
   const game = useContext(PlayerSkillsContext);
+  const unit = useDistanceUnit();
   if (!game) return null;
   const { skill, own, progress, loading, busy, act } = game;
   const d = distance(game.lie, basketOf(game.hole));
@@ -155,7 +157,7 @@ export function PlayerSkillsPanel() {
           </p>
           <dl className="grid grid-cols-3 gap-2 text-center">
             {[
-              ["Max drive", `${skill.maxDrive} ft`],
+              ["Max drive", formatFeet(skill.maxDrive, unit)],
               ["C1 putts", `${skill.c1}%`],
               ["C2 putts", `${skill.c2}%`],
               ["Accuracy", `${skill.accuracy}`],
@@ -172,7 +174,7 @@ export function PlayerSkillsPanel() {
             {putting && d <= 20
               ? `Your base chance of making a putt in Circle ${d <= 10 ? 1 : 2} is ${d <= 10 ? skill.c1 : skill.c2}%. Aim, disc choice, and wind also affect the result.`
               : `Chance of a major mistake on this throw: ${Math.round((mistakeChance(game.hole, game.lie, game.settings, game.wind, skill) + (1 - mistakeChance(game.hole, game.lie, game.settings, game.wind, skill)) * 0.55 * powerLoss(game.settings.velocity)) * 100)}%.`}
-            {game.preview.limited ? ` This throw is limited to ${game.preview.settings.flightScale !== undefined ? discMaxDistance(skill, disc.id) : skill.maxDrive} ft.` : ""}
+            {game.preview.limited ? ` This throw is limited to ${formatFeet(game.preview.settings.flightScale !== undefined ? discMaxDistance(skill, disc.id) : skill.maxDrive, unit)}.` : ""}
           </p>
           <details>
             <summary className="cursor-pointer font-semibold text-neon">Choose, earn, or buy players</summary>
@@ -197,7 +199,7 @@ export function PlayerSkillsPanel() {
                   <div key={level.id} className={`rounded border p-2 ${selected ? "border-neon" : "border-line"}`}>
                     <div className="font-semibold">{level.name}{level.id === "base" ? "" : ` · ${level.rating}`}</div>
                     <div className="text-xs text-muted">
-                      {level.maxDrive} ft · C1 {level.c1}% · C2 {level.c2}% · Accuracy {level.accuracy} · Consistency {level.consistency}
+                      {formatFeet(level.maxDrive, unit)} · C1 {level.c1}% · C2 {level.c2}% · Accuracy {level.accuracy} · Consistency {level.consistency}
                     </div>
                     {!owned ? <div className="mt-1 text-xs text-muted">Free after completing {level.holes} holes</div> : null}
                     <div className="mt-2 flex gap-2">

@@ -1,8 +1,10 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
-import { basketOf, distance, inWater, teeOf, type Hole, type Point } from "@/lib/game/holes";
-import { solvePutt, type Simulation, type ThrowSettings, type Wind } from "@/lib/game/physics";
+import { useContext, type Dispatch, type SetStateAction } from "react";
+import { distance, inWater, teeOf, type Hole, type Point } from "@/lib/game/holes";
+import type { Simulation, ThrowSettings, Wind } from "@/lib/game/physics";
+import { resetThrowSettings } from "@/lib/game/autoDisc";
+import { PlayerSkillsContext } from "./PlayerSkills";
 
 export type WaterDecision = { edge: Point; previous: Point };
 export const WATER_MESSAGE = "Water hazard. One penalty stroke; choose where to throw next.";
@@ -50,6 +52,7 @@ export default function WaterChoice<R extends WaterRound>({
   setMessage: (message: string) => void;
   aimAt: (hole: Hole, lie: Point) => number;
 }) {
+  const skills = useContext(PlayerSkillsContext);
   const decision = round.water;
   if (!decision) return null;
   const fromTee = distance(decision.previous, teeOf(hole)) < 0.1;
@@ -64,10 +67,8 @@ export default function WaterChoice<R extends WaterRound>({
       history: [...r.history.slice(0, -1), (r.history[r.history.length - 1] ?? "").replace(WATER_MESSAGE, text)],
     }));
     setMessage(text);
-    if (distance(lie, basketOf(hole)) <= 10) {
-      setSettings((s) => solvePutt(hole, lie, { ...s, puttType: undefined }, round.wind));
-    } else {
-      setSettings((s) => ({ ...s, aim: aimAt(hole, lie), puttType: undefined, ...(s.throwType === "roller" || s.throwType === "skip" ? { throwType: undefined, launch: 8, hyzer: -5, nose: 2 } : {}) }));
+    if (skills) {
+      setSettings((s) => resetThrowSettings(hole, lie, s, round.wind, skills.skill, aimAt(hole, lie)));
     }
   }
   return (

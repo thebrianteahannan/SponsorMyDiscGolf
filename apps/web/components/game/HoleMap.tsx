@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, type PointerEvent } from "react";
-import { basketOf, holeBounds, teeOf, type Hole, type Point } from "@/lib/game/holes";
+import { basketOf, holeBounds, pointAlong, teeOf, type Hole, type Point } from "@/lib/game/holes";
+import { TREE_TYPES, canopyWidth, hasTerrain, terrainHeight } from "@/lib/game/terrain";
 import type { Frame } from "@/lib/game/physics";
 
 export function mapBounds(hole: Hole) {
@@ -69,11 +70,41 @@ export default function HoleMap({
     >
       <rect x={b.minX - 100} y={-b.maxZ - 100} width={b.width + 200} height={b.height + 200} fill="#23452b" />
       <polyline points={ribbon} fill="none" stroke="#4d8b43" strokeWidth={hole.fairwayWidth} strokeLinecap="round" strokeLinejoin="round" />
+      {hole.canopy && (
+        <polyline points={ribbon} fill="none" stroke="#0d2b18" strokeOpacity={0.28} strokeWidth={canopyWidth(hole)} strokeLinejoin="round" />
+      )}
+      {hasTerrain(hole) && Array.from({ length: 24 }, (_, i) => {
+        const a = pointAlong(hole.path, i / 24), b = pointAlong(hole.path, (i + 1) / 24);
+        const h = terrainHeight(hole, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+        return (
+          <line key={i} x1={a.x} y1={-a.z} x2={b.x} y2={-b.z}
+            stroke={h >= 0 ? "#d8c08a" : "#102f35"} strokeOpacity={Math.min(0.55, Math.abs(h) / 25)}
+            strokeWidth={hole.fairwayWidth} />
+        );
+      })}
       {hole.water.map((w, i) => (
         <ellipse key={i} cx={w.x} cy={-w.z} rx={w.rx} ry={w.rz} transform={`rotate(${(w.rotation * 180) / Math.PI} ${w.x} ${-w.z})`} fill="#3b82b6" />
       ))}
       {hole.trees.map((t, i) => (
-        <circle key={i} cx={t.x} cy={-t.z} r={1.7 * t.scale} fill={t.pine ? "#123b27" : "#173f22"} stroke="#315f32" strokeWidth={0.25 * unit} />
+        <circle
+          key={i}
+          cx={t.x}
+          cy={-t.z}
+          r={t.kind === "overhanging" ? 3.6 * t.scale : t.kind === "oak" ? 2.4 * t.scale : t.kind === "birch" ? 1.15 * t.scale : 1.7 * t.scale}
+          fill={t.kind ? TREE_TYPES.find((type) => type.id === t.kind)?.color : t.pine ? "#123b27" : "#173f22"}
+          fillOpacity={t.kind === "overhanging" ? 0.65 : undefined}
+          stroke="#315f32"
+          strokeWidth={0.25 * unit}
+        />
+      ))}
+      {hole.terrain?.mounds?.map((m, i) => (
+        <g key={i} fill="none" stroke={m.height > 0 ? "#e6cf96" : "#8ecae6"} strokeWidth={0.35 * unit} opacity={0.8}>
+          <circle cx={m.x} cy={-m.z} r={m.radius} strokeDasharray={`${unit} ${unit}`} />
+          <circle cx={m.x} cy={-m.z} r={m.radius * 0.55} />
+          <text x={m.x} y={-m.z} textAnchor="middle" dominantBaseline="central" fill={m.height > 0 ? "#e6cf96" : "#8ecae6"} stroke="none" fontSize={3 * unit}>
+            {m.height > 0 ? "+" : "−"}
+          </text>
+        </g>
       ))}
       {sampled.length > 1 ? (
         <polyline points={sampled.map((p) => `${p.x},${-p.z}`).join(" ")} fill="none" stroke="#fff" strokeWidth={0.65 * unit} strokeDasharray={`${1.5 * unit} ${unit}`} />

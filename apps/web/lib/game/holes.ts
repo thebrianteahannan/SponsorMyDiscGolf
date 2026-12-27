@@ -1,11 +1,16 @@
+import { isTreeType, parseTerrain } from "./terrain";
+
 export const FT = 0.3048;
 export const MPH = 0.44704;
 export const BASKET_SCALE = 1.5;
 
 export type Point = { x: number; z: number };
-export type Tree = { x: number; z: number; scale: number; pine: boolean };
+export type TreeType = "deciduous" | "pine" | "birch" | "oak" | "willow" | "overhanging";
+export type Tree = { x: number; z: number; scale: number; pine: boolean; kind?: TreeType; clearance?: number };
+export type Mound = { x: number; z: number; height: number; radius: number };
+export type Terrain = { elevation: number; undulation: number; mounds?: Mound[] };
 export type Water = { x: number; z: number; rx: number; rz: number; rotation: number };
-export type Density = "open" | "scattered" | "wooded";
+export type Density = "open" | "scattered" | "wooded" | "dense";
 
 export type Hole = {
   id: string;
@@ -17,6 +22,9 @@ export type Hole = {
   trees: Tree[];
   water: Water[];
   note?: string;
+  terrain?: Terrain;
+  canopy?: { height: number };
+  forest?: TreeType | "mixed";
 };
 
 export type GameCourse = {
@@ -44,6 +52,7 @@ export type HoleSettings = {
   density: Density;
   water: boolean;
   seed: number;
+  forest?: TreeType | "mixed";
 };
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
@@ -161,8 +170,8 @@ export function populateHole(
   }
   const b = holeBounds({ ...base, trees: [], water: [] });
   const area = (b.maxX - b.minX) * (b.maxZ - b.minZ);
-  const perArea = density === "open" ? 0.0045 : density === "scattered" ? 0.009 : 0.016;
-  const target = Math.min(260, Math.round(area * perArea));
+  const perArea = density === "open" ? 0.0045 : density === "scattered" ? 0.009 : density === "dense" ? 0.032 : 0.016;
+  const target = Math.min(density === "dense" ? 500 : 260, Math.round(area * perArea));
   const trees = extraTrees.filter(safe).slice(0, 300);
   for (let attempt = 0; attempt < target * 5 && trees.length < target + Math.min(extraTrees.length, 60); attempt++) {
     const p = { x: b.minX + rand() * (b.maxX - b.minX), z: b.minZ + rand() * (b.maxZ - b.minZ) };
@@ -171,10 +180,15 @@ export function populateHole(
     if (!safe(p) || water.some((w) => inWater(p, w, 1.5))) continue;
     const d = pathDistance(p, base.path);
     const edge = base.fairwayWidth / 2;
-    if (d < edge && !(density === "wooded" && d > edge * 0.45 && rand() < 0.18)) continue;
-    if (trees.some((t) => distance(t, p) < 3.2)) continue;
+    if (density === "dense") {
+      // Leave a narrow, winding corridor through the woods.
+      const corridor = 3 + Math.sin(p.z * 0.08) * 0.5;
+      if (d < corridor) continue;
+      if (d < edge && rand() < 0.35) continue;
+    } else if (d < edge && !(density === "wooded" && d > edge * 0.45 && rand() < 0.18)) continue;
+    if (trees.some((t) => distance(t, p) < (density === "dense" ? 2.4 : 3.2))) continue;
     trees.push({ x: round(p.x), z: round(p.z), scale: round(scale), pine });
-    if (trees.length >= 300) break;
+    if (trees.length >= (density === "dense" ? 500 : 300)) break;
   }
   return { ...base, trees, water };
 }
@@ -198,12 +212,22 @@ export function createHole(id: string, s: HoleSettings): Hole {
       { x: Math.sin(angle) * second, z: first + Math.cos(angle) * second },
     ];
   }
-  return populateHole(
+  const hole = populateHole(
     { id, name: s.name.trim() || "Custom hole", par: s.par, path, fairwayWidth: s.fairwayWidth * FT },
     s.density,
     s.water,
     s.seed,
   );
+  if (!s.forest) return hole;
+  const mixed: TreeType[] = ["deciduous", "pine", "birch", "oak", "willow", "deciduous"];
+  return {
+    ...hole,
+    forest: s.forest,
+    trees: hole.trees.map((t, i) => {
+      const kind = s.forest === "mixed" ? mixed[(i * 7 + Math.floor(t.scale * 10)) % mixed.length] : s.forest!;
+      return { ...t, kind, pine: kind === "pine" };
+    }),
+  };
 }
 
 export const DEFAULT_SETTINGS: HoleSettings = {
@@ -241,7 +265,7 @@ export function parseHole(v: unknown): Hole | null {
   if (!obj(v) || typeof v.id !== "string" || typeof v.name !== "string") return null;
   if (!num(v.par, 2, 6) || !Number.isInteger(v.par) || !num(v.fairwayWidth, 5, 60)) return null;
   if (!Array.isArray(v.path) || v.path.length < 2 || v.path.length > 20) return null;
-  if (!Array.isArray(v.trees) || v.trees.length > 350 || !Array.isArray(v.water) || v.water.length > 30) return null;
+  if (!Array.isArray(v.trees) || v.trees.length > 700 || !Array.isArray(v.water) || v.water.length > 30) return null;
   const path: Point[] = [];
   for (const p of v.path) {
     if (!obj(p) || !num(p.x, -1000, 1000) || !num(p.z, -1000, 1000)) return null;
@@ -251,7 +275,11 @@ export function parseHole(v: unknown): Hole | null {
   const trees: Tree[] = [];
   for (const t of v.trees) {
     if (!obj(t) || !num(t.x, -1000, 1000) || !num(t.z, -1000, 1000) || !num(t.scale, 0.3, 4)) return null;
-    trees.push({ x: t.x, z: t.z, scale: t.scale, pine: t.pine === true });
+    trees.push({
+      x: t.x, z: t.z, scale: t.scale, pine: t.pine === true,
+      ...(isTreeType(t.kind) ? { kind: t.kind } : {}),
+      ...(num(t.clearance, 1, 8) ? { clearance: t.clearance } : {}),
+    });
   }
   const water: Water[] = [];
   for (const w of v.water) {
@@ -267,6 +295,9 @@ export function parseHole(v: unknown): Hole | null {
     trees,
     water,
     ...(typeof v.note === "string" ? { note: v.note.slice(0, 300) } : {}),
+    ...(parseTerrain(v.terrain) ? { terrain: parseTerrain(v.terrain) } : {}),
+    ...(obj(v.canopy) && num(v.canopy.height, 1.5, 8) ? { canopy: { height: v.canopy.height } } : {}),
+    ...(v.forest === "mixed" || isTreeType(v.forest) ? { forest: v.forest } : {}),
   };
 }
 

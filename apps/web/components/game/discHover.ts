@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SHORT_GAME, THROW_TYPES, type ThrowHandler } from "@/lib/game/shortGame";
+import { DISCS, flightFor, flightLabel } from "@/lib/game/physics";
 type Options = {
   canvas: HTMLCanvasElement;
   camera: THREE.PerspectiveCamera;
@@ -26,6 +27,32 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   menu.className = "absolute z-20 grid w-[276px] max-w-[calc(100%-8px)] -translate-x-1/2 -translate-y-full grid-cols-6 gap-1 rounded-xl border border-line bg-desk/95 p-1.5 shadow-lg";
   menu.hidden = true;
   parent.appendChild(menu);
+
+  const selectedDisc = document.createElement("button");
+  selectedDisc.type = "button";
+  selectedDisc.setAttribute("aria-label", "Change selected disc");
+  selectedDisc.title = "Open disc bag to change disc";
+  selectedDisc.className = "col-span-6 flex cursor-pointer items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-left text-ink hover:border-neon focus-visible:outline-2 focus-visible:outline-neon";
+  const swatch = document.createElement("span");
+  swatch.setAttribute("aria-hidden", "true");
+  swatch.className = "h-5 w-5 shrink-0 rounded-full border-2 border-black/20";
+  const discName = document.createElement("span");
+  discName.className = "shrink-0 text-xs font-semibold";
+  const discDetails = document.createElement("span");
+  discDetails.className = "min-w-0 flex-1 text-[11px] capitalize text-muted";
+  const changeDisc = document.createElement("span");
+  changeDisc.className = "shrink-0 text-[11px] font-semibold text-neon";
+  changeDisc.textContent = "Change";
+  const discText = document.createElement("span");
+  discText.className = "flex min-w-0 flex-1 flex-col leading-tight";
+  discText.append(discName, discDetails);
+  selectedDisc.append(swatch, discText, changeDisc);
+  selectedDisc.addEventListener("click", () => {
+    if (unavailable()) return;
+    selectedDisc.dispatchEvent(new CustomEvent("smdg:open-disc-bag", { bubbles: true }));
+    hide();
+  });
+  menu.appendChild(selectedDisc);
 
   const options = [
     ...(["backhand", "forehand"] as const).map((style) => ({
@@ -84,9 +111,12 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   let timer = 0;
   let touchStart: { x: number; y: number } | null = null;
   let anchor: { x: number; y: number } | null = null;
+  let idleShown = false;
+  let lastActivity = Date.now();
 
   function hide() {
     window.clearTimeout(timer);
+    idleShown = false;
     visible = false;
     anchor = null;
     button.hidden = true;
@@ -159,6 +189,19 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     if (showChoices()) {
       button.hidden = true;
       menu.hidden = false;
+      const current = handler?.discSettings;
+      selectedDisc.hidden = !current || !handler?.selectDisc;
+      if (current) {
+        const chosen = DISCS.find((d) => d.id === current.discId) ?? DISCS[0];
+        const color = current.color ?? chosen.color;
+        const details = `${current.stability} · ${flightLabel(flightFor(chosen, current.stability))}`;
+        if (discName.textContent !== chosen.type) discName.textContent = chosen.type;
+        if (discDetails.textContent !== details) discDetails.textContent = details;
+        if (swatch.dataset.color !== color) {
+          swatch.dataset.color = color;
+          swatch.style.backgroundColor = color;
+        }
+      }
       const selected = handler?.selected;
       const allChoices = [
         ...options.map((o) => ({ choice: o.choice, active: o.active(), span: o.span })),
@@ -205,9 +248,11 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       return;
     }
     if (inControls(e.target) || overDisc(e)) {
+      idleShown = false;
       show();
       return;
     }
+    if (visible && idleShown) return;
     if (visible) {
       // Allow the pointer to travel from the disc up to the button.
       const rect = canvas.getBoundingClientRect();
@@ -242,7 +287,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   }
 
   function leave(e: PointerEvent) {
-    if (e.pointerType === "touch") return;
+    if (e.pointerType === "touch" || idleShown) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(hide, 200);
   }
@@ -257,7 +302,32 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     handler?.();
   }
 
+  const activityEvents = ["pointermove", "pointerdown", "keydown", "input", "wheel", "touchstart"] as const;
+  function activity(e: Event) {
+    lastActivity = Date.now();
+    if (idleShown && (e.type === "pointerdown" || e.type === "keydown") && !inControls(e.target)) {
+      hide();
+    }
+  }
+  for (const event of activityEvents) document.addEventListener(event, activity, true);
+
+  const idleTimer = window.setInterval(() => {
+    const otherOverlay = [...parent.querySelectorAll<HTMLElement>("[data-disc-bag], [data-sign-preview], [data-angle-controls], [role=dialog]")]
+      .some((el) => !el.hidden);
+    const drawerOpen = Boolean(document.querySelector('#game-fullscreen-drawer[data-open="true"]'));
+    if (unavailable() || otherOverlay || drawerOpen || document.hidden) {
+      lastActivity = Date.now();
+      return;
+    }
+    if (visible || Date.now() - lastActivity < 5000) return;
+    const b = bounds();
+    if (!b.visible || b.x < 0 || b.x > canvas.clientWidth || b.y < 0 || b.y > canvas.clientHeight) return;
+    idleShown = true;
+    show();
+  }, 500);
+
   button.addEventListener("click", click);
+  parent.addEventListener("smdg:open-disc-bag", hide);
   parent.addEventListener("pointermove", move, true);
   parent.addEventListener("pointerdown", down, true);
   parent.addEventListener("pointerup", up);
@@ -274,7 +344,10 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     render,
     dispose() {
       hide();
+      window.clearInterval(idleTimer);
+      for (const event of activityEvents) document.removeEventListener(event, activity, true);
       button.removeEventListener("click", click);
+      parent.removeEventListener("smdg:open-disc-bag", hide);
       parent.removeEventListener("pointermove", move, true);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up);

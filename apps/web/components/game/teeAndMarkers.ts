@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { holeBounds, type Point } from "@/lib/game/holes";
+import { holeBounds, type Hole, type Point } from "@/lib/game/holes";
+import { terrainHeight } from "@/lib/game/terrain";
 
 const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 
-export function addTeeAndMarkers(scene: THREE.Scene, tee: Point, bounds: ReturnType<typeof holeBounds>, shadows: boolean) {
+export function addTeeAndMarkers(scene: THREE.Scene, tee: Point, bounds: ReturnType<typeof holeBounds>, shadows: boolean, hole?: Hole) {
   const pad = new THREE.Mesh(
     new THREE.BoxGeometry(1.5, 0.08, 3),
     new THREE.MeshStandardMaterial({ color: 0xaaa69a, roughness: 0.9 }),
@@ -24,7 +25,7 @@ export function addTeeAndMarkers(scene: THREE.Scene, tee: Point, bounds: ReturnT
   const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, markerPositions.length);
   const dummy = new THREE.Object3D();
   markerPositions.forEach((p, i) => {
-    dummy.position.copy(vec(p.x, 0.4, p.z));
+    dummy.position.copy(vec(p.x, 0.4 + terrainHeight(hole, p), p.z));
     dummy.updateMatrix();
     markers.setMatrixAt(i, dummy.matrix);
   });

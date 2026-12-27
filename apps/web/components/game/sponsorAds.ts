@@ -1,7 +1,9 @@
 import * as THREE from "three";
-import { basketOf, headingTo, segmentDistance, holeLength, inWater, pointAlong, teeOf, type Hole, type Point } from "@/lib/game/holes";
+import { basketOf, teeOf, headingTo, segmentDistance, holeLength, inWater, pointAlong, type Hole, type Point } from "@/lib/game/holes";
 import type { PublicAd } from "@/lib/game/ads";
 import { loadGameAds, shuffledAds, trackAds } from "@/lib/game/adsClient";
+import { sponsorUrl, type SignInfo } from "./signHover";
+import { terrainHeight } from "@/lib/game/terrain";
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = "bold") {
   let current = size;
@@ -12,7 +14,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, 
   } while (current > 16);
 }
 
-async function makeTexture(ad: PublicAd, label: string, aspect: number) {
+export async function makeTexture(ad: PublicAd, label: string, aspect: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = Math.round(1024 / aspect);
@@ -72,7 +74,6 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
   let disposed = false;
   const textures: THREE.Texture[] = [];
   const backing = new THREE.MeshStandardMaterial({ color: "#303630", roughness: 0.8 });
-  const post = new THREE.MeshStandardMaterial({ color: "#5b4632", roughness: 0.9 });
 
   function clear() {
     group.traverse((object) => {
@@ -84,7 +85,6 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
     });
     textures.forEach((texture) => texture.dispose());
     backing.dispose();
-    post.dispose();
     scene.remove(group);
   }
 
@@ -92,9 +92,9 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
     object.rotation.y = Math.atan2(toward.x - from.x, -(toward.z - from.z));
   }
 
-  function panel(texture: THREE.Texture, width: number, height: number, p: Point, y: number, toward: Point) {
+  function panel(texture: THREE.Texture, width: number, height: number, p: Point, y: number, toward: Point, ad: PublicAd) {
     const holder = new THREE.Group();
-    holder.position.set(p.x, y, -p.z);
+    holder.position.set(p.x, y + terrainHeight(hole, p), -p.z);
     face(holder, p, toward);
     const front = new THREE.Mesh(
       new THREE.PlaneGeometry(width, height),
@@ -109,57 +109,37 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
     back.position.z = -0.045;
     const base = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, height + 0.08, 0.07), backing);
     holder.add(base, front, back);
+    holder.userData.sign = {
+      material: front.material,
+      label: ad.business,
+      url: sponsorUrl(ad.website),
+      adId: ad.id,
+    } satisfies SignInfo;
     group.add(holder);
     return holder;
   }
 
-  function support(height: number, offsetX: number, holder: THREE.Group) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, height, 0.1), post);
-    mesh.position.set(offsetX, -holder.position.y + height / 2, -0.08);
-    holder.add(mesh);
-  }
-
   void loadGameAds().then(async (ads) => {
     if (disposed || !ads.length) return;
-    const tee = teeOf(hole);
     const basket = basketOf(hole);
-    const teeAds = shuffledAds(ads, "tee");
     const basketAds = shuffledAds(ads, "basket");
     const wallAds = shuffledAds(ads, "ob");
     const used: string[] = [];
 
-    const teeAd = teeAds[0];
     const basketAd = basketAds[0];
-    const [teeTexture, basketTexture] = await Promise.all([
-      teeAd ? makeTexture(teeAd, "Tee sponsor", 2) : null,
-      basketAd ? makeTexture(basketAd, "Hole sponsor", 2) : null,
-    ]);
-    if (teeTexture) textures.push(teeTexture);
+    const basketTexture = basketAd ? await makeTexture(basketAd, "Hole sponsor", 2) : null;
     if (basketTexture) textures.push(basketTexture);
-
-    if (teeAd && teeTexture) {
-      const heading = hole.path.length > 1 ? headingTo(tee, hole.path[1]) : 0;
-      const p = {
-        x: tee.x + Math.cos(heading) * 3.6 + Math.sin(heading) * 4.5,
-        z: tee.z - Math.sin(heading) * 3.6 + Math.cos(heading) * 4.5,
-      };
-      const viewer = { x: tee.x - Math.sin(heading) * 7, z: tee.z - Math.cos(heading) * 7 };
-      const sign = panel(teeTexture, 3.2, 1.6, p, 1.65, viewer);
-      support(2.4, -1.25, sign);
-      support(2.4, 1.25, sign);
-      used.push(teeAd.id);
-    }
 
     if (basketAd && basketTexture) {
       const count = 8;
       const radius = 1.35;
-      const start = headingTo(basket, hole.path.length > 1 ? hole.path[hole.path.length - 2] : tee);
+      const start = headingTo(basket, hole.path.length > 1 ? hole.path[hole.path.length - 2] : teeOf(hole));
       for (let i = 0; i < count; i++) {
         const a = start + i * Math.PI * 2 / count;
         const p = { x: basket.x + Math.sin(a) * radius, z: basket.z + Math.cos(a) * radius };
         const outward = { x: basket.x + Math.sin(a) * 3, z: basket.z + Math.cos(a) * 3 };
         const width = 2 * radius * Math.tan(Math.PI / count);
-        panel(basketTexture, width, width / 2, p, width / 4 + 0.03, outward);
+        panel(basketTexture, width, width / 2, p, width / 4 + 0.03, outward, basketAd);
       }
       used.push(basketAd.id);
     }
@@ -201,7 +181,7 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
             z: p.z + Math.sin(along.heading) * side * 10 - Math.cos(along.heading) * 12,
           };
           const i = index++ % wallTextures.length;
-          panel(wallTextures[i], 8, 2, p, 1.05, inward);
+          panel(wallTextures[i], 8, 2, p, 1.05, inward, wallAds[i]);
           used.push(wallAds[i].id);
         }
       }

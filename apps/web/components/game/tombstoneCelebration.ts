@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import type { Simulation } from "@/lib/game/physics";
+import type { Hole } from "@/lib/game/holes";
+import { terrainHeight } from "@/lib/game/terrain";
 
 const DURATION = 3.2;
 
-export function createTombstoneCelebration(scene: THREE.Scene, canvas: HTMLCanvasElement, disc: THREE.Group) {
+export function createTombstoneCelebration(scene: THREE.Scene, canvas: HTMLCanvasElement, disc: THREE.Group, hole?: Hole) {
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
@@ -79,7 +81,7 @@ export function createTombstoneCelebration(scene: THREE.Scene, canvas: HTMLCanva
       const last = sim.frames[sim.frames.length - 1];
       active = true;
       elapsed = 0;
-      center.set(last.x, 0, -last.z);
+      center.set(last.x, terrainHeight(hole, last), -last.z);
       group.position.copy(center);
       disc.position.set(last.x, last.y, -last.z);
       disc.rotation.set(0, -last.heading, -last.bank, "YXZ");
@@ -101,9 +103,9 @@ export function createTombstoneCelebration(scene: THREE.Scene, canvas: HTMLCanva
       const angle = 0.35 * Math.sin(elapsed * 0.7);
       const direction = side.multiplyScalar(Math.cos(angle)).addScaledVector(forward, -0.65 + Math.sin(angle) * 0.2).normalize();
       desired.copy(center).addScaledVector(direction, 1.9);
-      desired.y = 0.85;
+      desired.y = center.y + 0.85;
       desiredLook.copy(center);
-      desiredLook.y = 0.3;
+      desiredLook.y = center.y + 0.3;
       return elapsed < DURATION;
     },
     stop() {

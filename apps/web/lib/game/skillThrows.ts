@@ -6,6 +6,8 @@ import { planUpshot } from "./upshots";
 import { discMaxDistance, type PlayerSkill } from "./skills";
 import { powerLoss, scaledThrow } from "./flightScale";
 import { getStraddle, lockStraddle } from "./straddle";
+import { closePuttMiss } from "./closePuttMiss";
+import { terrainHeight } from "./terrain";
 
 const RAD = Math.PI / 180;
 
@@ -77,7 +79,7 @@ export function limitThrow(
   const index = sim.frames.findIndex((frame) => distance(start, frame) > limit);
   const frames = sim.frames.slice(0, Math.max(1, index));
   const last = frames[frames.length - 1];
-  frames.push({ ...last, y: 0.04, bank: 0 });
+  frames.push({ ...last, y: terrainHeight(hole, last) + 0.04, bank: 0 });
   const rest = { x: last.x, z: last.z };
   return {
     settings,
@@ -177,6 +179,10 @@ export function executeSkillThrow(
     const angle = heading + side * (Math.PI / 2) + (rand() - 0.5) * 1.2;
     const actual: ThrowSettings = { ...settings, skillResult: { make, miss, angle } };
     const result = limitThrow(hole, start, actual, wind, skill);
+    if (reasonablePutt && !make) {
+      const close = closePuttMiss(hole, start, settings, result.sim, intended.sim, side, rand);
+      if (close.basketHit) return { ...result, sim: close };
+    }
     if (result.sim.outcome !== "holed") {
       const text = putting
         ? `You missed the putt to the ${side < 0 ? "left" : "right"}.`

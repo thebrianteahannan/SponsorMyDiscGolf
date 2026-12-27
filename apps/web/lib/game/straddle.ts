@@ -12,6 +12,8 @@ export type Straddle = {
   rear: Point;
   outer: Point;
   release: Point;
+  low?: number;
+  kneelingOnly?: boolean;
 };
 
 export function getStraddle(hole: Hole, lie: Point, settings?: Pick<ThrowSettings, "aim" | "straddle">): Straddle | null {
@@ -39,11 +41,13 @@ export function getStraddle(hole: Hole, lie: Point, settings?: Pick<ThrowSetting
   for (const t of hole.trees) {
     const dx = t.x - lie.x, dz = t.z - lie.z;
     if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
-    const r = treeShape(t.scale, t.pine).trunk;
+    const shape = treeShape(t.scale, t.pine, t);
+    const r = shape.trunk;
     const p = local(t);
     const d = Math.hypot(dx, dz);
     const overlaps = d < r + 0.65;
-    const blocks = p.z >= -0.1 && p.z <= r + 1.4 && Math.abs(p.x) < r + 0.35;
+    const under = shape.canopyY - shape.canopyH < 1.9 && d < shape.canopyR + 0.2;
+    const blocks = p.z >= -0.1 && p.z <= (under ? Math.max(r + 1.4, shape.canopyR + 0.2) : r + 1.4) && Math.abs(p.x) < r + 0.35;
     if ((overlaps || blocks) && d - r < closest) {
       tree = t;
       radius = r;
@@ -68,7 +72,7 @@ export function getStraddle(hole: Hole, lie: Point, settings?: Pick<ThrowSetting
       let moved = false;
       for (const t of nearby) {
         const p = local(t);
-        const clear = treeShape(t.scale, t.pine).trunk + 0.17;
+        const clear = treeShape(t.scale, t.pine, t).trunk + 0.17;
         const dx = rearX - p.x;
         if (Math.abs(dx) >= clear) continue;
         const h = Math.sqrt(clear * clear - dx * dx);
@@ -92,7 +96,7 @@ export function getStraddle(hole: Hole, lie: Point, settings?: Pick<ThrowSetting
     let value = Math.hypot(s.release.x - lie.x, s.release.z - lie.z) * 0.5;
     for (const t of hole.trees) {
       if (Math.abs(t.x - lie.x) > 12 || Math.abs(t.z - lie.z) > 12) continue;
-      const clear = treeShape(t.scale, t.pine).trunk + 0.15;
+      const clear = treeShape(t.scale, t.pine, t).trunk + 0.15;
       if (segmentDistance(t, s.release, end) < clear) value += 10;
       if (Math.hypot(t.x - s.outer.x, t.z - s.outer.z) < clear) value += 10;
     }

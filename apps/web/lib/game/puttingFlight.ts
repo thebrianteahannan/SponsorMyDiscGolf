@@ -1,6 +1,9 @@
 import { BASKET_SCALE, MPH, basketOf, clamp, distance, headingTo, type Hole, type Point } from "./holes";
-import { treeShape, type Frame, type Simulation, type ThrowSettings } from "./physics";
+import type { Frame, Simulation, ThrowSettings } from "./physics";
+import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
+import { hitsTree, nearbyTrees } from "./treeCollision";
 import { getStraddle } from "./straddle";
+import { getLowBranches, underBranchHeight } from "./lowBranches";
 
 export function isPutting(remaining: number, settings: ThrowSettings | undefined, discType: string | undefined) {
   if (settings?.throwType === "roller" || settings?.throwType === "skip") return false;
@@ -13,6 +16,7 @@ export function isPutting(remaining: number, settings: ThrowSettings | undefined
 // A made putt flies directly into the chains, stops there, and drops into the basket.
 export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation): Simulation {
   if (sim.outcome !== "holed") return sim;
+  const lie = start;
   start = getStraddle(hole, start, settings)?.release ?? start;
   const basket = basketOf(hole);
   const d = distance(start, basket);
@@ -27,7 +31,8 @@ export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings,
     const speed = clamp(settings.velocity * MPH, d > 10 ? 10 : 5, d > 10 ? 16 : 12);
     const duration = Math.max(0.3, travel / speed);
     const count = Math.max(2, Math.ceil(duration / dt));
-    const startY = 1.5;
+    const under = getLowBranches(hole, lie, settings);
+    const startY = under?.height ?? 1.5;
     const endY = 0.98 * BASKET_SCALE;
     const arc = (d <= 10 ? 0.06 + d * 0.025 : 0.25 + d * 0.025)
       + clamp(settings.launch, -10, 30) * 0.005;
@@ -38,24 +43,23 @@ export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings,
       const p = u * (1.08 - 0.08 * u);
       frames.push({
         x: start.x + dx * travel * p,
-        y: startY * (1 - p) + endY * p + 4 * arc * p * (1 - p),
+        y: under
+          ? underBranchHeight(startY * (1 - p) + endY * p + 4 * arc * p * (1 - p), travel * p, under)
+          : startY * (1 - p) + endY * p + 4 * arc * p * (1 - p),
         z: start.z + dz * travel * p,
         bank: settings.hyzer * Math.PI / 180 * (settings.style === "backhand" ? 1 : -1) * 0.5 * (1 - p),
         nose: 2 * Math.PI / 180,
         heading,
       });
     }
-    const blocked = frames.some((f) => hole.trees.some((tree) => {
-      const shape = treeShape(tree.scale, tree.pine);
-      const r = Math.hypot(f.x - tree.x, f.z - tree.z);
-      if (r > 8) return false;
-      if (f.y < shape.canopyY && r < shape.trunk + 0.12) return true;
-      const cy = (f.y - shape.canopyY) / shape.canopyH;
-      const radius = tree.pine
-        ? shape.canopyR * clamp((1 - cy) / 2, 0, 1)
-        : shape.canopyR * Math.sqrt(Math.max(0, 1 - cy * cy));
-      return Math.abs(cy) < 1 && r < radius;
-    }));
+    if (hasTerrain(hole)) {
+      const from = terrainHeight(hole, start), to = terrainHeight(hole, basket);
+      frames = frames.map((f) => {
+        const u = clamp(distance(start, f) / Math.max(d, 0.001), 0, 1);
+        return { ...f, y: Math.max(terrainHeight(hole, f) + 0.04, f.y + from + (to - from) * u) };
+      });
+    }
+    const blocked = frames.some((f) => hitsCeiling(hole, f) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], f)));
     if (blocked) frames = sim.frames.slice(0, -1);
   } else {
     frames = sim.frames.slice(0, -1);
@@ -80,7 +84,7 @@ export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings,
     const u = i / dropCount;
     frames.push({
       x: basket.x,
-      y: entry.y + (0.72 * BASKET_SCALE - entry.y) * u * u,
+      y: entry.y + (terrainHeight(hole, basket) + 0.72 * BASKET_SCALE - entry.y) * u * u,
       z: basket.z,
       bank: 0,
       nose: entry.nose * (1 - smooth(u)),

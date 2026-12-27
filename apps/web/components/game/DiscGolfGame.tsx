@@ -9,7 +9,8 @@ import { FullscreenMenuContext } from "./FullscreenGame";
 import fullscreenStyles from "./fullscreen.module.css";
 import dynamic from "next/dynamic";
 import useAvatar from "@/components/avatar/useAvatar";
-import { STARTER_HOLE, feet, holeLength, parseHole, type Hole } from "@/lib/game/holes";
+import { STARTER_HOLE, holeLength, parseHole, type Hole } from "@/lib/game/holes";
+import { formatDistance, useDistanceUnit } from "@/lib/game/units";
 
 const AvatarEditor = dynamic(() => import("@/components/avatar/AvatarEditor"), { ssr: false });
 
@@ -17,6 +18,7 @@ type View = "play" | "courses" | "create" | "avatar";
 const STORAGE = "smdg-custom-holes";
 
 export default function DiscGolfGame() {
+  const unit = useDistanceUnit();
   const [view, setView] = useState<View>("play");
   const [active, setActive] = useState<{ hole: Hole; key: number; notice?: string }>({ hole: STARTER_HOLE, key: 0 });
   const [custom, setCustom] = useState<Hole[]>([]);
@@ -177,7 +179,7 @@ export default function DiscGolfGame() {
             {custom.map((h) => (
               <div key={h.id} className="rounded-lg border border-line bg-inset p-3">
                 <div className="font-semibold">{h.name}</div>
-                <div className="text-sm text-muted">{feet(holeLength(h))} ft · Par {h.par}</div>
+                <div className="text-sm text-muted">{formatDistance(holeLength(h), unit)} · Par {h.par}</div>
                 <div className="mt-2 flex gap-3 text-sm">
                   <button type="button" className="text-neon" onClick={() => play(h)}>Play</button>
                   <button type="button" className="text-ink" onClick={() => { setEditing(h); setView("create"); window.scrollTo({ top: 0 }); }}>Edit</button>

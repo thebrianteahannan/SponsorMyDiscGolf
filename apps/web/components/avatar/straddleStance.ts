@@ -38,8 +38,9 @@ export function applyStraddle(
   const releasePoint = local(stance.release);
   const forehand = settings?.style === "forehand" && !putting;
 
-  let bodyX = THREE.MathUtils.lerp(rear.x, outer.x, 0.78);
-  const bodyF = THREE.MathUtils.lerp(rear.f, outer.f, 0.78);
+  const kneeling = stance.low !== undefined;
+  let bodyX = stance.kneelingOnly ? 0 : THREE.MathUtils.lerp(rear.x, outer.x, 0.78);
+  const bodyF = stance.kneelingOnly ? -0.12 : THREE.MathUtils.lerp(rear.f, outer.f, 0.78);
 
   // Move the hips toward the chosen side if they would overlap the trunk.
   const hipClearance = stance.radius + 0.30;
@@ -65,8 +66,12 @@ export function applyStraddle(
   const depth = bodyF - tree.f;
   const lateralNeeded = Math.sqrt(Math.max(0, shoulderClearance * shoulderClearance - depth * depth));
   const needed = lateralNeeded - (bodyX - tree.x) * side;
-  const lean = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(needed / 0.55, 0, 0.6)), 0.12, 0.5);
+  const lean = stance.kneelingOnly ? 0 : THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(needed / 0.55, 0, 0.6)), 0.12, 0.5);
   const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -side * lean);
+  if (kneeling) {
+    model.body.position.y = -0.46;
+    tilt.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.35));
+  }
   model.torso.quaternion.copy(model.body.quaternion.clone().invert().multiply(tilt).multiply(model.body.quaternion));
   model.head.rotation.set(0, -yaw * 0.9, 0);
   model.group.updateMatrixWorld(true);
@@ -117,6 +122,11 @@ export function applyStraddle(
     }
   }
 
+  if (kneeling) handY = stance.low!;
+  if (stance.kneelingOnly) {
+    handX = shoulderX + (t === null ? outward * 0.2 : outward * 0.2 * (1 - swing));
+    handF = shoulderF + 0.25 - load * 0.4 + swing * 0.2;
+  }
   const hand = point(handX, handF, handY);
   // Keep the hand within the arm's reach.
   const arm = hand.clone().sub(shoulder);

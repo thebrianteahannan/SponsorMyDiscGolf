@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import HoleMap from "./HoleMap";
+import HoleTerrainControls, { changeTreeType } from "./HoleTerrainControls";
+import { TREE_TYPES } from "@/lib/game/terrain";
 import { Slider } from "./ThrowControls";
 import {
   DEFAULT_SETTINGS, FT, createHole, distance, feet, holeLength, inWater, suggestedPar,
-  type Density, type Hole, type HoleSettings, type Point,
+  type Density, type Hole, type HoleSettings, type Point, type TreeType,
 } from "@/lib/game/holes";
 
-type Tool = "basket" | "dogleg" | "tree" | "water" | "remove";
+type Tool = "basket" | "dogleg" | "tree" | "water" | "remove" | "hill" | "dip";
 
 export default function HoleEditor({
   initial,
@@ -23,18 +25,27 @@ export default function HoleEditor({
     distance: Math.max(50, Math.min(800, feet(holeLength(initial)))),
     par: initial.par,
     fairwayWidth: Math.max(25, Math.min(150, feet(initial.fairwayWidth))),
+    ...(initial.forest ? { forest: initial.forest } : {}),
   } : DEFAULT_SETTINGS);
   const [hole, setHole] = useState<Hole>(() => initial
     ? { ...initial }
     : createHole("custom-draft", DEFAULT_SETTINGS));
   const [tool, setTool] = useState<Tool>("tree");
   const [error, setError] = useState("");
+  const [treeType, setTreeType] = useState<TreeType | "">("");
 
   function regenerate(patch: Partial<HoleSettings>) {
     const next = { ...settings, ...patch };
     if (patch.distance !== undefined && patch.par === undefined) next.par = suggestedPar(patch.distance);
     setSettings(next);
-    setHole(createHole(initial?.id ?? "custom-draft", next));
+    const generated = createHole(initial?.id ?? "custom-draft", { ...next, forest: hole.forest ?? next.forest });
+    const clearance = hole.canopy?.height;
+    setHole({
+      ...generated,
+      ...(hole.terrain ? { terrain: hole.terrain } : {}),
+      ...(hole.canopy ? { canopy: hole.canopy } : {}),
+      trees: clearance ? generated.trees.map((t) => t.kind === "overhanging" ? { ...t, clearance } : t) : generated.trees,
+    });
     setError("");
   }
 
@@ -71,11 +82,30 @@ export default function HoleEditor({
         setError("Place trees on dry ground.");
         return;
       }
-      if (hole.trees.length >= 350) {
+      if (hole.trees.length >= 700) {
         setError("This hole has reached the maximum number of trees.");
         return;
       }
-      setHole({ ...hole, trees: [...hole.trees, { ...p, scale: 1.7, pine: hole.trees.length % 3 === 0 }] });
+      const tree = { ...p, scale: 1.7, pine: hole.trees.length % 3 === 0 };
+      const clearance = hole.canopy?.height ?? hole.trees.find((t) => t.kind === "overhanging")?.clearance ?? 2.6;
+      setHole({ ...hole, trees: [...hole.trees, treeType ? changeTreeType(tree, treeType, clearance) : tree] });
+    } else if (tool === "hill" || tool === "dip") {
+      if (distance(p, tee) < 7) {
+        setError("Keep hills and dips away from the tee.");
+        return;
+      }
+      const mounds = hole.terrain?.mounds ?? [];
+      if (mounds.length >= 40) {
+        setError("This hole has reached the maximum number of hills and dips.");
+        return;
+      }
+      setHole({
+        ...hole,
+        terrain: {
+          ...(hole.terrain ?? { elevation: 0, undulation: 0 }),
+          mounds: [...mounds, { ...p, height: tool === "hill" ? 3 : -3, radius: 12 }],
+        },
+      });
     } else if (tool === "water") {
       const water = { ...p, rx: 5, rz: 7, rotation: 0 };
       if (inWater(tee, water, 1) || inWater(basket, water, 1)) {
@@ -104,6 +134,12 @@ export default function HoleEditor({
       if (nearest >= 0) {
         setHole({ ...hole, trees: hole.trees.filter((_, i) => i !== nearest) });
       } else {
+        const mounds = hole.terrain?.mounds ?? [];
+        const moundIndex = mounds.findIndex((m) => distance(m, p) < m.radius * 0.5);
+        if (moundIndex >= 0 && hole.terrain) {
+          setHole({ ...hole, terrain: { ...hole.terrain, mounds: mounds.filter((_, i) => i !== moundIndex) } });
+          return;
+        }
         const waterIndex = hole.water.findIndex((w) => inWater(p, w));
         if (waterIndex >= 0) setHole({ ...hole, water: hole.water.filter((_, i) => i !== waterIndex) });
       }
@@ -162,8 +198,10 @@ export default function HoleEditor({
             <option value="open">Open</option>
             <option value="scattered">Scattered</option>
             <option value="wooded">Wooded</option>
+            <option value="dense">Very wooded</option>
           </select>
         </label>
+        <HoleTerrainControls hole={hole} onChange={setHole} showClearance={treeType === "overhanging"} />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={settings.water} onChange={(e) => regenerate({ water: e.target.checked })} className="accent-[#3dff6e]" />
           Add a water hazard
@@ -195,6 +233,8 @@ export default function HoleEditor({
           {([
             ["tree", "Add tree"],
             ["water", "Add water"],
+            ["hill", "Add hill"],
+            ["dip", "Add dip"],
             ["remove", "Remove obstacle"],
             ["dogleg", "Move dogleg"],
             ["basket", "Move basket"],
@@ -210,6 +250,19 @@ export default function HoleEditor({
             </button>
           ))}
         </div>
+        {tool === "tree" && (
+          <label className="mb-3 flex items-center gap-2 text-sm">
+            Tree to add
+            <select
+              value={treeType}
+              onChange={(e) => setTreeType(e.target.value as TreeType | "")}
+              className="rounded-lg border border-line bg-inset px-3 py-1.5"
+            >
+              <option value="">Deciduous and pine</option>
+              {TREE_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </label>
+        )}
         <HoleMap hole={hole} onPick={pick} className="h-[480px] sm:h-[620px]" />
         <p className="mt-2 text-sm text-muted">Choose a tool, then click the map to edit the hole.</p>
         {error ? <p role="alert" className="mt-2 text-sm text-[#ff8f8f]">{error}</p> : null}

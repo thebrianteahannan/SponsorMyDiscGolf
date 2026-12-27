@@ -2,9 +2,19 @@ import {
   BASKET_SCALE, FT, basketOf, clamp, distance, headingTo, holeBounds, inWater, pathDistance,
   type Hole, type Point,
 } from "./holes";
-import { DISCS, flightFor, treeShape, type Frame, type Outcome, type Simulation, type ThrowSettings } from "./physics";
+import { DISCS, flightFor, type Frame, type Outcome, type Simulation, type ThrowSettings } from "./physics";
+import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
+import { treeShape } from "./treeCollision";
 
 export function skipLanding(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation): Simulation {
+  if (!hasTerrain(hole)) return skip(hole, start, settings, sim);
+  const flat = { ...sim, frames: sim.frames.map((f) => ({ ...f, y: f.y - terrainHeight(hole, f) })) };
+  const result = skip(hole, start, settings, flat);
+  if (result === flat) return sim;
+  return { ...result, frames: result.frames.map((f) => ({ ...f, y: f.y + terrainHeight(hole, f) })) };
+}
+
+function skip(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation): Simulation {
   if (sim.outcome === "holed") return sim;
   const landing = sim.frames.findIndex((f, i) => i > 0 && f.y <= 0.04);
   if (landing < 0) return sim;
@@ -48,10 +58,10 @@ export function skipLanding(hole: Hole, start: Point, settings: ThrowSettings, s
     const ny = y + vy * dt - 0.5 * 9.81 * dt * dt;
     vy -= 9.81 * dt;
     const tree = hole.trees.some((tr) => {
-      const shape = treeShape(tr.scale, tr.pine);
+      const shape = treeShape(tr.scale, tr.pine, tr);
       return Math.hypot(nx - tr.x, nz - tr.z) < shape.trunk + 0.08 && ny < shape.canopyY;
     });
-    if (tree) {
+    if (tree || hitsCeiling(hole, { x: nx, y: ny + terrainHeight(hole, { x: nx, z: nz }), z: nz })) {
       treeHits++;
       break;
     }

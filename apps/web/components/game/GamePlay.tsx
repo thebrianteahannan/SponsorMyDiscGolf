@@ -12,8 +12,8 @@ import { aceDisc, type AceReplay as AceReplayData } from "@/lib/game/aces";
 import { saveAce } from "@/lib/game/acesClient";
 const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
 import { throwHandler } from "@/lib/game/shortGame"; import { isPutting } from "@/lib/game/puttingFlight";
-import { limitThrow } from "@/lib/game/skillThrows";
-import useGimme from "./useGimme";
+import { limitThrow } from "@/lib/game/skillThrows"; import { resetThrowSettings } from "@/lib/game/autoDisc"; import useAutoDisc from "./useAutoDisc";
+import useGimme from "./useGimme"; import { convertDistanceText, formatDistance, useDistanceUnit } from "@/lib/game/units";
 import WaterChoice, { WATER_MESSAGE, waterDecision, type WaterDecision } from "./WaterChoice";
 import { PlayerSkillsContext, SkillReward, usePlayerSkills } from "./PlayerSkills";
 import { getCurrentUser } from "@/lib/storage";
@@ -47,7 +47,7 @@ function initialSettings(hole: Hole): ThrowSettings {
   return {
     discId: holeLength(hole) > 85 ? "driver" : holeLength(hole) > 55 ? "fairway" : "midrange",
     stability: "stock", aim: initialAim(hole, teeOf(hole)), launch: 8, hyzer: -5,
-    nose: 2, velocity: 50, spin: 75, style: "backhand",
+    nose: 2, velocity: 56.25, spin: 75, style: "backhand",
   };
 }
 
@@ -64,7 +64,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(hole));
   const [flying, setFlying] = useState(false);
   const flyingRef = useRef(false);
-  const [message, setMessage] = useState("Choose a disc and set up your drive.");
+  const [message, setMessage] = useState("Aim and set up your drive.");
   const [camera, setCamera] = useState<CameraMode>("player");
   const [previewMode, setPreviewMode] = useState<"full" | "short" | "off">("full");
   const [sceneError, setSceneError] = useState(false);
@@ -79,9 +79,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const remaining = distance(round.lie, basket);
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   const putting = isPutting(remaining, settings, disc.type);
-  const wind = describeWind(round.wind, settings.aim);
+  const wind = describeWind(round.wind, settings.aim); const unit = useDistanceUnit();
 
-  const skills = usePlayerSkills(hole, round.lie, settings, round.wind);
+  const skills = usePlayerSkills(hole, round.lie, settings, round.wind); useAutoDisc({ hole, round, skills, setSettings, aimAt: initialAim });
   const simulation = skills.preview.sim, awardCoins = skills.complete;
   const preview = useMemo(() => {
     if (round.finished || previewMode === "off") return [];
@@ -202,13 +202,11 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         }
         return next;
       });
-    } else if (shortPutt) {
-      setSettings((s) => solvePutt(hole, sim.next, { ...s, puttType: undefined }, nextWind));
-      setMessage(`${sim.message} Putt lined up; adjust the settings or throw.`);
     } else {
-      setSettings((s) => ({ ...s, aim: initialAim(hole, sim.next), puttType: undefined, ...(s.throwType === "roller" || s.throwType === "skip" ? { throwType: undefined, launch: 8, hyzer: -5, nose: 2 } : {}) }));
+      setSettings((s) => resetThrowSettings(hole, sim.next, s, nextWind, skills.skill, initialAim(hole, sim.next)));
+      if (shortPutt) setMessage(`${sim.message} Putt lined up; adjust the settings or throw.`);
     }
-  }, [hole, round.strokes, awardCoins]);
+  }, [hole, round.strokes, awardCoins, skills.skill]);
 
   function throwDisc() {
     if (flyingRef.current || round.finished || round.water || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return;
@@ -248,9 +246,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
 
   function restart() {
     if (flyingRef.current) return;
-    setRound({ ...newRound(hole), wind: randomWind() });
-    setSettings(initialSettings(hole));
-    setMessage("Choose a disc and set up your drive.");
+    const wind = randomWind(); setRound({ ...newRound(hole), wind });
+    setSettings(resetThrowSettings(hole, teeOf(hole), initialSettings(hole), wind, skills.skill, initialAim(hole, teeOf(hole))));
+    setMessage("Aim and set up your drive.");
     setLastTrail(null);
     setAceReplay(null);
     setCamera("player");
@@ -324,7 +322,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             ["Par", String(hole.par)],
             ["Throws", String(shownStrokes)],
             ["+/- Par", relative],
-            ["To basket", round.finished ? "In" : `${feet(remaining)} ft`],
+            ["To basket", round.finished ? "In" : formatDistance(remaining, unit)],
             ["Best", best === null ? "—" : `${best} (${formatRelative(best - hole.par)})`],
           ].map(([label, value]) => (
             <div key={label}>
@@ -370,7 +368,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
 
           {!flying && !round.finished && !sceneError ? (
             <div data-game="hint" className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
-              Drag the trajectory line left or right to aim, up or down to change launch angle · Hover 10–15 ft along it to adjust hyzer or anhyzer
+              Drag the trajectory line left or right to aim, up or down to change launch angle · Hover {unit === "m" ? "3–4.5 m" : "10–15 ft"} along it to adjust hyzer or anhyzer
             </div>
           ) : null}
 
@@ -432,7 +430,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           >
             Restart hole
           </button>
-          <p role="status" className="w-full text-sm text-ink">{message}</p>
+          <p role="status" className="w-full text-sm text-ink">{convertDistanceText(message, unit)}</p>
         </div>
 
         <div data-game="maps" className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -465,7 +463,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           </div>
           <div className="rounded-xl border border-line bg-card p-4">
             <h2 className="font-display text-xl">{hole.name}</h2>
-            <p className="mt-1 text-sm text-muted">{feet(holeLength(hole))} ft · Par {hole.par}</p>
+            <p className="mt-1 text-sm text-muted">{formatDistance(holeLength(hole), unit)} · Par {hole.par}</p>
             {notice ? <p className="mt-2 text-sm text-neon">{notice}</p> : null}
             {hole.note ? <p className="mt-2 text-xs text-muted">{hole.note}</p> : null}
             {!round.finished ? (
@@ -473,7 +471,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
                 {previewMode === "full"
                   ? simulation.outcome === "holed"
                     ? "Predicted flight: into the basket."
-                    : `Predicted flight: ${feet(simulation.carried)} ft${simulation.treeHits ? " · hits a tree" : ""}${simulation.outcome === "water" ? " · water hazard" : simulation.outcome === "ob" ? " · out of bounds" : ""}`
+                    : `Predicted flight: ${formatDistance(simulation.carried, unit)}${simulation.treeHits ? " · hits a tree" : ""}${simulation.outcome === "water" ? " · water hazard" : simulation.outcome === "ob" ? " · out of bounds" : ""}`
                   : `Selected: ${disc.type}`}
               </p>
             ) : null}
@@ -481,7 +479,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             {round.history.length ? (
               <ol className="max-h-64 space-y-2 overflow-auto text-sm">
                 {round.history.map((item, i) => (
-                  <li key={i} className="border-b border-line pb-2"><span className="mr-2 font-semibold text-neon">{i + 1}.</span>{item}</li>
+                  <li key={i} className="border-b border-line pb-2"><span className="mr-2 font-semibold text-neon">{i + 1}.</span>{convertDistanceText(item, unit)}</li>
                 ))}
               </ol>
             ) : <p className="text-sm text-muted">Your throws will appear here.</p>}
@@ -490,7 +488,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         </div>
       </div>
 
-      <FullscreenGame fs={fs} putting={putting} flying={flying} finished={round.finished} message={message} onThrow={throwDisc} onSkip={() => sceneRef.current?.skip()} />
+      <FullscreenGame fs={fs} flying={flying} finished={round.finished} message={convertDistanceText(message, unit)} onSkip={() => sceneRef.current?.skip()} />
       {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
       <aside data-game="controls" className="rounded-xl border border-line bg-card p-4 lg:self-start">
         <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} flying={flying} estimatedDistance={feet(simulation.carried)} remaining={remaining} />

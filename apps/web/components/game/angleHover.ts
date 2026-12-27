@@ -3,6 +3,7 @@ import type { SceneState } from "./gameScene";
 import { FT } from "@/lib/game/holes";
 import { attachDiscHover } from "./discHover";
 import { attachDiscBag } from "./discBag";
+import { attachSignHover } from "./signHover";
 import type { Hole } from "@/lib/game/holes";
 
 type Options = {
@@ -19,7 +20,22 @@ type Options = {
 
 export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hole, getState, disabled, dragging }: Options) {
   const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging });
-  const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging, getWind: () => getState().wind });
+  const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging });
+  const signRaycaster = new THREE.Raycaster();
+  const signHover = attachSignHover({
+    scene, canvas, camera, dragging,
+    blocked: (e) => {
+      if (discHover.overDisc(e)) return true;
+      const bag = scene.getObjectByName("disc-bag");
+      if (!bag) return false;
+      const rect = canvas.getBoundingClientRect();
+      signRaycaster.setFromCamera(new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      ), camera);
+      return signRaycaster.intersectObject(bag, true).length > 0;
+    },
+  });
   const parent = canvas.parentElement ?? document.body;
   const overlay = document.createElement("div");
   overlay.className = "pointer-events-none absolute z-10";
@@ -38,16 +54,18 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   let handler: ((delta: number) => void) | null = null;
   let anchor: { x: number; y: number } | null = null;
   let timer = 0;
-  let touchStart: { x: number; y: number } | null = null;
+  let touchStart: { x: number; y: number; id: number } | null = null;
+  let pinned = false;
   const projected = new THREE.Vector3();
 
   function hide() {
     window.clearTimeout(timer);
     anchor = null;
+    pinned = false;
     overlay.hidden = true;
   }
 
-  function nearLine(clientX: number, clientY: number) {
+  function nearLine(clientX: number, clientY: number, tolerance = 18) {
     const rect = canvas.getBoundingClientRect();
     if (!previewLine.visible) return null;
     const positions = previewLine.geometry.getAttribute("position");
@@ -93,13 +111,14 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
       }
       a = b;
     }
-    return best <= 18 && resultDistance >= 10 ? result : null;
+    return best <= tolerance && resultDistance >= 10 ? result : null;
   }
 
   function render() {
     discHover.render();
     discBag.render();
-    if (discHover.active() || discBag.active()) {
+    signHover.render();
+    if (discHover.active() || discBag.active() || signHover.active()) {
       hide();
       return;
     }
@@ -152,7 +171,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
 
   function move(e: PointerEvent) {
     if (e.pointerType === "touch") return;
-    if (discHover.active() || discBag.active()) {
+    if (discHover.active() || discBag.active() || signHover.active()) {
       hide();
       return;
     }
@@ -160,6 +179,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
       hide();
       return;
     }
+    if (pinned) return;
     if (overlay.contains(e.target as Node)) {
       window.clearTimeout(timer);
       return;
@@ -185,27 +205,38 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   }
 
   function down(e: PointerEvent) {
-    if (e.target !== canvas) return;
-    if (e.pointerType === "touch") {
-      touchStart = { x: e.clientX, y: e.clientY };
+    if (e.target !== canvas) {
+      if (pinned && !overlay.contains(e.target as Node)) hide();
+      return;
     }
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    touchStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
     hide();
   }
 
   function up(e: PointerEvent) {
-    if (e.pointerType !== "touch" || !touchStart) return;
+    if (!touchStart || e.pointerId !== touchStart.id) return;
     const moved = Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y);
     touchStart = null;
-    if (e.target === canvas && moved < 8 && !disabled() && !discHover.overDisc(e)) {
-      const point = nearLine(e.clientX, e.clientY);
+    const tolerance = e.pointerType === "touch" ? 12 : 8;
+    if (e.target === canvas && moved < tolerance && !disabled() && !discHover.overDisc(e) && !signHover.active()) {
+      const point = nearLine(e.clientX, e.clientY, e.pointerType === "touch" ? 26 : 18);
       if (point) {
         // Wait until the drag handler has released the pointer.
-        timer = window.setTimeout(() => show(point), 0);
+        timer = window.setTimeout(() => {
+          pinned = true;
+          show(point);
+        }, 0);
       }
     }
   }
 
-  function leave() {
+  function cancel() {
+    touchStart = null;
+  }
+
+  function leave(e: PointerEvent) {
+    if (e.pointerType === "touch" || pinned) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(hide, 200);
   }
@@ -224,6 +255,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   parent.addEventListener("pointermove", move);
   parent.addEventListener("pointerdown", down, true);
   parent.addEventListener("pointerup", up);
+  parent.addEventListener("pointercancel", cancel);
   parent.addEventListener("pointerleave", leave);
   parent.addEventListener("pointerenter", enter);
 
@@ -240,9 +272,11 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
       hide();
       discHover.dispose();
       discBag.dispose();
+      signHover.dispose();
       parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up);
+      parent.removeEventListener("pointercancel", cancel);
       parent.removeEventListener("pointerleave", leave);
       parent.removeEventListener("pointerenter", enter);
       overlay.remove();

@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { acquireSceneSlot, createBarkTexture, createHoleSky, createRenderer, createTurfTexture, detectQuality, releaseSceneSlot } from "@smdg/engine";
+import { acquireSceneSlot, createHoleSky, createRenderer, createTurfTexture, detectQuality, releaseSceneSlot } from "@smdg/engine";
 import { createPuttingCircles } from "./puttingCircles";
 import { BASKET_SCALE, basketOf, holeBounds, teeOf, type Hole, type Point } from "@/lib/game/holes";
-import { treeShape, type Frame, type Simulation, type ThrowSettings, type Wind } from "@/lib/game/physics";
+import type { Frame, Simulation, ThrowSettings, Wind } from "@/lib/game/physics";
 import { attachAimDrag } from "./aimDrag";
 import { attachAngleHover } from "./angleHover";
 import { createGameAvatar } from "@/components/avatar/gameAvatar";
@@ -10,8 +10,14 @@ import type { Avatar } from "@/lib/game/avatar";
 import { createGameDisc } from "./gameDisc";
 import { createSponsorAds } from "./sponsorAds";
 import { createPreviewAnchor } from "./previewAnchor";
+import { createCanopyVisibility } from "./canopyVisibility";
 import { createTombstoneCelebration } from "./tombstoneCelebration";
+import { createBasketHitEffect } from "./basketHitEffect";
 import { addTeeAndMarkers } from "./teeAndMarkers";
+import { createCameraTilt } from "./cameraTilt";
+import { createSceneTrees } from "./sceneTrees";
+import { applyTerrain, placeOnTerrain, subdividedCircle } from "./sceneTerrain";
+import { hasTerrain, terrainHeight } from "@/lib/game/terrain";
 
 export type CameraMode = "player" | "overview";
 export type SceneState = {
@@ -117,12 +123,12 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     scene.add(mesh);
   }
 
+  applyTerrain(scene, hole, ground, fairwayMaterial);
   const tee = teeOf(hole);
-  addTeeAndMarkers(scene, tee, bounds, shadows);
-  const dummy = new THREE.Object3D();
+  addTeeAndMarkers(scene, tee, bounds, shadows, hole);
   const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x287fa8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.92 });
   for (const w of hole.water) {
-    const geometry = new THREE.CircleGeometry(1, 48);
+    const geometry = hasTerrain(hole) ? subdividedCircle(1, 10, 48) : new THREE.CircleGeometry(1, 48);
     const positions = geometry.attributes.position;
     for (let i = 0; i < positions.count; i++) {
       const u = positions.getX(i) * w.rx;
@@ -131,7 +137,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       const s = Math.sin(w.rotation);
       const x = u * c + v * s;
       const z = -u * s + v * c;
-      positions.setXYZ(i, w.x + x, 0.035, -(w.z + z));
+      positions.setXYZ(i, w.x + x, 0.035 + terrainHeight(hole, { x: w.x + x, z: w.z + z }), -(w.z + z));
     }
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
@@ -140,54 +146,9 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     scene.add(mesh);
   }
 
-  const bark = createBarkTexture();
-  const trunkGeometry = new THREE.CylinderGeometry(0.65, 1, 1, 8);
-  const leafGeometry = new THREE.IcosahedronGeometry(1, 1);
-  const pineGeometry = new THREE.ConeGeometry(1, 1, 9);
-  const trunkMaterial = new THREE.MeshStandardMaterial({ map: bark, color: 0xc8b49b, roughness: 1 });
-  const leafMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
-  const count = Math.max(1, hole.trees.length);
-  const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, count);
-  const leaves = new THREE.InstancedMesh(leafGeometry, leafMaterial, count * 3);
-  const pines = new THREE.InstancedMesh(pineGeometry, leafMaterial, count);
-  let leafCount = 0;
-  let pineCount = 0;
-  const setInstance = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
-    dummy.position.copy(vec(x, y, z));
-    dummy.rotation.set(0, index * 1.7, 0);
-    dummy.scale.set(sx, sy, sz);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(index, dummy.matrix);
-  };
-  hole.trees.forEach((t, i) => {
-    const shape = treeShape(t.scale, t.pine);
-    const trunkHeight = shape.canopyY;
-    setInstance(trunks, i, t.x, trunkHeight / 2, t.z, shape.trunk, trunkHeight, shape.trunk);
-    if (t.pine) {
-      setInstance(pines, pineCount, t.x, shape.canopyY, t.z, shape.canopyR, shape.canopyH * 2, shape.canopyR);
-      pines.setColorAt(pineCount++, new THREE.Color(i % 2 ? 0x245c3b : 0x2c6840));
-    } else {
-      const offsets = [[0, 0, 0, 0.82], [0.38, -0.12, 0.15, 0.62], [-0.32, 0.15, -0.2, 0.65]];
-      offsets.forEach(([ox, oy, oz, size], j) => {
-        setInstance(
-          leaves, leafCount,
-          t.x + ox * shape.canopyR, shape.canopyY + oy * shape.canopyH, t.z + oz * shape.canopyR,
-          shape.canopyR * size, shape.canopyH * size, shape.canopyR * size,
-        );
-        leaves.setColorAt(leafCount++, new THREE.Color([0x397d35, 0x478b3b, 0x2f6e32][(i + j) % 3]));
-      });
-    }
-  });
-  trunks.count = hole.trees.length;
-  leaves.count = leafCount;
-  pines.count = pineCount;
-  for (const mesh of [trunks, leaves, pines]) {
-    mesh.castShadow = shadows;
-    mesh.receiveShadow = shadows;
-    mesh.computeBoundingSphere();
-    scene.add(mesh);
-  }
+  const { bark, leaves, pines, extra } = createSceneTrees(scene, hole, shadows);
 
+  const canopyVisibility = createCanopyVisibility(scene, hole, leaves, pines, extra);
   const basket = basketOf(hole);
   const pin = new THREE.Group();
   const metal = new THREE.MeshStandardMaterial({ color: 0xd8dee3, metalness: 0.65, roughness: 0.3 });
@@ -216,7 +177,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   }
   pin.scale.setScalar(BASKET_SCALE);
-  pin.position.copy(vec(basket.x, 0, basket.z));
+  pin.position.copy(vec(basket.x, terrainHeight(hole, basket), basket.z));
   scene.add(pin);
 
   const beacon = new THREE.Group();
@@ -266,7 +227,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   function setLine(line: THREE.Line, frames: Frame[]) {
     line.geometry.dispose();
-    line.geometry = new THREE.BufferGeometry().setFromPoints(frames.map((f) => vec(f.x, Math.max(0.08, f.y), f.z)));
+    line.geometry = new THREE.BufferGeometry().setFromPoints(frames.map((f) => vec(f.x, Math.max(terrainHeight(hole, f) + 0.08, f.y), f.z)));
     line.visible = frames.length > 1;
   }
 
@@ -294,9 +255,11 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const desired = new THREE.Vector3();
   const desiredLook = new THREE.Vector3();
 
-  const celebration = createTombstoneCelebration(scene, canvas, disc);
+  const celebration = createTombstoneCelebration(scene, canvas, disc, hole);
+  const basketHitEffect = createBasketHitEffect(canvas);
+  const cameraTilt = createCameraTilt(canvas, hole);
   function placeDisc(f: Frame) {
-    disc.position.copy(vec(f.x, f.tombstone ? f.y : Math.max(0.08, f.y), f.z));
+    disc.position.copy(vec(f.x, f.tombstone ? f.y : Math.max(terrainHeight(hole, f) + 0.08, f.y), f.z));
     disc.rotation.set(f.nose, -f.heading, -f.bank, "YXZ");
   }
 
@@ -305,6 +268,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     const current = animation;
     animation = null;
     celebration.stop();
+    basketHitEffect.start(current.sim);
     avatar.playback.finish();
     const frames = current.sim.frames;
     placeDisc(frames[frames.length - 1]);
@@ -362,7 +326,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       } else {
         focus = sim.frames[index];
         avatar.playback.place(placeDisc, focus, sim.frames[0]);
-        if (focus.y > 0.1) discModel.spin(delta, (state.settings?.spin ?? 75) / 100);
+        if (focus.y - terrainHeight(hole, focus) > 0.1) discModel.spin(delta, (state.settings?.spin ?? 75) / 100);
         if (index % 3 === 0) setLine(trailLine, avatar.playback.trail(sim.frames, index, sim.dt));
       }
     }
@@ -376,18 +340,38 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       // Follow the original throwing direction to keep the camera stable.
       const fx = Math.sin(a);
       const fz = Math.cos(a);
-      desired.copy(vec(focus.x - fx * 7, Math.max(3.2, focus.y + 2.8), focus.z - fz * 7));
-      desiredLook.copy(vec(focus.x + fx * 8, Math.max(1, focus.y * 0.65), focus.z + fz * 8));
+      if (hasTerrain(hole)) {
+        const g = terrainHeight(hole, focus);
+        const behind = { x: focus.x - fx * 7, z: focus.z - fz * 7 };
+        const ahead = { x: focus.x + fx * 8, z: focus.z + fz * 8 };
+        desired.copy(vec(behind.x, Math.max(g + 3.2, focus.y + 2.8, terrainHeight(hole, behind) + 2), behind.z));
+        desiredLook.copy(vec(ahead.x, Math.max(g + 1, g + (focus.y - g) * 0.65), ahead.z));
+      } else {
+        desired.copy(vec(focus.x - fx * 7, Math.max(3.2, focus.y + 2.8), focus.z - fz * 7));
+        desiredLook.copy(vec(focus.x + fx * 8, Math.max(1, focus.y * 0.65), focus.z + fz * 8));
+      }
     } else {
       const a = state.aim * RAD;
       const fx = Math.sin(a);
       const fz = Math.cos(a);
       const remaining = Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z);
       const back = remaining < 15 ? 4.5 : 7;
-      desired.copy(vec(state.lie.x - fx * back, remaining < 15 ? 2.8 : 4, state.lie.z - fz * back));
-      desiredLook.copy(vec(state.lie.x + fx * Math.min(25, Math.max(5, remaining)), 1.2, state.lie.z + fz * Math.min(25, Math.max(5, remaining))));
+      const ahead = Math.min(25, Math.max(5, remaining));
+      const behind = { x: state.lie.x - fx * back, z: state.lie.z - fz * back };
+      const target = { x: state.lie.x + fx * ahead, z: state.lie.z + fz * ahead };
+      const cameraHeight = remaining < 15 ? 2.8 : 4;
+      const base = terrainHeight(hole, state.lie);
+      const height = hole.canopy ? Math.min(cameraHeight, Math.max(1.8, hole.canopy.height - 0.45)) : cameraHeight;
+      desired.copy(vec(behind.x, Math.max(base + height, terrainHeight(hole, behind) + 1.5), behind.z));
+      desiredLook.copy(vec(target.x, 1.2 + terrainHeight(hole, target), target.z));
     }
 
+    if (hole.canopy && focus && animation && !celebration.active() && state.camera !== "overview") {
+      const behind = { x: desired.x, z: -desired.z };
+      desired.y = Math.min(desired.y, Math.max(terrainHeight(hole, behind) + 1.8, terrainHeight(hole, focus) + hole.canopy.height - 0.45));
+    }
+
+    cameraTilt.apply(desired, desiredLook, state, focus, celebration.active());
     const blend = aimDrag.active() && !animation ? 0 : snap ? 1 : 1 - Math.exp(-delta * (animation ? 5 : 7));
     camera.position.lerp(desired, blend);
     look.lerp(desiredLook, blend);
@@ -403,7 +387,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       const px = wrap(a * 40 + state.wind.x * time - anchor.x, 40) + anchor.x;
       const pz = wrap(c * 40 + state.wind.z * time - anchor.z, 40) + anchor.z;
       particlePositions[i * 3] = px;
-      particlePositions[i * 3 + 1] = 0.4 + b * 6 + Math.sin(time + i) * 0.2;
+      particlePositions[i * 3 + 1] = 0.4 + b * 6 + Math.sin(time + i) * 0.2 + terrainHeight(hole, anchor);
       particlePositions[i * 3 + 2] = -pz;
     }
     particleGeometry.attributes.position.needsUpdate = true;
@@ -412,7 +396,10 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     puttingCircles.render(focus ?? state.lie, state.aim);
     angleHover.render();
     if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
-    if (!animation) anchorPreview(state.aim); renderer.render(scene, camera);
+    if (!animation) anchorPreview(state.aim);
+    canopyVisibility.update(camera, state, focus);
+    basketHitEffect.update(delta, camera, animation);
+    renderer.render(scene, camera);
     frameId = requestAnimationFrame(tick);
   }
   frameId = requestAnimationFrame(tick);
@@ -421,11 +408,11 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     update(next) {
       const changedLie = next.lie.x !== state.lie.x || next.lie.z !== state.lie.z;
       state = next;
-      lieRing.position.copy(vec(next.lie.x, 0.06, next.lie.z));
+      placeOnTerrain(lieRing, hole, next.lie, 0.06);
       if (!animation) {
         if (next.settings) discModel.setDisc(next.settings);
         const a = next.aim * RAD;
-        disc.position.copy(vec(next.lie.x + Math.sin(a) * 0.5, 1.5, next.lie.z + Math.cos(a) * 0.5));
+        disc.position.copy(vec(next.lie.x + Math.sin(a) * 0.5, 1.5 + terrainHeight(hole, next.lie), next.lie.z + Math.cos(a) * 0.5));
         const hand = next.settings?.style === "forehand" ? -1 : 1;
         disc.rotation.set(
           (next.settings?.nose ?? 0) * RAD,
@@ -438,7 +425,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       setLine(previewLine, animation ? [] : next.preview);
       const end = next.preview[next.preview.length - 1];
       landing.visible = Boolean(end && !animation);
-      if (end) landing.position.copy(vec(end.x, 0.07, end.z));
+      if (end) placeOnTerrain(landing, hole, end, 0.07);
     },
     play(sim, _color, done) {
       if (state.settings) discModel.setDisc(state.settings);
@@ -461,6 +448,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       angleHover.dispose();
       puttingCircles.dispose();
       celebration.dispose();
+      basketHitEffect.dispose();
+      cameraTilt.dispose();
       animation = null;
       cancelAnimationFrame(frameId);
       observer.disconnect();

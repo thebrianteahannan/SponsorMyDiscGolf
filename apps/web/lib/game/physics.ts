@@ -1,12 +1,11 @@
-import {
-  BASKET_SCALE, FT, MPH, scaledMove, basketOf, clamp, distance, headingTo, holeBounds, inWater,
-  type Hole, type Point,
-} from "./holes";
+import { BASKET_SCALE, FT, MPH, scaledMove, basketOf, clamp, distance, headingTo, holeBounds, inWater, type Hole, type Point } from "./holes";
+import { hitsCeiling, terrainHeight } from "./terrain";
+import { canopyRadius, nearbyTrees, treeShape } from "./treeCollision";
 import { planUpshot, upshotPoint } from "./upshots";
 import { isPutting, realisticPutt } from "./puttingFlight";
 import { intentionalRoller, startRoller, stepRoller, type Roller } from "./rollers";
 import { isTombstone } from "./tombstones"; import { skipLanding } from "./skips";
-import type { SpinDye } from "../spinDye"; import { getStraddle, type StraddleChoice } from "./straddle";
+import type { SpinDye } from "../spinDye"; import { getStraddle, type StraddleChoice } from "./straddle"; import { getLowBranches } from "./lowBranches";
 
 export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
 export type Stability = "understable" | "stock" | "overstable";
@@ -77,7 +76,7 @@ export type Simulation = {
   treeHits: number;
   carried: number;
   message: string;
-  tombstone?: boolean;
+  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit;
 };
 
 const RAD = Math.PI / 180;
@@ -107,11 +106,7 @@ export function describeWind(w: Wind, aim: number) {
   };
 }
 
-export function treeShape(scale: number, pine: boolean) {
-  return pine
-    ? { trunk: 0.25 * scale, canopyY: 4.1 * scale, canopyR: 1.65 * scale, canopyH: 3.1 * scale }
-    : { trunk: 0.28 * scale, canopyY: 4.1 * scale, canopyR: 1.85 * scale, canopyH: 1.65 * scale };
-}
+export { treeShape } from "./treeCollision";
 
 export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
   const flight = simulateFlight(hole, start, settings, wind);
@@ -129,7 +124,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
   const launch = settings.launch * RAD;
   const v0 = settings.velocity * MPH;
   const release = getStraddle(hole, start, settings)?.release ?? start;
-  let x = release.x, y = 1.5, z = release.z;
+  const under = getLowBranches(hole, start, settings); let x = release.x, y = (under?.height ?? 1.5) + terrainHeight(hole, release), z = release.z;
   let vx = Math.sin(aim) * Math.cos(launch) * v0;
   let vy = Math.sin(launch) * v0;
   let vz = Math.cos(aim) * Math.cos(launch) * v0;
@@ -137,7 +132,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
   let nose = settings.nose * RAD;
   const spin = clamp(settings.spin / 100, 0.1, 1);
   const rated = 10 + f.speed * 1.35;
-  const basket = basketOf(hole);
+  const basket = basketOf(hole), basketBase = terrainHeight(hole, basket);
   const bounds = holeBounds(hole);
   const startDistance = distance(start, basket);
   const startFeet = startDistance / FT;
@@ -156,7 +151,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
     settings.velocity <= 50;
   const upshot = intentionalRoller(settings) ? null : planUpshot(hole, start, settings, wind, disc.type);
   let roller: Roller | null = null;
-  let tombstone = false, maxHeight = y;
+  let tombstone = false, maxHeight = y - terrainHeight(hole, release);
   let rolled = 0;
   const frames: Frame[] = [];
   let treeHits = 0;
@@ -177,7 +172,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       ...(tombstone ? { tombstone: true } : {}),
     });
     const frame = frames[frames.length - 1];
-    if (tombstone) frame.y = 0.27 - 0.16 * clamp(groundTime / 0.15, 0, 1);
+    if (tombstone) frame.y = terrainHeight(hole, frame) + 0.27 - 0.16 * clamp(groundTime / 0.15, 0, 1);
   };
   record();
 
@@ -238,7 +233,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
 
       if (assistedPutt && treeHits === 0) {
         const dx = basket.x - x;
-        const dy = 0.92 * BASKET_SCALE - y;
+        const dy = basketBase + 0.92 * BASKET_SCALE - y;
         const dz = basket.z - z;
         const remaining = Math.hypot(dx, dy, dz);
         const progress = clamp(1 - Math.hypot(dx, dz) / Math.max(startDistance, 0.01), 0, 1);
@@ -253,12 +248,13 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       }
 
       if (upshot && treeHits === 0) {
-        const p = upshotPoint(release, upshot, t);
+        const p = upshotPoint(release, under ? { ...upshot, startHeight: under.height, under } : upshot, t);
+        const py = p.y + terrainHeight(hole, p);
         vx = (p.x - x) / STEP;
-        vy = (p.y - y) / STEP;
+        vy = (py - y) / STEP;
         vz = (p.z - z) / STEP;
         x = p.x;
-        y = p.y;
+        y = py;
         z = p.z;
       } else {
         const move = scaledMove(vx * STEP, vz * STEP, aim, settings.flightScale);
@@ -266,19 +262,24 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       }
 
       cooldown -= STEP;
-      for (let j = 0; j < hole.trees.length; j++) {
+      if (hole.canopy && hitsCeiling(hole, { x, y, z })) {
+        if (!hitTrees.has(-1)) { hitTrees.add(-1); treeHits++; }
+        const slow = Math.exp(-7.5 * STEP);
+        vx *= slow; vz *= slow;
+        vy -= 5 * STEP;
+      }
+      for (const j of nearbyTrees(hole, x, z)) {
         const tree = hole.trees[j];
-        const dx = x - tree.x;
-        const dz = z - tree.z;
-        if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
-        const shape = treeShape(tree.scale, tree.pine);
+        const dx = x - tree.x, dz = z - tree.z;
+        if (Math.abs(dx) > 8 || Math.abs(dz) > 8) {
+          if (tree.kind !== "overhanging" || Math.hypot(dx, dz) > 3.6 * tree.scale) continue;
+        }
+        const shape = treeShape(tree.scale, tree.pine, tree);
         const d = Math.hypot(dx, dz);
-        const trunk = y < shape.canopyY && d < shape.trunk + 0.12;
-        const cy = (y - shape.canopyY) / shape.canopyH;
-        const canopyRadius = tree.pine
-          ? shape.canopyR * clamp((1 - cy) / 2, 0, 1)
-          : shape.canopyR * Math.sqrt(Math.max(0, 1 - cy * cy));
-        const canopy = Math.abs(cy) < 1 && d < canopyRadius;
+        const ty = y - terrainHeight(hole, tree);
+        const trunk = ty < shape.canopyY && d < shape.trunk + 0.12;
+        const cy = (ty - shape.canopyY) / shape.canopyH;
+        const canopy = Math.abs(cy) < 1 && d < canopyRadius(tree, cy, shape);
         if (trunk || canopy) {
           if (!hitTrees.has(j)) {
             hitTrees.add(j);
@@ -305,8 +306,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
         }
       }
 
-      const bx = x - basket.x;
-      const bz = z - basket.z;
+      const bx = x - basket.x, bz = z - basket.z;
       const bd = Math.hypot(bx, bz);
       const s = BASKET_SCALE;
       const guided = upshot !== null && treeHits === 0;
@@ -314,11 +314,11 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
         outcome = "holed";
         x = basket.x;
         z = basket.z;
-        y = 0.72 * s;
+        y = basketBase + 0.72 * s;
         bank = 0;
         record();
         break;
-      } else if (!guided && bd < 0.43 * s && y >= 0.5 * s && y <= 1.25 * s) {
+      } else if (!guided && bd < 0.43 * s && y - basketBase >= 0.5 * s && y - basketBase <= 1.25 * s) {
         const speed = Math.hypot(vx, vy, vz);
         // Very fast, steeply tilted discs can spit out.
         if (speed > 27 && Math.abs(bank) > 0.7) {
@@ -331,19 +331,20 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
           outcome = "holed";
           x = basket.x;
           z = basket.z;
-          y = 0.72 * s;
+          y = basketBase + 0.72 * s;
           bank = 0;
           record();
           break;
         }
-      } else if (!guided && bd < 0.12 * s && y < 0.5 * s) {
+      } else if (!guided && bd < 0.12 * s && y - basketBase < 0.5 * s) {
         vx *= -0.2;
         vz *= -0.2;
       }
 
-      maxHeight = Math.max(maxHeight, y);
-      if (y <= 0.04) {
-        y = 0.04;
+      const ground = terrainHeight(hole, { x, z });
+      maxHeight = Math.max(maxHeight, y - ground);
+      if (y <= ground + 0.04) {
+        y = ground + 0.04;
         landed = true;
         if (hole.water.some((w) => inWater({ x, z }, w))) {
           outcome = "water";
@@ -356,7 +357,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
           record();
           continue;
         }
-        roller = startRoller(x, y, z, vx, vz, bank, settings, guided || assistedPutt);
+        roller = startRoller(x, y - ground, z, vx, vz, bank, settings, guided || assistedPutt);
         vy = 0;
         // Putters and approach discs sit down; faster discs skip farther.
         const skip = guided ? 0 : 0.12 + f.speed * 0.025;
@@ -373,7 +374,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       const previousX = x, previousZ = z;
       const hit = stepRoller(roller, hole, settings, f, STEP);
       x = roller.x;
-      y = roller.y;
+      y = roller.y + terrainHeight(hole, roller);
       z = roller.z;
       bank = roller.bank;
       nose = 0;
@@ -400,10 +401,11 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       vz *= slow;
         const [moveX, moveZ] = scaledMove(vx * STEP, vz * STEP, aim, settings.flightScale);
         const nx = x + moveX, nz = z + moveZ;
-      const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine).trunk);
+      const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine, tr).trunk);
       if (!blocked) {
         x = nx;
         z = nz;
+        if (hole.terrain) y = terrainHeight(hole, { x, z }) + 0.04;
       }
       if (hole.water.some((w) => inWater({ x, z }, w))) {
         outcome = "water";
@@ -485,7 +487,7 @@ export function solvePutt(hole: Hole, start: Point, current: ThrowSettings, wind
       if (sim.outcome === "holed") return candidate;
       let closest = Infinity;
       for (const fr of sim.frames) {
-        closest = Math.min(closest, Math.hypot(fr.x - basket.x, fr.z - basket.z, fr.y - 0.9 * BASKET_SCALE));
+        closest = Math.min(closest, Math.hypot(fr.x - basket.x, fr.z - basket.z, fr.y - terrainHeight(hole, basket) - 0.9 * BASKET_SCALE));
       }
       if (closest < bestScore) {
         bestScore = closest;

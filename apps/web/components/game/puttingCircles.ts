@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { FT, basketOf, type Hole, type Point } from "@/lib/game/holes";
+import { formatDistance } from "@/lib/game/units";
+import { hasTerrain, terrainHeight } from "@/lib/game/terrain";
 
 export const PUTTING_CIRCLES = [
-  { name: "Circle 2", label: "66 ft", radius: 20, color: "#4cc9f0" },
-  { name: "Circle 1", label: "33 ft", radius: 10, color: "#3dff6e" },
-  { name: "Bullseye", label: "5 ft", radius: 5 * FT, color: "#ff5c5c" },
+  { name: "Circle 2", label: "66 ft / 20 m", radius: 20, color: "#4cc9f0" },
+  { name: "Circle 1", label: "33 ft / 10 m", radius: 10, color: "#3dff6e" },
+  { name: "Bullseye", label: "5 ft / 1.5 m", radius: 5 * FT, color: "#ff5c5c" },
 ];
 
 export function createPuttingCircles(scene: THREE.Scene, canvas: HTMLCanvasElement, hole: Hole) {
@@ -42,6 +44,30 @@ export function createPuttingCircles(scene: THREE.Scene, canvas: HTMLCanvasEleme
   );
   bullseye.rotation.x = -Math.PI / 2;
   group.add(bullseye);
+
+  if (hasTerrain(hole)) {
+    group.updateMatrix();
+    for (const child of group.children) {
+      const mesh = child as THREE.Mesh;
+      const positions = mesh.geometry.attributes.position;
+      mesh.updateMatrix();
+      const matrix = group.matrix.clone().multiply(mesh.matrix);
+      const inverse = matrix.clone().invert();
+      const v = new THREE.Vector3();
+      for (let i = 0; i < positions.count; i++) {
+        v.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+        v.y += terrainHeight(hole, { x: v.x, z: -v.z });
+        v.applyMatrix4(inverse);
+        positions.setXYZ(i, v.x, v.y, v.z);
+      }
+      positions.needsUpdate = true;
+      mesh.geometry.computeBoundingSphere();
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      material.polygonOffset = true;
+      material.polygonOffsetFactor = -2;
+      material.polygonOffsetUnits = -4;
+    }
+  }
 
   const overlay = document.createElement("div");
   overlay.className = "pointer-events-none absolute right-2 top-[68px] z-[1] flex items-center gap-2 rounded-lg bg-desk/85 p-2 text-ink backdrop-blur sm:right-3";
@@ -86,7 +112,7 @@ export function createPuttingCircles(scene: THREE.Scene, canvas: HTMLCanvasEleme
     dot.style.borderColor = circle.color;
     dot.style.backgroundColor = circle.name === "Bullseye" ? circle.color : "transparent";
     const text = document.createElement("span");
-    text.textContent = `${circle.name} ${circle.label}`;
+    text.textContent = `${circle.name} · ${circle.label}`;
     row.append(dot, text);
     details.appendChild(row);
   }
@@ -105,7 +131,7 @@ export function createPuttingCircles(scene: THREE.Scene, canvas: HTMLCanvasEleme
       marker.setAttribute("cx", (right * scale).toFixed(2));
       marker.setAttribute("cy", (-forward * scale).toFixed(2));
       const zone = PUTTING_CIRCLES.slice().reverse().find((c) => d <= c.radius);
-      const text = `${Math.round(d / FT)} ft · ${zone ? zone.name : "Outside Circle 2"}`;
+      const text = `${formatDistance(d)} · ${zone ? zone.name : "Outside Circle 2"}`;
       if (status.textContent !== text) status.textContent = text;
     },
     dispose() {

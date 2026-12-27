@@ -87,19 +87,15 @@ export function useGameFullscreen(root: RefObject<HTMLDivElement | null>) {
 
 export default function FullscreenGame({
   fs,
-  putting,
   flying,
   finished,
   message,
-  onThrow,
   onSkip,
 }: {
   fs: ReturnType<typeof useGameFullscreen>;
-  putting?: boolean;
   flying: boolean;
   finished: boolean;
   message: string;
-  onThrow: () => void;
   onSkip: () => void;
 }) {
   const content = useRef<HTMLDivElement>(null);
@@ -141,6 +137,14 @@ export default function FullscreenGame({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+
+  useEffect(() => {
+    const el = root.current;
+    if (!active || !el) return;
+    const show = () => setOpen(true);
+    el.addEventListener("smdg:more-controls", show);
+    return () => el.removeEventListener("smdg:more-controls", show);
+  }, [active, root, setOpen]);
 
   if (!active) return null;
 
@@ -202,25 +206,11 @@ export default function FullscreenGame({
         {fs.menu && tab === "menu" ? <div className={styles.content} onClick={(e) => { if ((e.target as HTMLElement).closest("button")) setOpen(false); }}>{fs.menu}</div> : null}
       </aside>
 
-      {!open ? (
-        <button type="button" className={styles.edgeToggle} aria-label="Show controls" aria-expanded={open} aria-controls="game-fullscreen-drawer" onClick={toggle} {...swipe}>
-          <span aria-hidden="true">‹</span>
-          <span>Controls</span>
-        </button>
-      ) : null}
-
       <div className={styles.bottom}>
         {!finished ? <div className={styles.message}>{message}</div> : null}
         <div className={styles.bar}>
-          <button type="button" className={styles.controlsButton} aria-expanded={open} aria-controls="game-fullscreen-drawer" onClick={toggle} {...swipe}>
-            <span aria-hidden="true">{open ? "⌄" : "⌃"}</span> {open ? "Hide controls" : "Controls"}
-          </button>
-          {!finished ? (
-            flying ? (
-              <button type="button" className={styles.throw} onClick={onSkip}>Skip animation</button>
-            ) : (
-              <button type="button" className={styles.throw} onClick={() => { setOpen(false); onThrow(); }}>{putting ? "Putt" : "Throw disc"}</button>
-            )
+          {!finished && flying ? (
+            <button type="button" className={styles.throw} onClick={onSkip}>Skip animation</button>
           ) : null}
         </div>
       </div>

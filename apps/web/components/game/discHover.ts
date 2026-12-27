@@ -172,18 +172,22 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       return;
     }
     const b = bounds();
-    if (!b.visible) {
+    if (!b.visible && !(idleShown && anchor)) {
       hide();
       return;
     }
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!anchor) anchor = { x: b.x, y: b.top - 10 };
-    const label = handler?.putting ? "Putt" : "Throw";
+    const needsDisc = Boolean(handler?.discSettings?.needsDisc);
+    const label = needsDisc ? "Select a disc" : handler?.putting ? "Putt" : "Throw";
     for (const control of [button, menuThrow]) {
+      control.disabled = needsDisc;
+      control.style.opacity = needsDisc ? "0.5" : "";
+      control.style.cursor = needsDisc ? "not-allowed" : "";
       if (control.textContent !== label) {
         control.textContent = label;
-        control.setAttribute("aria-label", handler?.putting ? "Putt disc" : "Throw disc");
+        control.setAttribute("aria-label", needsDisc ? "Select a disc" : handler?.putting ? "Putt disc" : "Throw disc");
       }
     }
     if (showChoices()) {
@@ -193,9 +197,11 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       selectedDisc.hidden = !current || !handler?.selectDisc;
       if (current) {
         const chosen = DISCS.find((d) => d.id === current.discId) ?? DISCS[0];
-        const color = current.color ?? chosen.color;
-        const details = `${current.stability} · ${flightLabel(flightFor(chosen, current.stability))}`;
-        if (discName.textContent !== chosen.type) discName.textContent = chosen.type;
+        const color = current.needsDisc ? "transparent" : current.color ?? chosen.color;
+        const details = current.needsDisc ? "Choose a disc" : `${current.stability} · ${flightLabel(flightFor(chosen, current.stability))}`;
+        discDetails.style.textTransform = current.needsDisc ? "none" : "";
+        const name = current.needsDisc ? "No disc selected" : chosen.type;
+        if (discName.textContent !== name) discName.textContent = name;
         if (discDetails.textContent !== details) discDetails.textContent = details;
         if (swatch.dataset.color !== color) {
           swatch.dataset.color = color;
@@ -297,7 +303,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   }
 
   function click() {
-    if (unavailable()) return;
+    if (unavailable() || handler?.discSettings?.needsDisc) return;
     hide();
     handler?.();
   }
@@ -326,8 +332,20 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     show();
   }, 500);
 
+  function showPinned(e?: Event) {
+    if (unavailable()) return;
+    const b = bounds();
+    anchor = b.visible && b.x >= 0 && b.x <= canvas.clientWidth && b.y >= 0 && b.y <= canvas.clientHeight
+      ? null
+      : { x: canvas.clientWidth / 2, y: (canvas.clientHeight + 200) / 2 };
+    idleShown = true;
+    show();
+    if (visible) e?.preventDefault();
+  }
+
   button.addEventListener("click", click);
   parent.addEventListener("smdg:open-disc-bag", hide);
+  parent.addEventListener("smdg:show-throw-menu", showPinned);
   parent.addEventListener("pointermove", move, true);
   parent.addEventListener("pointerdown", down, true);
   parent.addEventListener("pointerup", up);
@@ -348,6 +366,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       for (const event of activityEvents) document.removeEventListener(event, activity, true);
       button.removeEventListener("click", click);
       parent.removeEventListener("smdg:open-disc-bag", hide);
+      parent.removeEventListener("smdg:show-throw-menu", showPinned);
       parent.removeEventListener("pointermove", move, true);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up);

@@ -45,7 +45,7 @@ function initialAim(hole: Hole, lie: Point) {
 
 function initialSettings(hole: Hole): ThrowSettings {
   return {
-    discId: holeLength(hole) > 85 ? "driver" : holeLength(hole) > 55 ? "fairway" : "midrange",
+    discId: holeLength(hole) > 85 ? "driver" : holeLength(hole) > 55 ? "fairway" : "midrange", needsDisc: true,
     stability: "stock", aim: initialAim(hole, teeOf(hole)), launch: 8, hyzer: -5,
     nose: 2, velocity: 56.25, spin: 75, style: "backhand",
   };
@@ -64,7 +64,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(hole));
   const [flying, setFlying] = useState(false);
   const flyingRef = useRef(false);
-  const [message, setMessage] = useState("Aim and set up your drive.");
+  const [message, setMessage] = useState("Choose a disc before throwing.");
   const [camera, setCamera] = useState<CameraMode>("player");
   const [previewMode, setPreviewMode] = useState<"full" | "short" | "off">("full");
   const [sceneError, setSceneError] = useState(false);
@@ -81,7 +81,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const putting = isPutting(remaining, settings, disc.type);
   const wind = describeWind(round.wind, settings.aim); const unit = useDistanceUnit();
 
-  const skills = usePlayerSkills(hole, round.lie, settings, round.wind); useAutoDisc({ hole, round, skills, setSettings, aimAt: initialAim });
+  const skills = usePlayerSkills(hole, round.lie, settings, round.wind); const openStartSelection = useAutoDisc({ hole, round, skills, setSettings, aimAt: initialAim, canvasRef });
   const simulation = skills.preview.sim, awardCoins = skills.complete;
   const preview = useMemo(() => {
     if (round.finished || previewMode === "off") return [];
@@ -209,7 +209,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   }, [hole, round.strokes, awardCoins, skills.skill]);
 
   function throwDisc() {
-    if (flyingRef.current || round.finished || round.water || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return;
+    if (flyingRef.current || round.finished || round.water || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage("Choose a disc before throwing."); return; }
     flyingRef.current = true;
     setFlying(true);
     setMessage("Disc in flight…");
@@ -248,14 +248,14 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     if (flyingRef.current) return;
     const wind = randomWind(); setRound({ ...newRound(hole), wind });
     setSettings(resetThrowSettings(hole, teeOf(hole), initialSettings(hole), wind, skills.skill, initialAim(hole, teeOf(hole))));
-    setMessage("Aim and set up your drive.");
+    setMessage("Choose a disc before throwing.");
     setLastTrail(null);
     setAceReplay(null);
-    setCamera("player");
+    setCamera("player"); openStartSelection();
   }
 
   function change(patch: Partial<ThrowSettings>) {
-    if (!flyingRef.current) setSettings((s) => ({ ...s, ...patch }));
+    if (!flyingRef.current && settings.needsDisc && patch.discId !== undefined && !patch.needsDisc) setMessage("Aim and set up your drive."); if (!flyingRef.current) setSettings((s) => ({ ...s, ...patch, ...(patch.discId !== undefined ? { needsDisc: patch.needsDisc ?? false } : {}) }));
   }
 
   function lineUpPutt() {
@@ -404,7 +404,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             <button
               type="button"
               onClick={throwDisc}
-              disabled={round.finished}
+              disabled={round.finished || settings.needsDisc}
               className="rounded-full bg-neon px-7 py-2.5 font-sport text-lg font-bold uppercase tracking-wider text-desk disabled:opacity-40"
             >
               {putting ? "Putt" : "Throw disc"}
@@ -472,7 +472,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
                   ? simulation.outcome === "holed"
                     ? "Predicted flight: into the basket."
                     : `Predicted flight: ${formatDistance(simulation.carried, unit)}${simulation.treeHits ? " · hits a tree" : ""}${simulation.outcome === "water" ? " · water hazard" : simulation.outcome === "ob" ? " · out of bounds" : ""}`
-                  : `Selected: ${disc.type}`}
+                  : settings.needsDisc ? "No disc selected" : `Selected: ${disc.type}`}
               </p>
             ) : null}
             <h3 className="mb-2 mt-4 font-display text-lg">Scorecard</h3>

@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { acquireSceneSlot, createHoleSky, createRenderer, createTurfTexture, detectQuality, releaseSceneSlot } from "@smdg/engine";
 import { createPuttingCircles } from "./puttingCircles";
 import { BASKET_SCALE, basketOf, holeBounds, teeOf, type Hole, type Point } from "@/lib/game/holes";
-import type { Frame, Simulation, ThrowSettings, Wind } from "@/lib/game/physics";
+import { DISCS, type Frame, type Simulation, type ThrowSettings, type Wind } from "@/lib/game/physics";
+import { isPutting } from "@/lib/game/puttingFlight";
 import { attachAimDrag } from "./aimDrag";
 import { attachAngleHover } from "./angleHover";
 import { createGameAvatar } from "@/components/avatar/gameAvatar";
@@ -40,6 +41,10 @@ export type GameScene = {
   dispose: () => void;
 };
 
+const discSpin = (s: ThrowSettings | undefined, d: number) =>
+  (isPutting(d, s, DISCS.find((disc) => disc.id === s?.discId)?.type)
+    ? s?.puttingRelease === "spin" ? 100 : s?.puttingStance === "turbo" ? 35 : 50
+    : s?.spin ?? 75) / 100;
 const RAD = Math.PI / 180;
 const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 
@@ -257,7 +262,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   const celebration = createTombstoneCelebration(scene, canvas, disc, hole);
   const basketHitEffect = createBasketHitEffect(canvas);
-  const cameraTilt = createCameraTilt(canvas, hole);
+  const cameraTilt = createCameraTilt(canvas, hole, camera);
   function placeDisc(f: Frame) {
     disc.position.copy(vec(f.x, f.tombstone ? f.y : Math.max(terrainHeight(hole, f) + 0.08, f.y), f.z));
     disc.rotation.set(f.nose, -f.heading, -f.bank, "YXZ");
@@ -295,6 +300,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     getState: () => state,
     disabled: () => !aimHandler || Boolean(animation) || disposed,
     onAim: (aim, launch) => aimHandler?.(aim, launch),
+    onTilt: (deltaY, deltaX) => cameraTilt.drag(deltaY, state.camera === "overview", deltaX),
+    exploring: () => cameraTilt.exploring(),
   });
 
   const angleHover = attachAngleHover({
@@ -326,7 +333,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       } else {
         focus = sim.frames[index];
         avatar.playback.place(placeDisc, focus, sim.frames[0]);
-        if (focus.y - terrainHeight(hole, focus) > 0.1) discModel.spin(delta, (state.settings?.spin ?? 75) / 100);
+        if (focus.y - terrainHeight(hole, focus) > 0.1) discModel.spin(delta, discSpin(state.settings, Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z)));
         if (index % 3 === 0) setLine(trailLine, avatar.playback.trail(sim.frames, index, sim.dt));
       }
     }
@@ -371,8 +378,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       desired.y = Math.min(desired.y, Math.max(terrainHeight(hole, behind) + 1.8, terrainHeight(hole, focus) + hole.canopy.height - 0.45));
     }
 
-    cameraTilt.apply(desired, desiredLook, state, focus, celebration.active());
-    const blend = aimDrag.active() && !animation ? 0 : snap ? 1 : 1 - Math.exp(-delta * (animation ? 5 : 7));
+    cameraTilt.apply(desired, desiredLook, state, focus, celebration.active(), delta, Boolean(animation));
+    const blend = cameraTilt.exploring() || snap ? 1 : aimDrag.aiming() && !animation ? 0 : 1 - Math.exp(-delta * (animation ? 5 : 7));
     camera.position.lerp(desired, blend);
     look.lerp(desiredLook, blend);
     camera.lookAt(look);
@@ -393,11 +400,11 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     particleGeometry.attributes.position.needsUpdate = true;
     particles.visible = Math.hypot(state.wind.x, state.wind.z) > 0.2;
 
-    puttingCircles.render(focus ?? state.lie, state.aim);
+    puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie);
     angleHover.render();
     if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
     if (!animation) anchorPreview(state.aim);
-    canopyVisibility.update(camera, state, focus);
+    canopyVisibility.update(camera, state, focus, cameraTilt.exploring());
     basketHitEffect.update(delta, camera, animation);
     renderer.render(scene, camera);
     frameId = requestAnimationFrame(tick);
@@ -428,6 +435,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       if (end) placeOnTerrain(landing, hole, end, 0.07);
     },
     play(sim, _color, done) {
+      cameraTilt.exitExplore();
       if (state.settings) discModel.setDisc(state.settings);
       previewLine.visible = false;
       landing.visible = false;

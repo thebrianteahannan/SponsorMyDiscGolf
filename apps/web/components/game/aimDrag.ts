@@ -7,9 +7,11 @@ type Options = {
   getState: () => SceneState;
   disabled: () => boolean;
   onAim: (aim: number, launch?: number) => void;
+  onTilt: (deltaY: number, deltaX?: number) => void;
+  exploring?: () => boolean;
 };
 
-export function attachAimDrag({ canvas, camera, getState, disabled, onAim }: Options) {
+export function attachAimDrag({ canvas, camera, getState, disabled, onAim, onTilt, exploring }: Options) {
   const raycaster = new THREE.Raycaster();
   let dragging: {
     id: number;
@@ -21,6 +23,10 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim }: Opt
     height: number;
     lieX: number;
     lieZ: number;
+    cameraDrag: boolean;
+    lastY: number;
+    lastX: number;
+    moved: boolean;
   } | null = null;
 
   function angleAt(clientX: number, clientY: number, height: number, lieX: number, lieZ: number) {
@@ -76,9 +82,9 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim }: Opt
   function down(e: PointerEvent) {
     if (disabled() || dragging || (e.pointerType === "mouse" && e.button !== 0)) return;
     const state = getState();
-    const line = nearestLinePoint(e.clientX, e.clientY);
+    const line = exploring?.() ? { near: false, height: 0 } : nearestLinePoint(e.clientX, e.clientY);
     // Dragging the trajectory keeps the grabbed point under the pointer.
-    // Dragging elsewhere also adjusts the aim horizontally.
+    // Dragging elsewhere tilts the camera.
     const height = line.near ? Math.min(line.height, camera.position.y - 0.5) : 0;
     dragging = {
       id: e.pointerId,
@@ -90,6 +96,10 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim }: Opt
       height,
       lieX: state.lie.x,
       lieZ: state.lie.z,
+      cameraDrag: !line.near,
+      lastY: e.clientY,
+      lastX: e.clientX,
+      moved: false,
     };
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor = "grabbing";
@@ -101,13 +111,24 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim }: Opt
       if (e.pointerType === "mouse") {
         canvas.style.cursor = disabled()
           ? ""
-          : nearestLinePoint(e.clientX, e.clientY).near ? "grab" : "ew-resize";
+          : exploring?.() ? "grab"
+          : nearestLinePoint(e.clientX, e.clientY).near ? "grab" : "ns-resize";
       }
       return;
     }
     if (e.pointerId !== dragging.id) return;
     if (disabled()) {
       end(e);
+      return;
+    }
+    if (dragging.cameraDrag) {
+      if (!dragging.moved) {
+        if (Math.hypot(e.clientX - dragging.startX, e.clientY - dragging.startY) < 4) return;
+        dragging.moved = true;
+      }
+      onTilt(e.clientY - dragging.lastY, e.clientX - dragging.lastX);
+      dragging.lastY = e.clientY;
+      dragging.lastX = e.clientX;
       return;
     }
     const rect = canvas.getBoundingClientRect();
@@ -140,9 +161,9 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim }: Opt
   }
 
   const previousTouch = canvas.style.touchAction;
-  canvas.style.touchAction = "pan-y";
+  canvas.style.touchAction = "none";
   const touchMove = (e: TouchEvent) => {
-    if (dragging && dragging.startLaunch !== null && e.cancelable) e.preventDefault();
+    if (dragging && e.cancelable) e.preventDefault();
   };
   canvas.addEventListener("touchmove", touchMove, { passive: false });
   canvas.addEventListener("pointerdown", down);
@@ -153,6 +174,7 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim }: Opt
 
   return {
     active: () => dragging !== null,
+    aiming: () => dragging !== null && !dragging.cameraDrag,
     dispose() {
       dragging = null;
       canvas.style.touchAction = previousTouch;

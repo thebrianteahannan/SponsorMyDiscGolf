@@ -6,6 +6,7 @@ import { createAvatarModel, type AvatarModel } from "./avatarModel";
 import { createThrowRig, throwDuration, type ThrowMode } from "./throwAnimation";
 import { createThrowPlayback, getThrowMode } from "@/components/game/throwPlayback";
 import { applyIdleStance } from "./idleStance";
+import { applyPutting } from "./puttingAnimation";
 import { createGripHand } from "./gripHand";
 import type { Hole, Point } from "@/lib/game/holes";
 import { getLowStance as getStraddle } from "@/lib/game/lowBranches";
@@ -83,9 +84,12 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
         };
         const straddle = hole && motion.settings ? getStraddle(hole, lie, { ...motion.settings, aim: motion.aim * 180 / Math.PI }) : null;
         if (t < 1.55 || (flying && straddle)) {
+          const customPutt = (motion.mode === "putt" || motion.mode === "long") && motion.settings?.style !== "forehand";
           grip = straddle
             ? applyStraddle(model, rig, straddle, lie, motion.settings, t, motion.mode === "putt" || motion.mode === "long" || motion.mode === "jump" || motion.mode === "step")
-            : rig.apply(motion.settings, motion.mode, t, motion.origin, motion.aim, motion.pathHeading);
+            : customPutt
+              ? applyPutting(model, rig.holdOut, motion.settings, t, motion.origin, motion.aim)
+              : rig.apply(motion.settings, motion.mode, t, motion.origin, motion.aim, motion.pathHeading);
           if (t >= 1) gripHand?.hide();
           rigged = true;
           model.heldDisc.visible = false;
@@ -126,6 +130,16 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
           const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(disc.quaternion);
           const direction = held.grip.clone().addScaledVector(normal, -held.grip.dot(normal)).normalize();
           disc.position.copy(held.hand).addScaledVector(direction, 0.345).addScaledVector(normal, 0.018);
+        } else if ((mode === "putt" || mode === "long") && state.settings?.style !== "forehand") {
+          const a = state.aim * Math.PI / 180;
+          const origin = new THREE.Vector3(
+            state.lie.x - Math.cos(a) * 0.45, 0,
+            -(state.lie.z + Math.sin(a) * 0.45),
+          );
+          const held = applyPutting(model, rig.holdOut, state.settings, null, origin, a);
+          const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(disc.quaternion);
+          const direction = held.grip.clone().addScaledVector(normal, -held.grip.dot(normal)).normalize();
+          disc.position.copy(held.hand).addScaledVector(direction, 0.29).addScaledVector(normal, 0.018);
         } else {
           applyIdleStance(model, rig, state, disc, mode, idleTime);
         }

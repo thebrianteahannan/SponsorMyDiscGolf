@@ -43,7 +43,7 @@ export function flightLabel(f: Flight) {
 
 export type ThrowStyle = "backhand" | "forehand";
 export type ThrowSettings = {
-  discId: string;
+  discId: string; needsDisc?: boolean;
   stability: Stability;
   /** Degrees; positive aims right. */
   aim: number;
@@ -59,7 +59,7 @@ export type ThrowSettings = {
   style: ThrowStyle;
   puttType?: "short" | "long" | "jump" | "step"; throwType?: "air" | "roller" | "skip";
   skillResult?: { make: boolean; miss: number; angle: number };
-  dye?: SpinDye; flightScale?: number; straddle?: StraddleChoice;
+  dye?: SpinDye; flightScale?: number; straddle?: StraddleChoice; puttingStance?: "stagger" | "straddle" | "turbo"; puttingRelease?: "push" | "spin";
 };
 
 /** Wind vector in m/s, pointing where the air is moving. */

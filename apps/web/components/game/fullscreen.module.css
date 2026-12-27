@@ -490,3 +490,7 @@
   margin: 0;
   text-align: left;
 }
+
+.root:has([data-exploring]) .message {
+  visibility: hidden;
+}

@@ -23,7 +23,7 @@ export function resetThrowSettings(
   };
   const remaining = distance(lie, basketOf(hole));
   // Short putts keep their existing automatic putting setup.
-  if (remaining <= 10) return solvePutt(hole, lie, base, wind);
+  if (remaining <= 10) return solvePutt(hole, lie, { ...base, style: "backhand" }, wind);
 
   // Compare each disc's normal flight without obstacles or assisted upshots.
   const openHole: Hole = {

@@ -267,6 +267,18 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       const putt = mode === "putt" || movingPutt;
       const poses = putt && !forehand ? PUTT : forehand ? FOREHAND : BACKHAND;
       const pose = sampleThrowPose(poses, t);
+      if (movingPutt && settings) {
+        const weight = smooth(t / 0.2) * (1 - smooth((t - 1.4) / 0.15));
+        const load = smooth(t / 0.65) * (1 - smooth((t - 0.72) / 0.28));
+        if (settings.puttingRelease === "spin") {
+          pose.yaw += 0.65 * load * weight;
+          pose.right = [pose.right[0] - 0.30 * load * weight, pose.right[1] - 0.08 * load * weight, pose.right[2] + 0.12 * load * weight];
+        }
+        if (settings.puttingStance === "turbo") {
+          pose.right = [pose.right[0], pose.right[1] + (-0.22 * load + 0.10 * smooth((t - 0.72) / 0.28)) * weight, pose.right[2]];
+        }
+        if (settings.puttingStance === "straddle") pose.yaw *= 1 - weight;
+      }
       const diagonal = diagonalRun(settings, mode);
       const distance = movingPutt ? (mode === "jump" ? 1.1 : 0.65) : putt ? 0 : (forehand ? 1.05 : diagonal ? 1.8 : 1.35) * (mode === "approach" ? 0.65 : 1);
       const forward = new THREE.Vector3(Math.sin(aim), 0, -Math.cos(aim));
@@ -415,6 +427,11 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         if (mode === "jump") {
           step.forward = distance * progress + (i === 0 ? 0.1 : -0.1) * progress;
           step.lift = jumpHeight;
+        }
+        if (movingPutt && settings?.puttingStance === "straddle") {
+          const planted = 1 - progress;
+          step.side = mix(step.side, (i === 0 ? -0.36 : 0.36), planted);
+          step.forward = mix(step.forward, 0, planted);
         }
         const side = diagonal
           ? diagonalSide(step.forward) + step.side * width - endSide * clamp(step.forward / distance, 0, 1)

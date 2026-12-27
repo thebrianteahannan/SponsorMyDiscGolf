@@ -39,6 +39,8 @@ export function parseAceReplay(value: unknown): AceReplay | null {
       style: s.style,
       ...(s.puttType === "short" || s.puttType === "long" || s.puttType === "jump" || s.puttType === "step" ? { puttType: s.puttType } : {}),
       ...(s.throwType === "air" || s.throwType === "roller" || s.throwType === "skip" ? { throwType: s.throwType } : {}),
+      ...(s.puttingStance === "stagger" || s.puttingStance === "straddle" || s.puttingStance === "turbo" ? { puttingStance: s.puttingStance } : {}),
+      ...(s.puttingRelease === "push" || s.puttingRelease === "spin" ? { puttingRelease: s.puttingRelease } : {}),
       ...(parseSpinDye(s.dye) ? { dye: parseSpinDye(s.dye)! } : {}),
       ...(parseSkillResult(s.skillResult) ? { skillResult: parseSkillResult(s.skillResult)! } : {}),
       ...(finite(s.flightScale) && (s.flightScale as number) > 0 && (s.flightScale as number) <= 10 ? { flightScale: s.flightScale as number } : {}),

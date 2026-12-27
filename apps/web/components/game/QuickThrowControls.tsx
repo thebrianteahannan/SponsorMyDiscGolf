@@ -5,6 +5,7 @@ import { DISCS, flightFor, flightLabel, type ThrowSettings } from "@/lib/game/ph
 import { powerPercent } from "@/lib/game/flightScale";
 import { clamp, type Hole, type Point } from "@/lib/game/holes";
 import StraddleControls from "./StraddleControls";
+import PuttingStyleControls from "./PuttingStyleControls";
 import { formatFeet, useDistanceUnit } from "@/lib/game/units";
 
 export default function QuickThrowControls({
@@ -57,15 +58,16 @@ export default function QuickThrowControls({
         onClick={(e) => e.currentTarget.dispatchEvent(new CustomEvent("smdg:open-disc-bag", { bubbles: true }))}
         className="mb-2 flex w-full cursor-pointer items-center gap-2 border-b border-line pb-2 text-left text-xs hover:text-neon focus-visible:outline-2 focus-visible:outline-neon"
       >
-        <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border-2 border-black/20" style={{ backgroundColor: settings.dye?.base ?? disc.color }} />
+        <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border-2 border-black/20" style={{ backgroundColor: settings.needsDisc ? "transparent" : settings.dye?.base ?? disc.color }} />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold leading-tight">{disc.type}</span>
-          <span className="block text-[11px] leading-tight text-muted">
+          <span className="block text-sm font-semibold leading-tight">{settings.needsDisc ? "No disc selected" : disc.type}</span>
+          {settings.needsDisc ? <span className="block text-[11px] leading-tight text-muted">Choose a disc</span> : <span className="block text-[11px] leading-tight text-muted">
             <span className="capitalize">{settings.stability}</span> · {flightLabel(flightFor(disc, settings.stability))}
-          </span>
+          </span>}
         </span>
         <span aria-hidden="true" className="text-muted">›</span>
       </button>
+      <PuttingStyleControls hole={hole} lie={lie} settings={settings} onChange={onChange} />
       <div className="flex items-center justify-between gap-2">
         <div className="text-xs">
           <div className="whitespace-nowrap text-muted">Launch angle</div>

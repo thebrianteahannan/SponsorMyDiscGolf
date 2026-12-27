@@ -79,12 +79,12 @@ export default function ThrowControls({
             <button
               type="button"
               key={type}
-              aria-pressed={disc.type === type}
+              aria-pressed={!settings.needsDisc && disc.type === type}
               onClick={() => {
-                if (disc.type !== type) onChange({ discId: DISCS.find((d) => d.type === type)!.id });
+                if (settings.needsDisc || disc.type !== type) onChange({ discId: DISCS.find((d) => d.type === type)!.id });
               }}
               className={`flex-auto whitespace-nowrap rounded-md border px-2 py-2 text-xs font-semibold ${
-                disc.type === type ? "border-neon bg-neon/15 text-neon" : "border-line text-muted hover:text-ink"
+                !settings.needsDisc && disc.type === type ? "border-neon bg-neon/15 text-neon" : "border-line text-muted hover:text-ink"
               }`}
             >
               {type}
@@ -96,10 +96,10 @@ export default function ThrowControls({
             <button
               type="button"
               key={d.id}
-              aria-pressed={d.id === disc.id}
+              aria-pressed={!settings.needsDisc && d.id === disc.id}
               onClick={() => onChange({ discId: d.id })}
               className={`rounded-lg border p-2 text-left text-sm ${
-                d.id === disc.id ? "border-neon bg-neon/10" : "border-line hover:border-muted"
+                !settings.needsDisc && d.id === disc.id ? "border-neon bg-neon/10" : "border-line hover:border-muted"
               }`}
             >
               <span className="flex items-center gap-2">
@@ -176,12 +176,12 @@ export default function ThrowControls({
                     launch: 8,
                     hyzer: -5,
                     velocity: Math.round(clamp(12 + remaining * 0.65, 15, 50)),
-                    ...(disc.type === "Putter" || disc.type === "Approach" || disc.type === "Midrange" ? {} : { discId: "approach" }),
+                    ...(settings.needsDisc || disc.type === "Putter" || disc.type === "Approach" || disc.type === "Midrange" ? {} : { discId: "approach" }),
                   } : option.value ? {
                     puttType: option.value,
                     throwType: undefined,
                     style: "backhand",
-                    ...(disc.type === "Putter" || disc.type === "Approach" ? {} : { discId: "putter" }),
+                    ...(settings.needsDisc || disc.type === "Putter" || disc.type === "Approach" ? {} : { discId: "putter" }),
                   } : { puttType: undefined })}
                   className={`rounded-md border px-2 py-2 text-xs font-semibold ${option.value ? "" : "col-span-2"} ${
                     settings.puttType === option.value ? "border-neon bg-neon/15 text-neon" : "border-line text-muted hover:text-ink"

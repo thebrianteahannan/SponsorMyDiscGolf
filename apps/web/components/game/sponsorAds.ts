@@ -114,6 +114,7 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
       label: ad.business,
       url: sponsorUrl(ad.website),
       adId: ad.id,
+      sponsor: true,
     } satisfies SignInfo;
     group.add(holder);
     return holder;

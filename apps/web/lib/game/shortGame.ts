@@ -28,7 +28,7 @@ export type ThrowHandler = (() => void) & {
   throwType?: ThrowType;
   selectStyle?: (style: ThrowStyle) => void;
   selectType?: (type: ThrowType) => void;
-  discSettings?: Pick<ThrowSettings, "discId" | "stability"> & { color?: string };
+  discSettings?: Pick<ThrowSettings, "discId" | "stability" | "needsDisc"> & { color?: string };
   selectDisc?: (patch: Partial<Pick<ThrowSettings, "discId" | "stability">>) => void;
   skill?: PlayerSkill;
 };
@@ -67,7 +67,7 @@ export function throwHandler(
     putting,
     style: settings.style,
     skill,
-    discSettings: { discId: settings.discId, stability: settings.stability, color: settings.dye?.base },
+    discSettings: { discId: settings.discId, stability: settings.stability, color: settings.dye?.base, needsDisc: settings.needsDisc },
     selectDisc(patch: Partial<Pick<ThrowSettings, "discId" | "stability">>) {
       change(patch);
     },
@@ -104,7 +104,8 @@ export function throwHandler(
   return Object.assign(handler, {
     selected: settings.puttType,
     select(type: ShortGameType) {
-      change(shortGameSettings(hole, lie, settings, type));
+      const next = shortGameSettings(hole, lie, settings, type);
+      change(settings.needsDisc ? { ...next, discId: settings.discId, needsDisc: true } : next);
       setMessage(`${SHORT_GAME.find((o) => o.value === type)!.label} selected. Adjust the settings or throw.`);
     },
   });

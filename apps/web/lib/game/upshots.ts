@@ -145,13 +145,20 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
     }
   }
 
+  const arc = hole.canopy && settings.launch <= 3
+    ? Math.min(holed ? 0.45 + d * 0.025 : d <= 10 ? 0.25 + d * 0.04 : 1.0 + d * 0.045, Math.max(0.05, hole.canopy.height - 1.7))
+    : holed ? 0.45 + d * 0.025 : d <= 10 ? 0.25 + d * 0.04 : 1.0 + d * 0.045;
+  const isPutt = putting || (d <= 10 && settings.puttType !== "short" && suitable);
+  const adjustedArc = isPutt
+    ? arc * (settings.puttingStance === "turbo" ? 1.6 : 1) * (settings.puttingRelease === "spin" ? 0.65 : 1)
+    : arc;
   return {
     target,
     endHeight: holed ? 0.92 * BASKET_SCALE : 0.04,
-    duration: clamp(d / (putting ? 15 : 13), 0.9, 3.6),
+    duration: clamp(d / (putting ? 15 : 13), 0.9, 3.6) * (isPutt && settings.puttingRelease === "spin" ? 0.85 : 1),
     arc: hole.canopy && settings.launch <= 3
-      ? Math.min(holed ? 0.45 + d * 0.025 : d <= 10 ? 0.25 + d * 0.04 : 1.0 + d * 0.045, Math.max(0.05, hole.canopy.height - 1.7))
-      : holed ? 0.45 + d * 0.025 : d <= 10 ? 0.25 + d * 0.04 : 1.0 + d * 0.045,
+      ? Math.min(adjustedArc, Math.max(0.05, hole.canopy.height - 1.7))
+      : adjustedArc,
     make: holed,
   };
 }

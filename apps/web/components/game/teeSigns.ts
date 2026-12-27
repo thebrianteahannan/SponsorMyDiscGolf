@@ -64,7 +64,7 @@ export function createTeeSigns(scene: THREE.Object3D, hole: Hole) {
       holder.add(support);
     }
     const info: SignInfo = sponsor
-      ? { material, label: "Sponsor My Disc Golf", url: "/sponsors" }
+      ? { material, label: "Sponsor My Disc Golf", url: "/sponsors", sponsor: true }
       : { material, label: "Player information" };
     holder.userData.sign = info;
     group.add(holder);

@@ -59,13 +59,15 @@ export function createCanopyVisibility(
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 
   return {
-    update(camera: THREE.Camera, state: SceneState, focus: (Point & { y: number }) | null) {
+    update(camera: THREE.Camera, state: SceneState, focus: (Point & { y: number }) | null, exploring = false) {
       const overview = state.camera === "overview";
       const c: V = { x: camera.position.x, y: camera.position.y, z: -camera.position.z };
       const a = state.aim * Math.PI / 180;
       const sin = Math.sin(a), cos = Math.cos(a);
       const targets: V[] = [];
-      if (focus) {
+      if (exploring) {
+        // Keep the eye-level view natural, clearing only foliage directly around the camera.
+      } else if (focus) {
         targets.push(focus);
       } else {
         targets.push({ x: state.lie.x, y: 1 + terrainHeight(hole, state.lie), z: state.lie.z });
@@ -84,7 +86,7 @@ export function createCanopyVisibility(
       if (!overview) {
         camera.updateMatrixWorld();
         const anchor = focus ?? { x: state.lie.x, y: 1 + terrainHeight(hole, state.lie), z: state.lie.z };
-        const range = Math.hypot(anchor.x - c.x, anchor.y - c.y, anchor.z - c.z) + 2;
+        const range = exploring ? 1 : Math.hypot(anchor.x - c.x, anchor.y - c.y, anchor.z - c.z) + 2;
         for (const sx of [-0.85, -0.6, -0.35, 0, 0.35, 0.6, 0.85]) {
           for (const sy of [-0.5, -0.15, 0.2, 0.55]) {
             const direction = new THREE.Vector3(sx, sy, 0.5).unproject(camera).sub(camera.position).normalize();
@@ -103,7 +105,7 @@ export function createCanopyVisibility(
         let fade = blocked.get(entry.tree);
         if (fade === undefined) {
           fade = !overview && targets.some((target) => intersects(entry.tree, c, target, bases.get(entry.tree) ?? 0));
-          if (!fade && !overview && entry.mesh.name === "overhanging-canopy") {
+          if (!fade && !overview && !exploring && entry.mesh.name === "overhanging-canopy") {
             const anchor = focus ?? state.lie;
             const dx = entry.tree.x - anchor.x, dz = entry.tree.z - anchor.z;
             const forward = dx * sin + dz * cos;

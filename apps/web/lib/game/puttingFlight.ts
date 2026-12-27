@@ -28,14 +28,17 @@ export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings,
 
   if (sim.treeHits === 0 && d > 0.5) {
     const travel = Math.max(0, d - 0.32 * BASKET_SCALE);
-    const speed = clamp(settings.velocity * MPH, d > 10 ? 10 : 5, d > 10 ? 16 : 12);
+    const speed = clamp(settings.velocity * MPH, d > 10 ? 10 : 5, d > 10 ? 16 : 12)
+      * (settings.puttingRelease === "spin" ? 1.2 : 1);
     const duration = Math.max(0.3, travel / speed);
     const count = Math.max(2, Math.ceil(duration / dt));
     const under = getLowBranches(hole, lie, settings);
     const startY = under?.height ?? 1.5;
     const endY = 0.98 * BASKET_SCALE;
-    const arc = (d <= 10 ? 0.06 + d * 0.025 : 0.25 + d * 0.025)
-      + clamp(settings.launch, -10, 30) * 0.005;
+    const arc = ((d <= 10 ? 0.06 + d * 0.025 : 0.25 + d * 0.025)
+      + clamp(settings.launch, -10, 30) * 0.005)
+      * (settings.puttingStance === "turbo" ? 1.6 : 1)
+      * (settings.puttingRelease === "spin" ? 0.65 : 1);
     frames = [];
     for (let i = 0; i <= count; i++) {
       const u = i / count;

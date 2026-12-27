@@ -6,6 +6,7 @@ export type SignInfo = {
   label: string;
   url?: string;
   adId?: string;
+  sponsor?: boolean;
 };
 
 export function sponsorUrl(website: string) {
@@ -164,7 +165,7 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
     shownMap = null;
     link.dataset.ready = "";
     touch = isTouch;
-    close.hidden = !isTouch;
+    close.hidden = !isTouch && !found.sign.sponsor;
     refresh();
 
     const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -252,12 +253,6 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
     overlay.style.top = `${canvas.offsetTop + top}px`;
   }
 
-  function open(sign: SignInfo) {
-    if (!sign.url) return;
-    window.open(sign.url, "_blank", "noopener,noreferrer");
-    if (sign.adId) trackAds("click", [sign.adId]);
-  }
-
   function move(e: PointerEvent) {
     if (e.pointerType === "touch") return;
     if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 8) {
@@ -274,12 +269,19 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
       return;
     }
     if (touch && active) return;
+    if (active?.sponsor) {
+      if (e.target === canvas && !blocked(e) && pick(e)?.sign.sponsor) canvas.style.cursor = "zoom-in";
+      return;
+    }
     if (e.target !== canvas || blocked(e)) {
       hide();
       return;
     }
     const found = pick(e);
-    if (found) {
+    if (found?.sign.sponsor) {
+      hide();
+      canvas.style.cursor = "zoom-in";
+    } else if (found) {
       show(found, e);
       canvas.style.cursor = found.sign.url ? "pointer" : "zoom-in";
     } else if (active) {
@@ -304,6 +306,8 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
     if (e.pointerType === "touch") {
       hide();
       if (found) e.stopImmediatePropagation();
+    } else if (active?.sponsor && found?.sign !== active) {
+      hide();
     }
     pressed = { x: e.clientX, y: e.clientY, sign: found?.sign ?? null, holder: found?.holder ?? null, moved: false };
   }
@@ -316,8 +320,9 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
     if (e.pointerType === "touch") {
       show({ holder: start.holder, sign: start.sign }, e, true);
-    } else {
-      open(start.sign);
+    } else if (start.sign.sponsor) {
+      if (active === start.sign) hide();
+      else show({ holder: start.holder, sign: start.sign }, e);
     }
   }
 
@@ -326,7 +331,7 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
   }
 
   function leave(e: PointerEvent) {
-    if (e.pointerType === "touch" || touch) return;
+    if (e.pointerType === "touch" || touch || active?.sponsor) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(hide, 150);
   }

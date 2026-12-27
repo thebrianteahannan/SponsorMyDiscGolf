@@ -16,7 +16,7 @@ export type Straddle = {
   kneelingOnly?: boolean;
 };
 
-export function getStraddle(hole: Hole, lie: Point, settings?: Pick<ThrowSettings, "aim" | "straddle">): Straddle | null {
+export function getStraddle(hole: Hole, lie: Point, settings?: Pick<ThrowSettings, "aim" | "straddle">, includeOptional = false): Straddle | null {
   if (!settings || hole.trees.length === 0) return null;
   const basket = basketOf(hole);
   if (Math.hypot(basket.x - lie.x, basket.z - lie.z) <= 5 * FT) return null;
@@ -47,7 +47,9 @@ export function getStraddle(hole: Hole, lie: Point, settings?: Pick<ThrowSetting
     const d = Math.hypot(dx, dz);
     const overlaps = d < r + 0.65;
     const under = shape.canopyY - shape.canopyH < 1.9 && d < shape.canopyR + 0.2;
-    const blocks = p.z >= -0.1 && p.z <= (under ? Math.max(r + 1.4, shape.canopyR + 0.2) : r + 1.4) && Math.abs(p.x) < r + 0.35;
+    const reach = under ? Math.max(r + 1.4, shape.canopyR + 0.2) : r + 1.4;
+    const optionalReach = includeOptional || selected ? Math.max(reach, r + 3) : reach;
+    const blocks = p.z >= -0.1 && p.z <= optionalReach && Math.abs(p.x) < r + 0.35;
     if ((overlaps || blocks) && d - r < closest) {
       tree = t;
       radius = r;

@@ -111,6 +111,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
   let touchOpened = false;
   let pinnedAnchor: { left: number; right: number; top: number; bottom: number; panel: boolean } | null = null;
   let mobileLayout: string | null = null;
+  let returnToThrow = false;
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
@@ -124,12 +125,18 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     pinnedAnchor = null;
     close.hidden = true;
     mobileLayout = null;
+    returnToThrow = false;
+    if (title.firstChild) title.firstChild.textContent = "Your disc bag";
   }
 
   function choose(patch: { discId?: string; stability?: Stability }) {
     if (unavailable()) return;
     handler?.selectDisc?.(patch);
-    if (pinnedAnchor && patch.discId) hide();
+    if ((pinnedAnchor || touchOpened) && patch.discId) {
+      const reopen = returnToThrow;
+      hide();
+      if (reopen) window.setTimeout(() => parent.dispatchEvent(new CustomEvent("smdg:show-throw-menu")), 0);
+    }
   }
 
   const stabilities = (["understable", "stock", "overstable"] as Stability[]).map((stability) => {
@@ -230,7 +237,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     const stability = current?.stability ?? "stock";
     const skill = handler?.skill;
     const throwStyle = handler?.style ?? "backhand";
-    const key = `${getDistanceUnit()}|${current?.discId}|${stability}|${skill?.id}|${skill?.name}|${skill?.maxDrive}|${throwStyle}`;
+    const key = `${getDistanceUnit()}|${current?.needsDisc}|${current?.discId}|${stability}|${skill?.id}|${skill?.name}|${skill?.maxDrive}|${throwStyle}`;
     if (key !== lastKey) {
       lastKey = key;
       const style = (active: boolean) =>
@@ -248,7 +255,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
       estimate.textContent = skill ? `Estimated air distance · ${skill.name}` : "";
       estimate.hidden = !skill;
       for (const item of choices) {
-        const active = item.disc.id === current?.discId;
+        const active = !current?.needsDisc && item.disc.id === current?.discId;
         item.button.className = `${style(active)} flex items-center gap-2 text-left`;
         item.button.setAttribute("aria-pressed", String(active));
         item.flight.textContent = flightLabel(flightFor(item.disc, stability));
@@ -311,45 +318,11 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     render();
   }
 
-  function laterHide() {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(hide, 250);
-  }
-
-  function move(e: PointerEvent) {
-    if (e.pointerType === "touch" || touchOpened || pinnedAnchor) return;
-    if (unavailable()) {
-      hide();
-      return;
-    }
-    if (menu.contains(e.target as Node) || overBag(e)) {
-      show();
-      return;
-    }
-    if (visible) {
-      const rect = canvas.getBoundingClientRect();
-      const b = bounds();
-      const r = menu.getBoundingClientRect();
-      const x = e.clientX - rect.left, y = e.clientY - rect.top;
-      // Keep the menu open while moving across the gap between the bag and menu.
-      const left = Math.min(b.left, r.left - rect.left);
-      const right = Math.max(b.right, r.right - rect.left);
-      const top = Math.min(b.top, r.top - rect.top);
-      const bottom = Math.max(b.bottom, r.bottom - rect.top);
-      if (x >= left && x <= right && y >= top && y <= bottom) {
-        window.clearTimeout(timer);
-        return;
-      }
-      laterHide();
-    }
-  }
-
   function down(e: PointerEvent) {
     if (menu.contains(e.target as Node)) return;
     if (overBag(e)) {
       e.stopImmediatePropagation();
-      touchStart = e.pointerType === "touch" ? { x: e.clientX, y: e.clientY } : null;
-      if (e.pointerType !== "touch") show();
+      touchStart = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
       return;
     }
     touchStart = null;
@@ -357,7 +330,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
   }
 
   function up(e: PointerEvent) {
-    if (e.pointerType !== "touch" || !touchStart) return;
+    if (!touchStart) return;
     const moved = Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y);
     touchStart = null;
     if (moved < 8 && overBag(e)) {
@@ -366,20 +339,18 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
       timer = window.setTimeout(() => {
         if (!unavailable()) {
           touchOpened = true;
+          close.hidden = false;
           show();
         }
       }, 10);
     }
   }
 
-  function leave(e: PointerEvent) {
-    if (e.pointerType !== "touch" && !touchOpened && !pinnedAnchor) laterHide();
-  }
-
   function open(e: Event) {
     if (unavailable() || !(e.target instanceof Element)) return;
     const panel = e.target.closest('[aria-label="Launch angle and power"]');
     const source = panel ?? e.target.closest("[data-disc-choices]") ?? e.target;
+    returnToThrow = Boolean(e.target.closest("[data-disc-choices]"));
     const rect = canvas.getBoundingClientRect();
     const s = source.getBoundingClientRect();
     pinnedAnchor = {
@@ -389,27 +360,27 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
       bottom: s.bottom - rect.top,
       panel: Boolean(panel),
     };
+    if (title.firstChild) title.firstChild.textContent = handler?.discSettings?.needsDisc ? "Choose your disc" : "Your disc bag";
     close.hidden = false;
     mobileLayout = null;
     show();
   }
 
   function outside(e: PointerEvent) {
-    if (pinnedAnchor && !parent.contains(e.target as Node)) hide();
+    if (visible && !parent.contains(e.target as Node)) hide();
   }
 
   function key(e: KeyboardEvent) {
-    if (pinnedAnchor && e.key === "Escape") hide();
+    if (visible && e.key === "Escape") hide();
   }
 
   parent.addEventListener("smdg:open-disc-bag", open);
+  parent.addEventListener("smdg:show-throw-menu", hide);
   document.addEventListener("pointerdown", outside);
   window.addEventListener("keydown", key);
 
-  parent.addEventListener("pointermove", move);
   parent.addEventListener("pointerdown", down, true);
   parent.addEventListener("pointerup", up, true);
-  parent.addEventListener("pointerleave", leave);
 
   return {
     active: () => visible,
@@ -422,11 +393,10 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     dispose() {
       hide();
       teeSigns.dispose();
-      parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up, true);
-      parent.removeEventListener("pointerleave", leave);
       parent.removeEventListener("smdg:open-disc-bag", open);
+      parent.removeEventListener("smdg:show-throw-menu", hide);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("keydown", key);
       menu.remove();

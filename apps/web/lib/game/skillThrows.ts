@@ -179,6 +179,13 @@ export function executeSkillThrow(
     const angle = heading + side * (Math.PI / 2) + (rand() - 0.5) * 1.2;
     const actual: ThrowSettings = { ...settings, skillResult: { make, miss, angle } };
     const result = limitThrow(hole, start, actual, wind, skill);
+    if (mistake && result.sim.outcome !== "holed") {
+      result.sim = { ...result.sim, misfire: {
+        rating: skill.rating,
+        chance: (1 - chance) * mistakeChance(hole, start, settings, wind, skill),
+        reason: "Your short game went off line.",
+      } };
+    }
     if (reasonablePutt && !make) {
       const close = closePuttMiss(hole, start, settings, result.sim, intended.sim, side, rand);
       if (close.basketHit) return { ...result, sim: close };
@@ -234,7 +241,11 @@ export function executeSkillThrow(
 
   const result = limitThrow(hole, start, actual, wind, skill);
   if (text && result.sim.outcome !== "holed") {
-    result.sim = { ...result.sim, message: `${text} ${result.sim.message}` };
+    result.sim = {
+      ...result.sim,
+      message: `${text} ${result.sim.message}`,
+      misfire: { rating: skill.rating, chance: baseMistake + (1 - baseMistake) * 0.55 * loss, reason: text },
+    };
   }
   return result;
 }

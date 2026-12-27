@@ -14,6 +14,7 @@ import { createPreviewAnchor } from "./previewAnchor";
 import { createCanopyVisibility } from "./canopyVisibility";
 import { createTombstoneCelebration } from "./tombstoneCelebration";
 import { createBasketHitEffect } from "./basketHitEffect";
+import { createMisfireEffect } from "./misfireEffect";
 import { addTeeAndMarkers } from "./teeAndMarkers";
 import { createCameraTilt } from "./cameraTilt";
 import { createSceneTrees } from "./sceneTrees";
@@ -262,6 +263,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   const celebration = createTombstoneCelebration(scene, canvas, disc, hole);
   const basketHitEffect = createBasketHitEffect(canvas);
+  const misfireEffect = createMisfireEffect(canvas);
   const cameraTilt = createCameraTilt(canvas, hole, camera);
   function placeDisc(f: Frame) {
     disc.position.copy(vec(f.x, f.tombstone ? f.y : Math.max(terrainHeight(hole, f) + 0.08, f.y), f.z));
@@ -274,6 +276,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     animation = null;
     celebration.stop();
     basketHitEffect.start(current.sim);
+    misfireEffect.finish(current.sim);
     avatar.playback.finish();
     const frames = current.sim.frames;
     placeDisc(frames[frames.length - 1]);
@@ -406,6 +409,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     if (!animation) anchorPreview(state.aim);
     canopyVisibility.update(camera, state, focus, cameraTilt.exploring());
     basketHitEffect.update(delta, camera, animation);
+    misfireEffect.update(delta, animation, celebration.active());
     renderer.render(scene, camera);
     frameId = requestAnimationFrame(tick);
   }
@@ -435,6 +439,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       if (end) placeOnTerrain(landing, hole, end, 0.07);
     },
     play(sim, _color, done) {
+      misfireEffect.reset();
       cameraTilt.exitExplore();
       if (state.settings) discModel.setDisc(state.settings);
       previewLine.visible = false;
@@ -457,6 +462,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       puttingCircles.dispose();
       celebration.dispose();
       basketHitEffect.dispose();
+      misfireEffect.dispose();
       cameraTilt.dispose();
       animation = null;
       cancelAnimationFrame(frameId);

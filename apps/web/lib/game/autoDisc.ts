@@ -15,6 +15,7 @@ export function resetThrowSettings(
     nose: 2,
     velocity: 75 * 0.75,
     spin: 75,
+    linedUp: false,
     puttType: undefined,
     throwType: undefined,
     skillResult: undefined,

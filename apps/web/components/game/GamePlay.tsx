@@ -11,9 +11,9 @@ import dynamic from "next/dynamic";
 import { aceDisc, type AceReplay as AceReplayData } from "@/lib/game/aces";
 import { saveAce } from "@/lib/game/acesClient";
 const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
-import { throwHandler } from "@/lib/game/shortGame"; import { isPutting } from "@/lib/game/puttingFlight";
+import { throwHandler } from "@/lib/game/shortGame"; import { updateThrowSettings, withLineUp } from "@/lib/game/lineUp"; import { isPutting } from "@/lib/game/puttingFlight";
 import { limitThrow } from "@/lib/game/skillThrows"; import { resetThrowSettings } from "@/lib/game/autoDisc"; import useAutoDisc from "./useAutoDisc";
-import useGimme from "./useGimme"; import { convertDistanceText, formatDistance, useDistanceUnit } from "@/lib/game/units";
+import useGimme from "./useGimme"; import SignupReminder from "./SignupReminder"; import { convertDistanceText, formatDistance, useDistanceUnit } from "@/lib/game/units";
 import WaterChoice, { WATER_MESSAGE, waterDecision, type WaterDecision } from "./WaterChoice";
 import { PlayerSkillsContext, SkillReward, usePlayerSkills } from "./PlayerSkills";
 import { getCurrentUser } from "@/lib/storage";
@@ -209,7 +209,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   }, [hole, round.strokes, awardCoins, skills.skill]);
 
   function throwDisc() {
-    if (flyingRef.current || round.finished || round.water || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage("Choose a disc before throwing."); return; }
+    if (flyingRef.current || round.finished || round.water || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage("Choose a disc before throwing."); return; } if (!settings.linedUp && !sceneError) { setMessage("Line up your throw before throwing."); return; }
     flyingRef.current = true;
     setFlying(true);
     setMessage("Disc in flight…");
@@ -241,7 +241,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
 
   useGimme({ hole, lie: round.lie, strokes: round.strokes, finished: round.finished || Boolean(round.water), flying, settings, sceneRef, flyingRef, setSettings, setFlying, setMessage, complete });
   useEffect(() => {
-    sceneRef.current?.onThrow(round.finished || round.water ? null : throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text), skills.skill));
+    sceneRef.current?.onThrow(round.finished || round.water ? null : withLineUp(throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text), skills.skill), { hole, lie: round.lie, settings, wind: round.wind, skill: skills.skill, change, setMessage: (text) => setMessage(text), showPreview: () => { if (previewMode === "off") setPreviewMode("full"); } }));
   });
 
   function restart() {
@@ -255,11 +255,11 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   }
 
   function change(patch: Partial<ThrowSettings>) {
-    if (!flyingRef.current && settings.needsDisc && patch.discId !== undefined && !patch.needsDisc) setMessage("Aim and set up your drive."); if (!flyingRef.current) setSettings((s) => ({ ...s, ...patch, ...(patch.discId !== undefined ? { needsDisc: patch.needsDisc ?? false } : {}) }));
+    if (!flyingRef.current && settings.needsDisc && patch.discId !== undefined && !patch.needsDisc) setMessage("Line up your throw manually or get a recommended line."); if (!flyingRef.current) setSettings((s) => updateThrowSettings(s, patch));
   }
 
   function lineUpPutt() {
-    setSettings(solvePutt(hole, round.lie, settings, round.wind));
+    setSettings({ ...solvePutt(hole, round.lie, settings, round.wind), linedUp: !settings.needsDisc });
     setMessage("Putt lined up. Adjust the settings or throw.");
   }
 
@@ -302,7 +302,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         }
       }
     }
-    setSettings(bestSettings);
+    setSettings({ ...bestSettings, linedUp: !settings.needsDisc });
     setMessage("Suggested throw selected. Adjust any setting or throw.");
   }
 
@@ -373,7 +373,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           ) : null}
 
           {!flying && !round.finished && !round.water && !showReplay ? <QuickThrowControls hole={hole} lie={round.lie} settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
-          <WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
+          <SignupReminder paused={flying || round.finished || Boolean(round.water) || showReplay} /><WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
             <div data-game="result" className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
               <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>
               <p className="mt-1">
@@ -404,7 +404,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             <button
               type="button"
               onClick={throwDisc}
-              disabled={round.finished || settings.needsDisc}
+              disabled={round.finished || settings.needsDisc || (!settings.linedUp && !sceneError)}
               className="rounded-full bg-neon px-7 py-2.5 font-sport text-lg font-bold uppercase tracking-wider text-desk disabled:opacity-40"
             >
               {putting ? "Putt" : "Throw disc"}

@@ -43,7 +43,7 @@ export function flightLabel(f: Flight) {
 
 export type ThrowStyle = "backhand" | "forehand";
 export type ThrowSettings = {
-  discId: string; needsDisc?: boolean;
+  discId: string; needsDisc?: boolean; linedUp?: boolean;
   stability: Stability;
   /** Degrees; positive aims right. */
   aim: number;
@@ -76,7 +76,7 @@ export type Simulation = {
   treeHits: number;
   carried: number;
   message: string;
-  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit;
+  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit; misfire?: { rating: number; chance: number; reason: string };
 };
 
 const RAD = Math.PI / 180;

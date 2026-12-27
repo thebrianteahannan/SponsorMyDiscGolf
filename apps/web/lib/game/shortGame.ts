@@ -31,6 +31,8 @@ export type ThrowHandler = (() => void) & {
   discSettings?: Pick<ThrowSettings, "discId" | "stability" | "needsDisc"> & { color?: string };
   selectDisc?: (patch: Partial<Pick<ThrowSettings, "discId" | "stability">>) => void;
   skill?: PlayerSkill;
+  linedUp?: boolean;
+  lineUp?: (mode: "manual" | "recommended") => void;
 };
 
 export function shortGameSettings(hole: Hole, lie: Point, settings: ThrowSettings, type: ShortGameType): ThrowSettings {

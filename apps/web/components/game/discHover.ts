@@ -96,7 +96,28 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   menuThrow.setAttribute("aria-label", "Throw disc");
   menuThrow.className = "col-span-6 cursor-pointer rounded-lg bg-neon px-3 py-1.5 text-sm font-bold uppercase tracking-wider text-desk hover:brightness-110 focus-visible:outline-2 focus-visible:outline-neon";
   menuThrow.addEventListener("click", () => click());
+  const lineUpButtons = ([
+    { mode: "manual", label: "Line up manually" },
+    { mode: "recommended", label: "Recommend a line" },
+  ] as const).map(({ mode, label }) => {
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.textContent = label;
+    choice.className = "col-span-6 cursor-pointer rounded-lg border border-neon bg-neon/15 px-1 py-2 text-xs font-semibold text-neon hover:bg-neon hover:text-desk focus-visible:outline-2 focus-visible:outline-neon disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-neon/15 disabled:hover:text-neon";
+    choice.addEventListener("click", () => {
+      if (unavailable() || handler?.discSettings?.needsDisc || !handler?.lineUp) return;
+      handler.lineUp(mode);
+      hide();
+      lastActivity = Date.now();
+    });
+    menu.appendChild(choice);
+    return choice;
+  });
   menu.appendChild(menuThrow);
+
+  function needsLineUp() {
+    return Boolean(handler?.lineUp && !handler.linedUp);
+  }
 
   function showChoices() {
     return Boolean(handler?.select || handler?.selectType);
@@ -180,6 +201,12 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     const height = canvas.clientHeight;
     if (!anchor) anchor = { x: b.x, y: b.top - 10 };
     const needsDisc = Boolean(handler?.discSettings?.needsDisc);
+    const choosingLine = needsLineUp();
+    menuThrow.hidden = choosingLine;
+    for (const choice of lineUpButtons) {
+      choice.hidden = !choosingLine;
+      choice.disabled = needsDisc;
+    }
     const label = needsDisc ? "Select a disc" : handler?.putting ? "Putt" : "Throw";
     for (const control of [button, menuThrow]) {
       control.disabled = needsDisc;
@@ -303,7 +330,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   }
 
   function click() {
-    if (unavailable() || handler?.discSettings?.needsDisc) return;
+    if (unavailable() || handler?.discSettings?.needsDisc || needsLineUp()) return;
     hide();
     handler?.();
   }

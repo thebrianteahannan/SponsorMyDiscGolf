@@ -82,13 +82,13 @@ export default function ProfileDashboard() {
   return (
     <div>
       {verification === "approved" ? <ProfileSectionNav /> : null}
-      <ProfileAvatar key={`avatar-${user.id}`} />
-      <ProfileAces key={`aces-${user.id}`} userId={user.id} />
       <MessageInbox inquiries={inquiries} userId={user.id} />
-      <AccountSecurity key={`security-${user.id}`} />
       {verification && verification !== "frozen" && verification !== "removed" && verification !== "error" ? (
         <ProfileForm key={user.id} existing={user.profile} />
       ) : null}
+      <ProfileAvatar key={`avatar-${user.id}`} />
+      <ProfileAces key={`aces-${user.id}`} userId={user.id} />
+      <AccountSecurity key={`security-${user.id}`} />
       {verification === "approved" ? (
         <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
           <p className="mb-4 text-sm text-muted">Changes to your tournament plan save automatically.</p>

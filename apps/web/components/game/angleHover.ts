@@ -5,6 +5,7 @@ import { attachDiscHover } from "./discHover";
 import { attachDiscBag } from "./discBag";
 import { attachDiscAngleDrag } from "./discAngleDrag";
 import { attachSignHover } from "./signHover";
+import { createContextualView } from "./contextualView";
 import type { Hole } from "@/lib/game/holes";
 
 type Options = {
@@ -34,7 +35,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     blocked: (e) => {
       if (discHover.overDisc(e)) return true;
       const bag = scene.getObjectByName("disc-bag");
-      if (!bag) return false;
+      if (!bag || !bag.visible) return false;
       const rect = canvas.getBoundingClientRect();
       signRaycaster.setFromCamera(new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -121,8 +122,10 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     return best <= tolerance && resultDistance >= 10 ? result : null;
   }
 
+  const contextualView = createContextualView({ scene, canvas, camera, disc, previewLine, hole, getState });
   function render() {
     discHover.render();
+    contextualView.render();
     discAngleDrag?.render();
     discBag.render();
     signHover.render();
@@ -279,6 +282,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     render,
     dispose() {
       hide();
+      contextualView.dispose();
       discAngleDrag?.dispose();
       discHover.dispose();
       discBag.dispose();

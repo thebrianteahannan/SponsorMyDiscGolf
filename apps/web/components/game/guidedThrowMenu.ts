@@ -4,7 +4,7 @@ import type { ThrowGuide } from "@/lib/game/lineUp";
 import { recommendationTitle, type DiscRecommendation } from "@/lib/game/recommendDisc";
 import { SHORT_GAME, THROW_TYPES, type ThrowHandler, type ThrowType } from "@/lib/game/shortGame";
 import { formatDistance, getDistanceUnit } from "@/lib/game/units";
-import { renderAngleReminder } from "./angleReminder";
+import { renderAngleReminder } from "./angleReminder"; import { createQuickThrow } from "./quickThrow";
 
 type Step = "disc" | "type" | "putt" | "line" | "angles" | "ready";
 
@@ -61,10 +61,11 @@ export function createGuidedThrowMenu({
     render();
   }
 
+  const quick = createQuickThrow(close, throwDisc);
   function sync(next: ThrowHandler | null) {
     handler = next;
     const guide = next?.guide;
-    if (!guide) return;
+    if (!guide) { quick.sync(next); return; }
     const s = guide.settings;
     if (!previous || previous.lie !== guide.lie || previous.wind !== guide.wind) {
       newTurn = previous !== null;
@@ -107,6 +108,7 @@ export function createGuidedThrowMenu({
       }
       if (step !== "ready" && step !== "angles") throwPromptAt = 0;
     }
+    if (quick.sync(next)) { step = "ready"; throwPromptAt = 0; }
     previous = guide;
   }
 
@@ -238,6 +240,7 @@ export function createGuidedThrowMenu({
         render();
         open();
       }, { primary: true });
+      quick.add(root, unavailable);
       button("Choose a different disc", () => {
         puttingFlow = false;
         otherDisc = true;
@@ -272,6 +275,7 @@ export function createGuidedThrowMenu({
         if (details.isConnected) reasonExpanded = details.open;
       });
       root.appendChild(details);
+      quick.add(root, unavailable);
       if (g.remaining <= 10 && otherDisc) {
         button("Back to putting styles", () => {
           otherDisc = false;
@@ -405,6 +409,7 @@ export function createGuidedThrowMenu({
       button("Change line", () => setStep("line"));
     }
 
+    if (step === "type" || step === "putt" || step === "line") quick.add(root, unavailable);
     const back = button("Back", () => {
       if (step === "type") {
         recommendation = null;

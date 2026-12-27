@@ -407,7 +407,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           </div>
 
           {!flying && !round.finished && !sceneError ? (
-            <div data-game="hint" className="pointer-events-none absolute bottom-16 left-[214px] max-w-[calc(100%-226px)] max-sm:left-[190px] max-sm:max-w-[calc(100%-198px)] rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
+            <div data-game="hint" className="pointer-events-none absolute top-16 left-[214px] max-w-[calc(100%-226px)] max-sm:top-auto max-sm:bottom-28 max-sm:left-2 max-sm:max-w-[calc(100%-16px)] rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
               Drag the trajectory line left or right to aim, up or down to change launch angle · Hover {unit === "m" ? "3–4.5 m" : "10–15 ft"} along it to adjust hyzer or anhyzer
             </div>
           ) : null}

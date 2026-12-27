@@ -90,6 +90,20 @@ export default function GamePopups({
                       if ((e.target as HTMLElement).closest("button, a")) setOpen(null);
                     }}>{menu.items}</div>
                     {fullscreen ? <div className={styles.actions}>{actions}</div> : null}
+                    <button
+                      type="button"
+                      className="cursor-pointer rounded-lg border border-line px-3 py-2 text-left text-sm font-semibold text-ink hover:border-neon"
+                      onClick={() => {
+                        const scene = root.current?.querySelector<HTMLElement>('[data-game="scene"]');
+                        if (!scene) return;
+                        const show = !scene.hasAttribute("data-show-signs");
+                        scene.toggleAttribute("data-show-signs", show);
+                        scene.dispatchEvent(new CustomEvent("smdg:toggle-signs", { detail: show }));
+                        setOpen(null);
+                      }}
+                    >
+                      {root.current?.querySelector('[data-game="scene"]')?.hasAttribute("data-show-signs") ? "Hide tee signs and disc bag" : "Show tee signs and disc bag"}
+                    </button>
                     {fullscreen ? ads : null}
                   </>
                 )}

@@ -1,0 +1,130 @@
+import * as THREE from "three";
+import { basketOf, distance, type Hole } from "@/lib/game/holes";
+import type { SceneState } from "./gameScene";
+
+export function createContextualView({ scene, canvas, camera, disc, previewLine, hole, getState }: {
+  scene: THREE.Scene;
+  canvas: HTMLCanvasElement;
+  camera: THREE.PerspectiveCamera;
+  disc: THREE.Object3D;
+  previewLine: THREE.Line;
+  hole: Hole;
+  getState: () => SceneState;
+}) {
+  const parent = canvas.parentElement ?? document.body;
+  let showSigns = false;
+  let hintUntil = 0;
+  let hintHover = false;
+
+  const style = document.createElement("style");
+  style.textContent = `
+    [data-context-hide-controls] [aria-label="Launch angle and power"],
+    [data-context-hide-circles] [data-putting-circles],
+    [data-context-hide-hint] [data-game="hint"] { display: none !important; }
+  `;
+  parent.appendChild(style);
+
+  const toggle = (name: string, value: boolean) => {
+    if (parent.hasAttribute(name) !== value) parent.toggleAttribute(name, value);
+  };
+
+  function lineDistance(clientX: number, clientY: number) {
+    if (!previewLine.visible) return Infinity;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left, y = clientY - rect.top;
+    const positions = previewLine.geometry.getAttribute("position");
+    if (!positions) return Infinity;
+    const count = Math.min(positions.count, previewLine.geometry.drawRange.count);
+    let best = Infinity;
+    let previous: { x: number; y: number } | null = null;
+    const p = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      p.fromBufferAttribute(positions, i);
+      previewLine.localToWorld(p).project(camera);
+      const current = { x: (p.x + 1) / 2 * rect.width, y: (1 - p.y) / 2 * rect.height };
+      if (previous) {
+        const dx = current.x - previous.x, dy = current.y - previous.y;
+        const t = Math.max(0, Math.min(1, ((x - previous.x) * dx + (y - previous.y) * dy) / (dx * dx + dy * dy || 1)));
+        best = Math.min(best, Math.hypot(x - previous.x - t * dx, y - previous.y - t * dy));
+      }
+      previous = current;
+    }
+    return best;
+  }
+
+  function move(e: PointerEvent) {
+    hintHover = e.pointerType !== "touch" && e.target === canvas && lineDistance(e.clientX, e.clientY) < 24;
+    if (e.type === "pointerdown" && e.pointerType === "touch" && e.target === canvas && lineDistance(e.clientX, e.clientY) < 30) {
+      hintUntil = Date.now() + 3000;
+    }
+  }
+  function leave() {
+    hintHover = false;
+  }
+  parent.addEventListener("pointermove", move);
+  parent.addEventListener("pointerdown", move);
+  parent.addEventListener("pointerleave", leave);
+
+  function signs(e: Event) {
+    showSigns = (e as CustomEvent<boolean>).detail;
+  }
+  parent.addEventListener("smdg:toggle-signs", signs);
+  parent.addEventListener("smdg:position-throw-menu", positionMenu);
+
+  function positionMenu() {
+    const menu = parent.querySelector<HTMLElement>("[data-disc-choices]");
+    if (!menu || menu.hidden) return;
+    if (menu.textContent?.includes("Adjust the hyzer and nose angle if needed before throwing.")) return;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    const p = disc.getWorldPosition(new THREE.Vector3()).project(camera);
+    const dx = (p.x + 1) / 2 * width;
+    const dy = (1 - p.y) / 2 * height;
+    let x: number, bottom: number;
+    if (width >= 700) {
+      // Place the guided menu beside the player to keep the player and hole visible.
+      const right = dx + 150;
+      const left = dx - 65 - w;
+      if (right + w <= width - 12) x = right;
+      else if (left >= 12) x = left;
+      else x = Math.max(12, width - w - 12);
+      bottom = Math.min(height - 64, Math.max(h + 60, dy + 100));
+    } else {
+      x = Math.max(4, (width - w) / 2);
+      const top = Math.min(130, Math.max(4, height - h - 4));
+      bottom = Math.min(height - 4, top + h);
+    }
+    menu.style.left = `${canvas.offsetLeft + x + w / 2}px`;
+    menu.style.top = `${canvas.offsetTop + bottom}px`;
+  }
+
+  return {
+    render() {
+      const state = getState();
+      const settings = state.settings;
+      const linedUp = Boolean(settings && !settings.needsDisc && settings.linedUp);
+      const exploring = parent.hasAttribute("data-exploring");
+      const signs = scene.getObjectByName("tee-signs");
+      const bag = scene.getObjectByName("disc-bag");
+      const bagMenu = parent.querySelector<HTMLElement>("[data-disc-bag]");
+      const scenic = showSigns || exploring || state.camera === "overview";
+      if (signs) signs.visible = scenic;
+      if (bag) bag.visible = scenic || Boolean(bagMenu && !bagMenu.hidden);
+
+      toggle("data-context-hide-controls", Boolean(settings) && !linedUp);
+      toggle("data-context-hide-circles", distance(state.lie, basketOf(hole)) > 30);
+      toggle("data-context-hide-hint", !linedUp || !(hintHover || Date.now() < hintUntil));
+
+      positionMenu();
+    },
+    dispose() {
+      parent.removeEventListener("pointermove", move);
+      parent.removeEventListener("pointerdown", move);
+      parent.removeEventListener("pointerleave", leave);
+      parent.removeEventListener("smdg:toggle-signs", signs);
+      parent.removeEventListener("smdg:position-throw-menu", positionMenu);
+      for (const name of ["data-context-hide-controls", "data-context-hide-circles", "data-context-hide-hint"]) parent.removeAttribute(name);
+      style.remove();
+    },
+  };
+}

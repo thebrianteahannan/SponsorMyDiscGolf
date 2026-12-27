@@ -291,6 +291,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
         if (guided.angles()) ({ x, y } = positionAngleReminder(menu, canvas, b.x, b.y));
         menu.style.left = `${canvas.offsetLeft + x}px`;
         menu.style.top = `${canvas.offsetTop + y}px`;
+        menu.dispatchEvent(new Event("smdg:position-throw-menu", { bubbles: true }));
         return;
       }
       const current = handler?.discSettings;

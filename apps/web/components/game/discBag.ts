@@ -208,7 +208,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
   }
 
   function overBag(e: PointerEvent) {
-    if (e.target !== canvas || unavailable()) return false;
+    if (e.target !== canvas || unavailable() || !bag.visible) return false;
     const rect = canvas.getBoundingClientRect();
     pointer.set(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,

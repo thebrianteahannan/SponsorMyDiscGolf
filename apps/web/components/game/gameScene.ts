@@ -411,9 +411,10 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
         );
         if (changedLie) setLine(trailLine, []);
       }
-      setLine(previewLine, animation ? [] : next.preview);
+      const showPreview = !animation && (!next.settings || (!next.settings.needsDisc && Boolean(next.settings.linedUp)));
+      setLine(previewLine, showPreview ? next.preview : []);
       const end = next.preview[next.preview.length - 1];
-      landing.visible = Boolean(end && !animation);
+      landing.visible = Boolean(end && showPreview);
       if (end) placeOnTerrain(landing, hole, end, 0.07);
     },
     play(sim, _color, done) {

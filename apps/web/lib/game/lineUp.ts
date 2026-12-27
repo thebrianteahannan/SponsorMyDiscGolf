@@ -16,6 +16,7 @@ export type ThrowGuide = {
   recommendType: () => ThrowTypeRecommendation;
   change: (patch: Partial<ThrowSettings>) => void;
   preparePutt: (stance: NonNullable<ThrowSettings["puttingStance"]>, release: NonNullable<ThrowSettings["puttingRelease"]>) => void;
+  quickThrow: () => ThrowSettings;
 };
 
 export function updateThrowSettings(s: ThrowSettings, patch: Partial<ThrowSettings>): ThrowSettings {
@@ -47,6 +48,28 @@ export function withLineUp(
     recommend: () => recommendDisc(hole, lie, settings, wind, skill),
     recommendType: () => recommendThrowType(hole, lie, settings, wind, skill),
     change,
+    quickThrow: () => {
+      showPreview();
+      let next: ThrowSettings;
+      if (distance(lie, basketOf(hole)) <= 10) {
+        next = {
+          ...solvePutt(hole, lie, { ...settings, style: "backhand", puttingStance: "stagger", puttingRelease: "push", straddle: undefined }, wind),
+          discId: "putter", needsDisc: false, puttType: undefined, throwType: undefined, linedUp: true,
+        };
+      } else {
+        const recommended = recommendDisc(hole, lie, settings, wind, skill);
+        let selected: ThrowSettings = {
+          ...settings, discId: recommended.discId, stability: recommended.stability,
+          needsDisc: false, style: "backhand", straddle: undefined, puttType: undefined,
+          throwType: "air", spin: 75, linedUp: false,
+        };
+        const type = recommendThrowType(hole, lie, selected, wind, skill).type;
+        selected = { ...selected, throwType: type };
+        next = { ...recommendLine(hole, lie, selected, wind, skill), linedUp: true };
+      }
+      change(next);
+      return next;
+    },
     preparePutt: (stance, release) => {
       showPreview();
       const putt = solvePutt(hole, lie, { ...settings, style: "backhand", puttingStance: stance, puttingRelease: release }, wind);

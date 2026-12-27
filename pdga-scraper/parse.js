@@ -388,3 +388,5 @@ export async function parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, his
     }),
   };
 }
+
+export { parseResultDate, parseTextField };

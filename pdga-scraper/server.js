@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import { fetchDirectoryPage, previewPdgaPlayer, scrapePdgaPlayer } from "./scrape.js";
 import { fetchPages } from "./fetchPage.js";
+import { closePointsBrowser } from "./points.js";
+import { createPointsBackfill } from "./pointsBackfill.js";
 
 const PORT = Number(process.env.PORT || 4310);
 
@@ -41,7 +43,7 @@ async function updateJob(id, patch) {
 
 async function claimJob() {
   const queued = await supabaseRest(
-    "/rest/v1/scraper_jobs?status=eq.queued&kind=in.(preview,pdga,career-stats,directory,fetch)&order=created_at.asc&limit=1&select=*",
+    "/rest/v1/scraper_jobs?status=eq.queued&kind=in.(preview,pdga,career-stats,points,directory,fetch)&order=created_at.asc&limit=1&select=*",
   );
   const job = queued[0];
   if (!job) return null;
@@ -116,6 +118,23 @@ async function runJob(job) {
       return;
     }
 
+    if (job.kind === "points") {
+      const pdgaNumber = String(job.payload?.pdgaNumber || "").replace(/\D/g, "");
+      if (!pdgaNumber) throw new Error("Enter a PDGA number.");
+      try {
+        await pointsBackfill.savePlayer(pdgaNumber);
+      } finally {
+        await closePointsBrowser();
+      }
+      await updateJob(job.id, {
+        status: "done",
+        message: "Tournament points finished.",
+        result: { pdgaNumber },
+        error: null,
+      });
+      return;
+    }
+
     if (job.kind === "directory") {
       const url = String(job.payload?.url || "").trim();
       if (!/^https:\/\/www\.pdga\.com\/players\?/i.test(url)) throw new Error("Enter a PDGA player directory URL.");
@@ -160,14 +179,22 @@ async function runJob(job) {
   }
 }
 
+const pointsBackfill = createPointsBackfill(supabaseRest, updateJob);
+
 async function workLoop() {
   for (;;) {
     try {
       const job = await claimJob();
-      if (job) await runJob(job);
-      else await sleep(1000);
+      if (job) {
+        await closePointsBrowser();
+        await runJob(job);
+      } else if (!(await pointsBackfill.step())) {
+        await closePointsBrowser();
+        await sleep(1000);
+      }
     } catch (error) {
       console.error(error instanceof Error ? error.message : error);
+      await closePointsBrowser().catch(() => undefined);
       await sleep(2000);
     }
   }

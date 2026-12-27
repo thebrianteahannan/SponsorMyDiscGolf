@@ -4,6 +4,7 @@ export type ScraperJobKind =
   | "preview"
   | "pdga"
   | "career-stats"
+  | "points"
   | "fetch"
   | "directory"
   | "socials"

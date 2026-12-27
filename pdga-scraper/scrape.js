@@ -340,3 +340,5 @@ export async function scrapePdgaPlayer(pdgaNumber, onProgress) {
   onProgress?.("Reading rating, ratings history, and tournament history…");
   return parsePdgaPlayer(pdgaNumber, currentHtml, previousHtml, historyHtml, extraHtml, careerComplete ? detailsHtml : undefined);
 }
+
+export { waitForPort, connectPage, waitForPlayerHtml };

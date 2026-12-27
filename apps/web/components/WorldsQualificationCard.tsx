@@ -1,16 +1,113 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { hasWorldsData } from "@/lib/worldsQualify";
 import { worldsOutlook } from "@/lib/worldsOutlook";
+import { getAccessToken } from "@/lib/storage";
 import type { PlayerProfile } from "@/lib/types";
 
-export default function WorldsQualificationCard({
-  player,
-  onInterestChange,
-}: {
+type Props = {
   player: PlayerProfile;
   onInterestChange?: (checked: boolean) => void;
-}) {
+};
+
+export default function WorldsQualificationCard({ player, onInterestChange }: Props) {
+  const number = player.pdgaNumber?.replace(/\D/g, "") ?? "";
+  const needsPoints = Boolean(number && number !== "0" && !hasWorldsData(player));
+  const [loaded, setLoaded] = useState<{
+    number: string;
+    data?: Partial<PlayerProfile>;
+    error?: boolean;
+  } | null>(null);
+  const [estimated, setEstimated] = useState<{
+    number: string;
+    data: Partial<PlayerProfile>;
+    partial: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!needsPoints) return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let attempts = 0;
+
+    async function load() {
+      try {
+        const token = getAccessToken();
+        const response = await fetch(`/api/worlds-points?pdgaNumber=${encodeURIComponent(number)}`, {
+          signal: controller.signal,
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          cache: "no-store",
+        });
+        const result = (await response.json()) as { status?: string; data?: Partial<PlayerProfile> };
+        if (controller.signal.aborted) return;
+        if (response.ok && result.status === "done" && result.data) {
+          setLoaded({ number, data: result.data });
+        } else if (response.ok && result.status === "loading" && attempts < 150) {
+          attempts += 1;
+          timer = window.setTimeout(() => void load(), 2000);
+        } else {
+          setLoaded({ number, error: true });
+        }
+      } catch {
+        if (!controller.signal.aborted) setLoaded({ number, error: true });
+      }
+    }
+
+    void load();
+    const token = getAccessToken();
+    void fetch(`/api/worlds-points?pdgaNumber=${encodeURIComponent(number)}&estimate=1`, {
+      signal: controller.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result = (await response.json()) as {
+          status?: string;
+          data?: Partial<PlayerProfile> & { partial?: boolean };
+        };
+        if (!controller.signal.aborted && result.status === "estimated" && result.data) {
+          const { partial, ...data } = result.data;
+          setEstimated({ number, data, partial: Boolean(partial) });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [number, needsPoints]);
+
+  const current = loaded?.number === number ? loaded : null;
+  const estimate =
+    needsPoints && !current?.data && estimated?.number === number ? estimated : null;
+  const data = current?.data ?? estimate?.data;
+  const updated = needsPoints && data ? { ...player, ...data } : player;
+  return (
+    <WorldsCard
+      player={updated}
+      onInterestChange={onInterestChange}
+      estimateMessage={
+        estimate
+          ? `Calculated from ${new Date().getFullYear()} tournament finishes, tiers, and field sizes.${estimate.partial ? " Some tournaments could not be included." : ""}${current?.error ? "" : " These points will update when official PDGA points are loaded."}`
+          : undefined
+      }
+      missingMessage={
+        current?.error || !needsPoints
+          ? "Worlds progress is currently unavailable because tournament points could not be loaded."
+          : "Loading tournament points from PDGA…"
+      }
+    />
+  );
+}
+
+function WorldsCard({
+  player,
+  onInterestChange,
+  missingMessage,
+  estimateMessage,
+}: Props & { missingMessage: string; estimateMessage?: string }) {
   if (!player.pdgaNumber) return null;
 
   const loaded = hasWorldsData(player);
@@ -39,13 +136,14 @@ export default function WorldsQualificationCard({
       </summary>
       {!loaded ? (
         <p className="mt-3 text-sm text-muted">
-          Worlds progress appears after the next PDGA refresh, once tournament points are loaded.
+          {missingMessage}
         </p>
       ) : (
       <>
       <p className="mt-2 text-sm text-muted">
         Unofficial estimate from PDGA points, rating, and events. Official invites come from the PDGA.
       </p>
+      {estimateMessage ? <p className="mt-2 text-sm text-muted">{estimateMessage}</p> : null}
       {years.map((year) => (
       <div key={year} className="mt-4 space-y-4">
         <h3 className="font-display text-xl text-forest-dark">

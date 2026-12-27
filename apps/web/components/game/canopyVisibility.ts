@@ -118,9 +118,12 @@ export function createCanopyVisibility(
         entry.faded = fade;
         if (fade) {
           if (!entry.ghost) {
-            const material = (entry.mesh.material as THREE.MeshStandardMaterial).clone();
+            const source = entry.mesh.material as THREE.MeshStandardMaterial;
+            const material = source.clone();
+            material.onBeforeCompile = source.onBeforeCompile;
             material.transparent = true;
             material.opacity = entry.mesh.name === "overhanging-canopy" ? 0.06 : 0.16;
+            material.alphaTest = source.alphaTest * material.opacity;
             material.depthWrite = false;
             const color = new THREE.Color();
             entry.mesh.getColorAt(entry.index, color);
@@ -129,6 +132,7 @@ export function createCanopyVisibility(
             ghost.matrixAutoUpdate = false;
             ghost.matrix.copy(entry.matrix);
             ghost.castShadow = entry.mesh.castShadow;
+            ghost.customDepthMaterial = entry.mesh.customDepthMaterial;
             ghost.raycast = () => {};
             entry.ghost = ghost;
             scene.add(ghost);

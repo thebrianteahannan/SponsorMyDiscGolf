@@ -40,6 +40,7 @@ export default function useGimme({
     const putt: ThrowSettings = {
       ...current.settings,
       discId: "putter",
+      needsDisc: false,
       aim: headingTo(lie, basket) * 180 / Math.PI,
       launch: 0,
       hyzer: 0,

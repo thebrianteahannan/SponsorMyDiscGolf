@@ -3,6 +3,7 @@ import { createBarkTexture } from "@smdg/engine";
 import { holeLength, pointAlong, randomGenerator, type Hole, type Tree } from "@/lib/game/holes";
 import { treeShape } from "@/lib/game/physics";
 import { canopyAt, canopyWidth, terrainHeight } from "@/lib/game/terrain";
+import { createBirchTexture, createFoliageGeometry, createTreeWind } from "./treeFoliage";
 
 export type ExtraFoliage = { tree: Tree; mesh: THREE.InstancedMesh; index: number };
 
@@ -10,12 +11,24 @@ const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 
 export function createSceneTrees(scene: THREE.Scene, hole: Hole, shadows: boolean) {
   const bark = createBarkTexture();
-  const trunkGeometry = new THREE.CylinderGeometry(0.65, 1, 1, 8);
-  const leafGeometry = new THREE.IcosahedronGeometry(1, 1);
-  const pineGeometry = new THREE.ConeGeometry(1, 1, 9);
-  const trunkMaterial = new THREE.MeshStandardMaterial({ map: bark, color: 0xc8b49b, roughness: 1 });
-  const birchMaterial = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.9 });
-  const leafMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+  const detail = hole.trees.length > 350 ? 0.6 : shadows ? 1 : 0.85;
+  const wind = createTreeWind(scene, shadows);
+  const birchTexture = createBirchTexture();
+  const trunkGeometry = new THREE.CylinderGeometry(0.45, 1, 1, 10, 3);
+  const tp = trunkGeometry.attributes.position;
+  for (let i = 0; i < tp.count; i++) {
+    if (tp.getY(i) < -0.49) {
+      tp.setX(i, tp.getX(i) * 1.2);
+      tp.setZ(i, tp.getZ(i) * 1.2);
+    }
+  }
+  trunkGeometry.computeVertexNormals();
+  const leafGeometry = createFoliageGeometry("broadleaf", detail);
+  const pineGeometry = createFoliageGeometry("pine", detail);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ map: bark, bumpMap: bark, bumpScale: 0.08, color: 0xd8c4ab, roughness: 1 });
+  const birchMaterial = new THREE.MeshStandardMaterial({ map: birchTexture, color: 0xffffff, roughness: 0.9 });
+  const leafMaterial = wind.material;
+  leafMaterial.color.setRGB(1.45, 1.45, 1.35);
   const count = Math.max(1, hole.trees.length);
   const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, count);
   const leaves = new THREE.InstancedMesh(leafGeometry, leafMaterial, count * 3);
@@ -26,22 +39,11 @@ export function createSceneTrees(scene: THREE.Scene, hole: Hole, shadows: boolea
   const willowCount = hole.trees.filter((t) => t.kind === "willow").length;
 
   // A flattened, irregular crown gives overhanging trees a low, level underside.
-  const flatGeometry = new THREE.IcosahedronGeometry(1, 2);
-  const fp = flatGeometry.attributes.position;
-  for (let i = 0; i < fp.count; i++) {
-    const x = fp.getX(i), y = fp.getY(i), z = fp.getZ(i);
-    const horizontal = Math.hypot(x, z);
-    // Flatten the underside while keeping the crown and edges irregular.
-    const spread = horizontal > 0.001 ? Math.min(1, horizontal / 0.65) / horizontal : 0;
-    const a = Math.atan2(z, x);
-    const wobble = 0.96 + Math.sin(a * 5 + y * 3) * 0.04;
-    fp.setXYZ(i, x * spread * wobble, y < 0 ? -1 + (y + 1) * 0.15 : y * 0.8, z * spread * wobble);
-  }
-  flatGeometry.computeVertexNormals();
+  const flatGeometry = createFoliageGeometry("flat", detail);
   const overhangs = new THREE.InstancedMesh(flatGeometry, leafMaterial, Math.max(1, overhangCount));
-  const strandGeometry = new THREE.ConeGeometry(1, 1, 6);
+  const strandGeometry = createFoliageGeometry("willow", detail);
   const willows = new THREE.InstancedMesh(strandGeometry, leafMaterial, Math.max(1, willowCount * 12));
-  const branches: { from: THREE.Vector3; to: THREE.Vector3; radius: number }[] = [];
+  const branches: { from: THREE.Vector3; to: THREE.Vector3; radius: number; birch?: boolean }[] = [];
 
   let leafCount = 0, pineCount = 0, trunkCount = 0, birchIndex = 0, overhangIndex = 0, willowIndex = 0;
   const dummy = new THREE.Object3D();
@@ -96,6 +98,17 @@ export function createSceneTrees(scene: THREE.Scene, hole: Hole, shadows: boolea
         );
         leaves.setColorAt(leafCount++, new THREE.Color(colors[(i + j) % 3]));
       });
+      offsets.forEach(([ox, oy, oz], j) => {
+        const a = i * 2.4 + j * 2.1;
+        const bx = j === 0 ? Math.cos(a) * 0.3 : ox;
+        const bz = j === 0 ? Math.sin(a) * 0.3 : oz;
+        branches.push({
+          from: vec(t.x, base + shape.canopyY - shape.canopyH * (0.85 - j * 0.15), t.z),
+          to: vec(t.x + bx * shape.canopyR * 1.3, base + shape.canopyY + oy * shape.canopyH + shape.canopyH * 0.15, t.z + bz * shape.canopyR * 1.3),
+          radius: shape.trunk * 0.3,
+          birch: t.kind === "birch",
+        });
+      });
       if (t.kind === "willow") {
         for (let j = 0; j < 12; j++) {
           const a = j / 12 * Math.PI * 2;
@@ -149,24 +162,38 @@ export function createSceneTrees(scene: THREE.Scene, hole: Hole, shadows: boolea
   }
 
   if (branches.length) {
-    const branchMesh = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, branches.length);
+    const branchGeometry = new THREE.CylinderGeometry(0.2, 1, 1, 7);
     const up = new THREE.Vector3(0, 1, 0);
-    branches.forEach((branch, i) => {
-      const direction = branch.to.clone().sub(branch.from);
-      dummy.position.copy(branch.from).add(branch.to).multiplyScalar(0.5);
-      dummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
-      dummy.scale.set(branch.radius, direction.length(), branch.radius);
-      dummy.updateMatrix();
-      branchMesh.setMatrixAt(i, dummy.matrix);
-    });
-    meshes.push(branchMesh);
+    for (const birch of [false, true]) {
+      const group = branches.filter((branch) => Boolean(branch.birch) === birch);
+      if (!group.length) continue;
+      const branchMesh = new THREE.InstancedMesh(branchGeometry, birch ? birchMaterial : trunkMaterial, group.length);
+      group.forEach((branch, i) => {
+        const direction = branch.to.clone().sub(branch.from);
+        dummy.position.copy(branch.from).add(branch.to).multiplyScalar(0.5);
+        dummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
+        dummy.scale.set(branch.radius, direction.length(), branch.radius);
+        dummy.updateMatrix();
+        branchMesh.setMatrixAt(i, dummy.matrix);
+      });
+      meshes.push(branchMesh);
+    }
   }
 
   for (const mesh of meshes) {
     mesh.castShadow = shadows;
     mesh.receiveShadow = shadows;
+    if (mesh.material === leafMaterial) wind.attach(mesh);
     mesh.computeBoundingSphere();
+    if (mesh.boundingSphere) mesh.boundingSphere.radius += 1.5;
     scene.add(mesh);
   }
-  return { bark, leaves, pines, extra };
+  return {
+    bark, leaves, pines, extra,
+    update: wind.update,
+    dispose() {
+      wind.dispose();
+      birchTexture.dispose();
+    },
+  };
 }

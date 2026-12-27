@@ -132,6 +132,11 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
   function choose(patch: { discId?: string; stability?: Stability }) {
     if (unavailable()) return;
     handler?.selectDisc?.(patch);
+    if (handler?.guide && patch.discId) {
+      hide();
+      window.setTimeout(() => parent.dispatchEvent(new CustomEvent("smdg:show-throw-menu")), 0);
+      return;
+    }
     if ((pinnedAnchor || touchOpened) && patch.discId) {
       const reopen = returnToThrow;
       hide();

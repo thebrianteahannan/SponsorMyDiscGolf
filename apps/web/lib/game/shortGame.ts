@@ -33,6 +33,7 @@ export type ThrowHandler = (() => void) & {
   skill?: PlayerSkill;
   linedUp?: boolean;
   lineUp?: (mode: "manual" | "recommended") => void;
+  guide?: import("./lineUp").ThrowGuide;
 };
 
 export function shortGameSettings(hole: Hole, lie: Point, settings: ThrowSettings, type: ShortGameType): ThrowSettings {
@@ -99,7 +100,7 @@ export function throwHandler(
       } else {
         change({ ...patch, velocity, throwType: type, puttType: undefined });
       }
-      setMessage(`${THROW_TYPES.find((o) => o.value === type)!.label} selected. Adjust the settings or throw.`);
+      setMessage(`${THROW_TYPES.find((o) => o.value === type)!.label} selected. ${canChoosePutt(remaining) || remaining <= 10 ? "Choose a putting option or continue to lining up." : "Line up your throw manually or get a recommended line."}`);
     },
   });
   if (!canChoosePutt(remaining)) return handler;
@@ -108,7 +109,7 @@ export function throwHandler(
     select(type: ShortGameType) {
       const next = shortGameSettings(hole, lie, settings, type);
       change(settings.needsDisc ? { ...next, discId: settings.discId, needsDisc: true } : next);
-      setMessage(`${SHORT_GAME.find((o) => o.value === type)!.label} selected. Adjust the settings or throw.`);
+      setMessage(`${SHORT_GAME.find((o) => o.value === type)!.label} selected. Line up your throw manually or get a recommended line.`);
     },
   });
 }

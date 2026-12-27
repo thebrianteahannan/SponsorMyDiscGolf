@@ -3,6 +3,17 @@ import type { ThrowSettings, Wind } from "./physics";
 import type { PlayerSkill } from "./skills";
 import { recommendLine } from "./recommendLine";
 import type { ThrowHandler } from "./shortGame";
+import { recommendDisc, type DiscRecommendation } from "./recommendDisc";
+import { basketOf, distance } from "./holes";
+
+export type ThrowGuide = {
+  lie: Point;
+  wind: Wind;
+  settings: ThrowSettings;
+  remaining: number;
+  recommend: () => DiscRecommendation;
+  change: (patch: Partial<ThrowSettings>) => void;
+};
 
 export function updateThrowSettings(s: ThrowSettings, patch: Partial<ThrowSettings>): ThrowSettings {
   const next = { ...s, ...patch, ...(patch.discId !== undefined ? { needsDisc: patch.needsDisc ?? false } : {}) };
@@ -27,16 +38,22 @@ export function withLineUp(
 ): ThrowHandler {
   const { hole, lie, settings, wind, skill, change, setMessage, showPreview } = options;
   handler.linedUp = Boolean(settings.linedUp);
+  handler.guide = {
+    lie, wind, settings,
+    remaining: distance(lie, basketOf(hole)),
+    recommend: () => recommendDisc(hole, lie, settings, wind, skill),
+    change,
+  };
   handler.lineUp = (mode) => {
     if (settings.needsDisc) return;
     showPreview();
     if (mode === "manual") {
       change({ linedUp: true });
-      setMessage("Line up your throw, then go back to the disc to throw.");
+      setMessage("Adjust your line. The throw option will appear when the line is steady.");
     } else {
       const recommended = recommendLine(hole, lie, settings, wind, skill);
       change({ ...recommended, linedUp: true });
-      setMessage("Recommended line set. Adjust it if you like, then go back to the disc to throw.");
+      setMessage("Recommended line set. Adjust it if you like, or throw.");
     }
   };
   return handler;

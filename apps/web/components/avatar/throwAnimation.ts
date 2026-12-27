@@ -3,6 +3,7 @@ import type { AvatarModel } from "./avatarModel";
 import type { ThrowSettings } from "@/lib/game/physics";
 import { applyBackhandBody, BACKHAND, curve } from "./backhandAnimation";
 import { applyStandstill } from "./standstillAnimation";
+import { applyJumpPutt } from "./jumpPuttAnimation";
 
 type V3 = [number, number, number];
 export type ThrowPose = {
@@ -225,6 +226,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       footYaw: [number, number];
       leftHand: THREE.Vector3;
       leftLift: number;
+      footPitch?: [number, number];
     }) {
       enable(true);
       arms[0].arm.rotation.set(0, 0, -0.1);
@@ -252,6 +254,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         const footWorld = groupRotation.clone()
           .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), stance.footYaw[i]));
         if (i === 0) footWorld.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.55 * stance.leftLift));
+        if (stance.footPitch) footWorld.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), stance.footPitch[i]));
         limb.foot.quaternion.copy(limb.lower.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(footWorld));
       });
       model.group.updateMatrixWorld(true);
@@ -262,7 +265,8 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       model.body.position.set(0, 0, 0);
       model.body.quaternion.identity();
       if (mode === "short" || mode === "long") return applyStandstill(model, rig.holdOut, settings, mode, t, origin, aim);
-      const movingPutt = mode === "jump" || mode === "step";
+      if (mode === "jump") return applyJumpPutt(model, rig.holdOut, settings, t, origin, aim);
+      const movingPutt = mode === "step";
       const forehand = settings?.style === "forehand" && !movingPutt;
       const putt = mode === "putt" || movingPutt;
       const poses = putt && !forehand ? PUTT : forehand ? FOREHAND : BACKHAND;
@@ -280,7 +284,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         if (settings.puttingStance === "straddle") pose.yaw *= 1 - weight;
       }
       const diagonal = diagonalRun(settings, mode);
-      const distance = movingPutt ? (mode === "jump" ? 1.1 : 0.65) : putt ? 0 : (forehand ? 1.05 : diagonal ? 1.8 : 1.35) * (mode === "approach" ? 0.65 : 1);
+      const distance = movingPutt ? 0.65 : putt ? 0 : (forehand ? 1.05 : diagonal ? 1.8 : 1.35) * (mode === "approach" ? 0.65 : 1);
       const forward = new THREE.Vector3(Math.sin(aim), 0, -Math.cos(aim));
       const right = new THREE.Vector3(Math.cos(aim), 0, Math.sin(aim));
       const width = model.arms[1].position.x / 0.27;
@@ -288,7 +292,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       // End the run-up with the releasing hand close to the start of the flight.
       const lateralEnd = putt ? -0.25 : forehand ? -0.38 : -0.12;
       const progress = movingPutt
-        ? mode === "jump" ? clamp((t - 0.72) / 0.56, 0, 1) : smooth((t - 0.5) / 0.4)
+        ? smooth((t - 0.5) / 0.4)
         : smooth(t / 0.94);
       const travel = distance * progress;
       const lateral = putt ? 0 : mix(0, lateralEnd + 0.45, progress);
@@ -319,15 +323,6 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         // Load into bent knees, then rise through the release.
         const load = smooth((t - 0.35) / 0.27) * (1 - smooth((t - 0.72) / 0.28));
         model.body.position.y = -(0.04 * smooth(t / 0.2) + 0.11 * load) * (1 - smooth((t - 1.4) / 0.15));
-      }
-
-      const jumpHeight = mode === "jump" && t > 0.72 && t < 1.28
-        ? Math.sin(Math.PI * (t - 0.72) / 0.56) * 0.55
-        : 0;
-      if (mode === "jump") {
-        const crouch = smooth((t - 0.35) / 0.3) * (1 - smooth((t - 0.66) / 0.12));
-        const landing = t > 1.28 && t < 1.5 ? Math.sin(Math.PI * (t - 1.28) / 0.22) * 0.12 : 0;
-        model.body.position.y = jumpHeight - crouch * 0.2 - landing;
       }
 
       model.torso.rotation.set(pose.lean, pose.yaw, 0, "YXZ");
@@ -370,20 +365,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       let leftSteps: FootStep[];
       let rightSteps: FootStep[];
       const endSide = lateralEnd + 0.45;
-      if (mode === "jump") {
-        leftSteps = [
-          { t: 0, forward: 0, side: -0.12 },
-          { t: 0.72, forward: 0, side: -0.12 },
-          { t: 1.28, forward: distance + 0.1, side: -0.16 },
-          { t: 1.55, forward: distance + 0.1, side: -0.16 },
-        ];
-        rightSteps = [
-          { t: 0, forward: 0, side: 0.12 },
-          { t: 0.72, forward: 0, side: 0.12 },
-          { t: 1.28, forward: distance - 0.1, side: 0.16 },
-          { t: 1.55, forward: distance - 0.1, side: 0.16 },
-        ];
-      } else if (mode === "step") {
+      if (mode === "step") {
         leftSteps = [
           { t: 0, forward: 0, side: -0.12 },
           { t: 0.5, forward: 0, side: -0.12 },
@@ -424,10 +406,6 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
 
       legs.forEach((limb, i) => {
         const step = sampleFoot(i === 0 ? leftSteps : rightSteps, t);
-        if (mode === "jump") {
-          step.forward = distance * progress + (i === 0 ? 0.1 : -0.1) * progress;
-          step.lift = jumpHeight;
-        }
         if (movingPutt && settings?.puttingStance === "straddle") {
           const planted = 1 - progress;
           step.side = mix(step.side, (i === 0 ? -0.36 : 0.36), planted);

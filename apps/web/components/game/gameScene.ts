@@ -152,7 +152,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     scene.add(mesh);
   }
 
-  const { bark, leaves, pines, extra } = createSceneTrees(scene, hole, shadows);
+  const sceneTrees = createSceneTrees(scene, hole, shadows), { bark, leaves, pines, extra } = sceneTrees;
 
   const canopyVisibility = createCanopyVisibility(scene, hole, leaves, pines, extra);
   const basket = basketOf(hole);
@@ -236,18 +236,6 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     line.geometry = new THREE.BufferGeometry().setFromPoints(frames.map((f) => vec(f.x, Math.max(terrainHeight(hole, f) + 0.08, f.y), f.z)));
     line.visible = frames.length > 1;
   }
-
-  const particleCount = 90;
-  const particlePositions = new Float32Array(particleCount * 3);
-  const particleSeeds = Array.from({ length: particleCount }, () => [Math.random(), Math.random(), Math.random()]);
-  const particleGeometry = new THREE.BufferGeometry();
-  particleGeometry.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
-  const particles = new THREE.Points(
-    particleGeometry,
-    new THREE.PointsMaterial({ color: 0xf2f5df, size: 0.12, transparent: true, opacity: 0.65, depthWrite: false }),
-  );
-  particles.frustumCulled = false;
-  scene.add(particles);
 
   let state: SceneState = {
     lie: tee, aim: 0, preview: [], color: "#ffd23f", camera: "player", wind: { x: 0, z: 0 },
@@ -390,23 +378,11 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     sky.mesh.position.copy(camera.position);
     diamond.rotation.y += delta * 1.5;
 
-    const anchor = focus ?? { x: state.lie.x, y: 0, z: state.lie.z };
-    for (let i = 0; i < particleCount; i++) {
-      const [a, b, c] = particleSeeds[i];
-      const wrap = (v: number, range: number) => ((v % range) + range) % range - range / 2;
-      const px = wrap(a * 40 + state.wind.x * time - anchor.x, 40) + anchor.x;
-      const pz = wrap(c * 40 + state.wind.z * time - anchor.z, 40) + anchor.z;
-      particlePositions[i * 3] = px;
-      particlePositions[i * 3 + 1] = 0.4 + b * 6 + Math.sin(time + i) * 0.2 + terrainHeight(hole, anchor);
-      particlePositions[i * 3 + 2] = -pz;
-    }
-    particleGeometry.attributes.position.needsUpdate = true;
-    particles.visible = Math.hypot(state.wind.x, state.wind.z) > 0.2;
-
     puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie);
     angleHover.render();
     if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
     if (!animation) anchorPreview(state.aim);
+    sceneTrees.update(delta, state.wind, camera, terrainHeight(hole, focus ?? state.lie));
     canopyVisibility.update(camera, state, focus, cameraTilt.exploring());
     basketHitEffect.update(delta, camera, animation);
     misfireEffect.update(delta, animation, celebration.active());
@@ -484,7 +460,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       avatar.dispose();
       rough.dispose();
       fairwayTexture.dispose();
-      bark.dispose();
+      bark.dispose(); sceneTrees.dispose();
       sun.shadow.dispose();
       renderer.dispose();
       releaseSceneSlot();

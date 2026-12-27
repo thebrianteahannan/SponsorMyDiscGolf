@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { SHORT_GAME, THROW_TYPES, type ThrowHandler } from "@/lib/game/shortGame";
 import { DISCS, flightFor, flightLabel } from "@/lib/game/physics";
+import { createGuidedThrowMenu } from "./guidedThrowMenu";
+import { FT } from "@/lib/game/holes";
 type Options = {
   canvas: HTMLCanvasElement;
   camera: THREE.PerspectiveCamera;
@@ -115,8 +117,30 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   });
   menu.appendChild(menuThrow);
 
+  let autoOpenAt = 0;
+  let pointerHeld = false;
+  function trackPointer(e: PointerEvent) {
+    pointerHeld = e.type === "pointerdown";
+  }
+  function releasePointer() {
+    pointerHeld = false;
+  }
+  document.addEventListener("pointerdown", trackPointer, true);
+  document.addEventListener("pointerup", trackPointer, true);
+  document.addEventListener("pointercancel", trackPointer, true);
+  window.addEventListener("blur", releasePointer);
+  const guided = createGuidedThrowMenu({
+    menu,
+    unavailable: () => unavailable(),
+    close: () => {
+      hide();
+      lastActivity = Date.now();
+    },
+    throwDisc: () => click(),
+  });
+
   function needsLineUp() {
-    return Boolean(handler?.lineUp && !handler.linedUp);
+    return Boolean(handler?.lineUp && (!handler.linedUp || (handler.guide && !guided.ready())));
   }
 
   function showChoices() {
@@ -187,6 +211,20 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   }
 
   function render() {
+    if (autoOpenAt && Date.now() >= autoOpenAt && !unavailable()) {
+      const otherOverlay = [...parent.querySelectorAll<HTMLElement>("[data-disc-bag], [data-sign-preview], [data-angle-controls], [role=dialog]")]
+        .some((el) => !el.hidden);
+      if (!otherOverlay) {
+        autoOpenAt = 0;
+        showPinned();
+      }
+    }
+    const throwOverlay = [...parent.querySelectorAll<HTMLElement>("[data-disc-bag], [data-sign-preview], [role=dialog]")]
+      .some((el) => !el.hidden);
+    const throwBlocked = unavailable() || throwOverlay || pointerHeld ||
+      Boolean(document.querySelector('#game-fullscreen-drawer[data-open="true"]')) ||
+      Boolean(parent.closest("[data-exploring]") || parent.querySelector("[data-exploring]"));
+    if (guided.throwPromptDue(throwBlocked)) showPinned();
     if (!visible) return;
     if (unavailable()) {
       hide();
@@ -220,6 +258,17 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     if (showChoices()) {
       button.hidden = true;
       menu.hidden = false;
+      if (handler?.guide) {
+        menu.style.maxHeight = `${Math.max(100, height - 8)}px`;
+        menu.style.overflowY = "auto";
+        guided.render();
+        const half = menu.offsetWidth / 2;
+        const x = Math.max(half + 4, Math.min(width - half - 4, anchor.x));
+        const y = Math.max(menu.offsetHeight + 4, Math.min(height - 4, anchor.y));
+        menu.style.left = `${canvas.offsetLeft + x}px`;
+        menu.style.top = `${canvas.offsetTop + y}px`;
+        return;
+      }
       const current = handler?.discSettings;
       selectedDisc.hidden = !current || !handler?.selectDisc;
       if (current) {
@@ -331,6 +380,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
 
   function click() {
     if (unavailable() || handler?.discSettings?.needsDisc || needsLineUp()) return;
+    guided.cancelThrowPrompt();
     hide();
     handler?.();
   }
@@ -384,12 +434,25 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
     overDisc,
     onThrow(next: ThrowHandler | null) {
       handler = next;
-      if (!next) hide();
+      guided.sync(next);
+      if (guided.takeNewTurn()) {
+        hide();
+        autoOpenAt = next?.guide && next.guide.remaining > 5 * FT + 0.0001 ? Date.now() + 600 : 0;
+      }
+      if (!next) {
+        autoOpenAt = 0;
+        guided.cancelThrowPrompt();
+        hide();
+      }
     },
     render,
     dispose() {
       hide();
       window.clearInterval(idleTimer);
+      document.removeEventListener("pointerdown", trackPointer, true);
+      document.removeEventListener("pointerup", trackPointer, true);
+      document.removeEventListener("pointercancel", trackPointer, true);
+      window.removeEventListener("blur", releasePointer);
       for (const event of activityEvents) document.removeEventListener(event, activity, true);
       button.removeEventListener("click", click);
       parent.removeEventListener("smdg:open-disc-bag", hide);

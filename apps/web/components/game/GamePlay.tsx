@@ -204,7 +204,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       });
     } else {
       setSettings((s) => resetThrowSettings(hole, sim.next, s, nextWind, skills.skill, initialAim(hole, sim.next)));
-      if (shortPutt) setMessage(`${sim.message} Putt lined up; adjust the settings or throw.`);
+      if (shortPutt) setMessage(`${sim.message} Choose a disc for your next throw.`);
     }
   }, [hole, round.strokes, awardCoins, skills.skill]);
 
@@ -255,7 +255,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   }
 
   function change(patch: Partial<ThrowSettings>) {
-    if (!flyingRef.current && settings.needsDisc && patch.discId !== undefined && !patch.needsDisc) setMessage("Line up your throw manually or get a recommended line."); if (!flyingRef.current) setSettings((s) => updateThrowSettings(s, patch));
+    if (!flyingRef.current && settings.needsDisc && patch.discId !== undefined && !patch.needsDisc) setMessage("Choose your throw type: air throw, roller, or skip throw."); if (!flyingRef.current) setSettings((s) => updateThrowSettings(s, patch));
   }
 
   function lineUpPutt() {

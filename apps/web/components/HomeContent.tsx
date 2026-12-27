@@ -138,6 +138,22 @@ export default function HomeContent() {
           </Link>
         </div>
       </section>
+
+      <section aria-labelledby="home-bottom-game-title" className="border-t border-line bg-gradient-to-r from-neon/10 via-card to-desk">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-14 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <p className="mb-2 font-sport text-sm font-bold uppercase tracking-[0.22em] text-neon">Virtual disc golf</p>
+            <h2 id="home-bottom-game-title" className="font-display text-3xl text-ink">Ready to take your next shot?</h2>
+            <p className="mt-2 text-muted">Play a course, create your own holes, and try to land an ace in Virtual Disc Golf.</p>
+          </div>
+          <Link
+            href="/game"
+            className="shrink-0 rounded-full bg-neon px-5 py-3 text-center font-sport text-sm font-bold uppercase tracking-[0.12em] text-desk transition hover:brightness-110"
+          >
+            Play Virtual Disc Golf
+          </Link>
+        </div>
+      </section>
     </>
   );
 }

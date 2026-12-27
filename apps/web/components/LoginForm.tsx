@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { AuthFlowError, loginUser } from "@/lib/storage";
+import { RETURN_GAME, returnsToGame } from "@/components/game/gameReturn";
 
 export default function LoginForm() {
   useBrowserStorage();
@@ -27,7 +28,7 @@ export default function LoginForm() {
     setError("");
     try {
       const user = await loginUser(email, password, String(form.get("code") ?? "").trim());
-      window.location.assign(user.sponsor ? "/sponsors" : "/profile");
+      window.location.assign(returnsToGame() ? RETURN_GAME : user.sponsor ? "/sponsors" : "/profile");
     } catch (err) {
       if (err instanceof AuthFlowError && err.details.mfaRequired) setMfa(true);
       if (err instanceof AuthFlowError && err.details.confirmationRequired) setConfirmEmail(err.details.email || email);
@@ -76,7 +77,7 @@ export default function LoginForm() {
         {error ? <p className="text-sm text-[#ff8f8f]">{error}</p> : null}
         {confirmEmail ? (
           <Link
-            href="/verify-email"
+            href={returnsToGame() ? "/verify-email?returnTo=game" : "/verify-email"}
             onClick={() => window.sessionStorage.setItem("smdg-confirm-email", JSON.stringify({ email: confirmEmail }))}
             className="block text-sm font-semibold text-forest"
           >
@@ -93,7 +94,7 @@ export default function LoginForm() {
       </div>
       <p className="mt-4 text-sm text-muted">
         New here?{" "}
-        <Link href="/profile" className="font-semibold text-forest">
+        <Link href={returnsToGame() ? "/profile?returnTo=game" : "/profile"} className="font-semibold text-forest">
           Create a profile
         </Link>
         <span className="mt-2 block">

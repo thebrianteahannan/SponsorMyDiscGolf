@@ -95,16 +95,39 @@ export function createGameDisc(shadows: boolean) {
     envMap: environment,
     envMapIntensity: 0.2,
   });
-  const mesh = new THREE.Mesh(createGeometry("Driver"), material);
+  const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(createGeometry("Driver"), material);
   mesh.castShadow = shadows;
   mesh.receiveShadow = shadows;
   spinner.add(mesh);
+
+  const ghostMaterial = new THREE.MeshBasicMaterial({
+    color: 0xe8f7ff,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const ghostRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.27, 0.009, 8, 64),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }),
+  );
+  ghostRing.rotation.x = Math.PI / 2;
+  ghostRing.visible = false;
+  spinner.add(ghostRing);
 
   let currentKey = "";
   let currentType: DiscType = "Driver";
   let spinDirection = 1;
 
   function setDisc(settings: ThrowSettings) {
+    const ghost = Boolean(settings.needsDisc);
+    const nextMaterial = ghost ? ghostMaterial : material;
+    if (mesh.material !== nextMaterial) {
+      mesh.material = nextMaterial;
+      mesh.castShadow = !ghost && shadows;
+      mesh.receiveShadow = !ghost && shadows;
+    }
+    ghostRing.visible = ghost;
     const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
     spinDirection = settings.style === "backhand" ? 1 : -1;
     const key = `${disc.id}-${settings.stability}-${settings.dye ? JSON.stringify(settings.dye) : ""}`;
@@ -213,6 +236,9 @@ export function createGameDisc(shadows: boolean) {
     dispose() {
       texture.dispose();
       environment.dispose();
+      ghostMaterial.dispose();
+      ghostRing.geometry.dispose();
+      ghostRing.material.dispose();
     },
   };
 }

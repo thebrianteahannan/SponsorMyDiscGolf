@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { GameHoleContext, saveReturnHole } from "./gameReturn";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/storage";
 
@@ -21,6 +22,7 @@ function loggedIn() {
 }
 
 export default function SignupReminder({ paused }: { paused: boolean }) {
+  const hole = useContext(GameHoleContext);
   const [visible, setVisible] = useState(false);
   const pausedRef = useRef(paused);
   const anchor = useRef<HTMLDivElement>(null);
@@ -75,7 +77,7 @@ export default function SignupReminder({ paused }: { paused: boolean }) {
   }, []);
 
   return (
-    <div ref={anchor} className="pointer-events-none absolute inset-x-0 bottom-24 sm:bottom-12 z-[28] flex justify-center px-2">
+    <div ref={anchor} data-signup-reminder className="pointer-events-none absolute inset-x-0 bottom-24 sm:bottom-12 z-[28] flex justify-center px-2">
       {visible && !paused ? (
         <aside aria-label="Sign up reminder" className="pointer-events-auto relative w-[380px] max-w-full rounded-xl border border-neon/60 bg-desk/95 p-3 pr-9 text-ink shadow-lg">
           <button
@@ -91,8 +93,8 @@ export default function SignupReminder({ paused }: { paused: boolean }) {
             Sign up to create your own avatar and play as yourself, using your rating and skill level.
           </p>
           <div className="mt-2 flex items-center gap-3 text-xs">
-            <Link href="/profile" className="rounded-full bg-neon px-3 py-1.5 font-bold text-desk hover:brightness-110">Sign up</Link>
-            <Link href="/login" className="font-semibold text-neon underline">Log in</Link>
+            <Link href="/profile?returnTo=game" onClick={() => saveReturnHole(hole)} className="rounded-full bg-neon px-3 py-1.5 font-bold text-desk hover:brightness-110">Sign up</Link>
+            <Link href="/login?returnTo=game" onClick={() => saveReturnHole(hole)} className="font-semibold text-neon underline">Log in</Link>
           </div>
         </aside>
       ) : null}

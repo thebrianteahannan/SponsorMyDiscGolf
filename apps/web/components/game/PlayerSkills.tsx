@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentUser } from "@/lib/storage";
+import { getGameReturn } from "./gameReturn";
 import { securityRequest } from "@/lib/securityClient";
 import {
   BASE_SKILL, SKILL_LEVELS, activeSkill, discMaxDistance, applyProgress, emptyProgress, holeReward,
@@ -47,6 +48,7 @@ export function usePlayerSkills(hole: Hole, lie: Point, settings: ThrowSettings,
   useEffect(() => {
     let active = true;
     let previous: string | undefined;
+    const returned = getGameReturn();
     const load = () => {
       let id: string | null = null;
       try {
@@ -64,8 +66,21 @@ export function usePlayerSkills(hole: Hole, lie: Point, settings: ThrowSettings,
       }
       update({ userId: id, own: null, progress: emptyProgress(), loading: true });
       void securityRequest<{ own: PlayerSkill | null; progress: GameProgress }>("/api/game/skills")
-        .then((data) => {
-          if (active && previous === id) update({ userId: id, own: data.own, progress: parseProgress(data.progress), loading: false });
+        .then(async (data) => {
+          let progress = parseProgress(data.progress);
+          if (returned?.selectSelf && active && previous === id) {
+            if (data.own && progress.selected !== "own") {
+              const saved = await securityRequest<{ progress: GameProgress }>("/api/game/skills", {
+                userId: id,
+                change: { action: "select", player: "own" },
+              });
+              progress = parseProgress(saved.progress);
+            }
+          }
+          if (active && previous === id) {
+            if (returned) returned.selectSelf = false;
+            update({ userId: id, own: data.own, progress, loading: false });
+          }
         })
         .catch(() => {
           if (active && previous === id) {

@@ -89,6 +89,10 @@
   display: none;
 }
 
+.root [data-signup-reminder] {
+  bottom: calc(var(--bar-height) + 56px);
+}
+
 .root [data-game="result"] {
   z-index: 35;
   bottom: calc(var(--bar-height) + 8px);

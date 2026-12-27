@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import DiscLoader from "@/components/DiscLoader";
+import { RETURN_GAME, returnsToGame } from "@/components/game/gameReturn";
 import FavoriteBrandsField from "@/components/FavoriteBrandsField";
 import FormField from "@/components/FormField";
 import LocationPicker from "@/components/LocationPicker";
@@ -256,7 +257,8 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
     setPending(true);
     try {
       const user = await registerUser(nextProfile.contactEmail, password, nextProfile, registrationOptions);
-      router.push(registrationOptions.recovery || !user.profile.hasProfile ? "/profile" : `/players/${user.profile.slug || slug}`);
+      if (returnsToGame() && !registrationOptions.recovery) window.location.assign(RETURN_GAME);
+      else router.push(registrationOptions.recovery || !user.profile.hasProfile ? "/profile" : `/players/${user.profile.slug || slug}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your profile.");
     } finally {

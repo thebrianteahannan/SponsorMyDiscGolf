@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { storeVerifiedSession } from "@/lib/storage";
+import { RETURN_GAME, returnsToGame } from "@/components/game/gameReturn";
 import type { UserAccount } from "@/lib/types";
 
 const input = "mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2";
@@ -15,6 +16,8 @@ export default function VerifyEmailPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
+  const [returnToGame, setReturnToGame] = useState(false);
+  const returnRef = useRef(false);
 
   async function verify(body: Record<string, string>, token = "") {
     setBusy(true);
@@ -30,9 +33,9 @@ export default function VerifyEmailPage() {
       window.sessionStorage.removeItem("smdg-confirm-email");
       if (data.user && data.session?.access_token) {
         storeVerifiedSession(data.user, data.session.access_token);
-        window.location.assign("/profile");
+        window.location.assign(returnRef.current ? RETURN_GAME : "/profile");
       } else {
-        window.location.assign("/login");
+        window.location.assign(returnRef.current ? "/login?returnTo=game" : "/login");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not confirm your email.");
@@ -45,6 +48,8 @@ export default function VerifyEmailPage() {
     if (started.current) return;
     started.current = true;
     queueMicrotask(() => {
+      returnRef.current = returnsToGame();
+      setReturnToGame(returnRef.current);
       try {
         const saved = JSON.parse(window.sessionStorage.getItem("smdg-confirm-email") || "{}") as { email?: string; error?: string };
         if (saved.email) setEmail(saved.email);
@@ -117,7 +122,7 @@ export default function VerifyEmailPage() {
         </div>
       </form>
       <p className="mt-4 text-sm text-muted">
-        Already confirmed? <Link href="/login" className="font-semibold text-forest">Log in</Link>
+        Already confirmed? <Link href={returnToGame ? "/login?returnTo=game" : "/login"} className="font-semibold text-forest">Log in</Link>
       </p>
     </div>
   );

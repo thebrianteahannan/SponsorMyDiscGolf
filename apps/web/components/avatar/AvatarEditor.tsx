@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { GameHoleContext, saveReturnHole } from "@/components/game/gameReturn";
 import { DEFAULT_AVATAR, FACIAL_HAIR, randomAvatar, type Avatar } from "@/lib/game/avatar";
 
 const AvatarPreview = dynamic(() => import("./AvatarPreview"), {
@@ -23,6 +24,7 @@ export default function AvatarEditor({
   onSave: (avatar: Avatar) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const hole = useContext(GameHoleContext);
   const [draft, setDraft] = useState<Avatar>(() => initial ?? { ...DEFAULT_AVATAR });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -135,7 +137,7 @@ export default function AvatarEditor({
         <p className="text-xs text-muted">
           {loggedIn
             ? "Your avatar will appear in the game and on your profile."
-            : <>Your avatar is saved in this browser. <Link href="/login" className="text-neon underline">Log in</Link> to save an avatar to your profile.</>}
+            : <>Your avatar is saved in this browser. <Link href="/login?returnTo=game" onClick={() => saveReturnHole(hole)} className="text-neon underline">Log in</Link> to save an avatar to your profile.</>}
         </p>
         {error ? <p role="alert" className="text-sm text-[#ff8f8f]">{error}</p> : null}
         <div className="flex flex-wrap gap-2">

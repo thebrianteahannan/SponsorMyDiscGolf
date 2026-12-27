@@ -6,6 +6,7 @@ import GamePlay from "./GamePlay";
 import HoleEditor from "./HoleEditor";
 import Link from "next/link";
 import { FullscreenMenuContext } from "./FullscreenGame";
+import { clearGameReturn, GameHoleContext, getGameReturn, retainGameReturn } from "./gameReturn";
 import fullscreenStyles from "./fullscreen.module.css";
 import dynamic from "next/dynamic";
 import useAvatar from "@/components/avatar/useAvatar";
@@ -25,6 +26,22 @@ export default function DiscGolfGame() {
   const [editing, setEditing] = useState<Hole | null>(null);
   const [error, setError] = useState("");
   const avatarState = useAvatar();
+
+  useEffect(() => {
+    retainGameReturn();
+    const returned = getGameReturn();
+    let mounted = true;
+    if (returned?.hole) {
+      const hole = returned.hole;
+      void Promise.resolve().then(() => {
+        if (mounted) setActive((a) => a.key === 0 && hole.id !== a.hole.id ? { hole, key: 1 } : a);
+      });
+    }
+    return () => {
+      mounted = false;
+      clearGameReturn();
+    };
+  }, []);
 
   useEffect(() => {
     let activeLoad = true;
@@ -114,6 +131,7 @@ export default function DiscGolfGame() {
 
   return (
     <FullscreenMenuContext.Provider value={{ visible: view === "play", items: fullscreenMenu }}>
+    <GameHoleContext.Provider value={active.hole}>
     <div className="mx-auto max-w-[1500px] px-3 py-5 sm:px-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl sm:text-4xl">Disc Golf Game</h1>
@@ -204,6 +222,7 @@ export default function DiscGolfGame() {
         </section>
       ) : null}
     </div>
+    </GameHoleContext.Provider>
     </FullscreenMenuContext.Provider>
   );
 }

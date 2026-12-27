@@ -9,6 +9,7 @@ import SpinDyeCollection from "@/components/SpinDyeCollection";
 import { securityRequest } from "@/lib/securityClient";
 import MessageInbox from "@/components/MessageInbox";
 import ProfileForm from "@/components/ProfileForm";
+import { returnsToGame } from "@/components/game/gameReturn";
 import ProfileSectionNav from "@/components/ProfileSectionNav";
 import ProfileTournamentPlan from "@/components/ProfileTournamentPlan";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
@@ -68,7 +69,7 @@ export default function ProfileDashboard() {
         <div className="mx-auto max-w-3xl px-4 pt-10 sm:px-6">
           <p className="rounded-2xl border border-line bg-card p-4 text-sm text-muted">
             Already have a profile?{" "}
-            <Link href="/login" className="font-semibold text-forest">
+            <Link href={returnsToGame() ? "/login?returnTo=game" : "/login"} className="font-semibold text-forest">
               Log in
             </Link>{" "}
             to edit it and read your messages.

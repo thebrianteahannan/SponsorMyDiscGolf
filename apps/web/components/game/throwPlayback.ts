@@ -23,8 +23,9 @@ type PlaybackAvatar = {
 export function getThrowMode(state: SceneState, basket: Point, tee?: Point): ThrowMode {
   const remaining = Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z);
   const type = DISCS.find((d) => d.id === state.settings?.discId)?.type;
+  const groundThrow = state.settings?.throwType === "roller" || state.settings?.throwType === "skip";
   if (canChoosePutt(remaining) && state.settings?.puttType) return state.settings.puttType;
-  if (remaining <= 10 && (type === "Putter" || type === "Approach")) return "putt";
+  if (!groundThrow && remaining <= 10 && (type === "Putter" || type === "Approach")) return "putt";
   const onTee = tee ? Math.hypot(tee.x - state.lie.x, tee.z - state.lie.z) < 0.1 : false;
   if (remaining <= 30 && !onTee) return "short";
   return remaining <= 30 || (state.settings?.velocity ?? 50) < 30 ? "approach" : "drive";

@@ -8,6 +8,7 @@ import { canChoosePutt } from "@/lib/game/upshots";
 import { SHORT_GAME } from "@/lib/game/shortGame";
 import { clamp } from "@/lib/game/holes";
 import DyePicker from "./DyePicker";
+import { PlayerSkillsPanel } from "./PlayerSkills";
 
 const TYPES: DiscType[] = ["Putter", "Approach", "Midrange", "Fairway", "Driver"];
 
@@ -49,18 +50,22 @@ export default function ThrowControls({
   disabled,
   estimatedDistance,
   remaining,
+  flying,
 }: {
   settings: ThrowSettings;
   onChange: (patch: Partial<ThrowSettings>) => void;
   disabled: boolean;
   estimatedDistance: number;
   remaining?: number;
+  flying?: boolean;
 }) {
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   const flight = flightFor(disc, settings.stability);
   const aim = ((settings.aim + 180) % 360 + 360) % 360 - 180;
 
   return (
+    <>
+    <fieldset disabled={flying ?? disabled} className="min-w-0"><PlayerSkillsPanel /></fieldset>
     <fieldset disabled={disabled} className="space-y-5 disabled:opacity-70">
       <div>
         <h2 className="mb-2 font-display text-xl">Choose your disc</h2>
@@ -162,12 +167,14 @@ export default function ThrowControls({
                   aria-pressed={settings.puttType === option.value}
                   onClick={() => onChange(option.value === "short" ? {
                     puttType: "short",
+                    throwType: undefined,
                     launch: 8,
                     hyzer: -5,
                     velocity: Math.round(clamp(12 + remaining * 0.65, 15, 50)),
                     ...(disc.type === "Putter" || disc.type === "Approach" || disc.type === "Midrange" ? {} : { discId: "approach" }),
                   } : option.value ? {
                     puttType: option.value,
+                    throwType: undefined,
                     style: "backhand",
                     ...(disc.type === "Putter" || disc.type === "Approach" ? {} : { discId: "putter" }),
                   } : { puttType: undefined })}
@@ -201,6 +208,7 @@ export default function ThrowControls({
           display={settings.hyzer === 0 ? "Flat" : settings.hyzer < 0 ? `Hyzer ${-settings.hyzer}°` : `Anhyzer ${settings.hyzer}°`}
           onChange={(v) => onChange({ hyzer: v })}
         />
+        <p className="text-xs text-muted">For a roller, use at least 35° of anhyzer and a low or downward launch angle.</p>
         <Slider
           label="Nose angle"
           min={-10}
@@ -212,5 +220,6 @@ export default function ThrowControls({
         <Slider label="Spin" min={20} max={100} step={5} value={settings.spin} display={`${settings.spin}%`} onChange={(v) => onChange({ spin: v })} />
       </div>
     </fieldset>
+    </>
   );
 }

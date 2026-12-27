@@ -10,6 +10,14 @@ export type AceReplay = {
   avatar: Avatar | null;
 };
 
+function parseSkillResult(value: unknown): ThrowSettings["skillResult"] | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.make !== "boolean" || typeof v.miss !== "number" || typeof v.angle !== "number") return null;
+  if (!Number.isFinite(v.miss) || !Number.isFinite(v.angle) || v.miss < 0 || v.miss > 100) return null;
+  return { make: v.make, miss: v.miss, angle: v.angle };
+}
+
 export function parseAceReplay(value: unknown): AceReplay | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
@@ -29,7 +37,9 @@ export function parseAceReplay(value: unknown): AceReplay | null {
       stability: s.stability,
       style: s.style,
       ...(s.puttType === "short" || s.puttType === "long" || s.puttType === "jump" || s.puttType === "step" ? { puttType: s.puttType } : {}),
+      ...(s.throwType === "air" || s.throwType === "roller" || s.throwType === "skip" ? { throwType: s.throwType } : {}),
       ...(parseSpinDye(s.dye) ? { dye: parseSpinDye(s.dye)! } : {}),
+      ...(parseSkillResult(s.skillResult) ? { skillResult: parseSkillResult(s.skillResult)! } : {}),
       aim: s.aim as number,
       launch: s.launch as number,
       hyzer: s.hyzer as number,

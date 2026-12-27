@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SHORT_GAME, type ThrowHandler } from "@/lib/game/shortGame";
+import { SHORT_GAME, THROW_TYPES, type ThrowHandler } from "@/lib/game/shortGame";
 type Options = {
   canvas: HTMLCanvasElement;
   camera: THREE.PerspectiveCamera;
@@ -23,9 +23,34 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   menu.setAttribute("role", "group");
   menu.setAttribute("aria-label", "Choose a throw");
   menu.setAttribute("data-disc-choices", "");
-  menu.className = "absolute z-20 grid w-[224px] -translate-x-1/2 -translate-y-full grid-cols-2 gap-1 rounded-xl border border-line bg-desk/95 p-1.5 shadow-lg";
+  menu.className = "absolute z-20 grid w-[276px] max-w-[calc(100%-8px)] -translate-x-1/2 -translate-y-full grid-cols-6 gap-1 rounded-xl border border-line bg-desk/95 p-1.5 shadow-lg";
   menu.hidden = true;
   parent.appendChild(menu);
+
+  const options = [
+    ...(["backhand", "forehand"] as const).map((style) => ({
+      label: style === "backhand" ? "Backhand" : "Forehand",
+      span: "col-span-3",
+      active: () => handler?.style === style,
+      select: () => handler?.selectStyle?.(style),
+    })),
+    ...THROW_TYPES.map((option) => ({
+      label: option.label,
+      span: "col-span-2",
+      active: () => handler?.throwType === option.value && (!handler?.putting || !handler.selected),
+      select: () => handler?.selectType?.(option.value),
+    })),
+  ].map((option) => {
+    const choice = document.createElement("button");
+    choice.type = "button";
+    choice.textContent = option.label;
+    choice.addEventListener("click", () => {
+      if (unavailable()) return;
+      option.select();
+    });
+    menu.appendChild(choice);
+    return { choice, ...option };
+  });
 
   const choices = SHORT_GAME.map((option) => {
     const choice = document.createElement("button");
@@ -42,12 +67,12 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   menuThrow.type = "button";
   menuThrow.textContent = "Throw";
   menuThrow.setAttribute("aria-label", "Throw disc");
-  menuThrow.className = "col-span-2 cursor-pointer rounded-lg bg-neon px-3 py-1.5 text-sm font-bold uppercase tracking-wider text-desk hover:brightness-110 focus-visible:outline-2 focus-visible:outline-neon";
+  menuThrow.className = "col-span-6 cursor-pointer rounded-lg bg-neon px-3 py-1.5 text-sm font-bold uppercase tracking-wider text-desk hover:brightness-110 focus-visible:outline-2 focus-visible:outline-neon";
   menuThrow.addEventListener("click", () => click());
   menu.appendChild(menuThrow);
 
   function showChoices() {
-    return Boolean(handler?.select);
+    return Boolean(handler?.select || handler?.selectType);
   }
 
   function inControls(target: EventTarget | null) {
@@ -135,13 +160,19 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       button.hidden = true;
       menu.hidden = false;
       const selected = handler?.selected;
-      for (const { choice, value } of choices) {
-        const active = selected === value;
+      const allChoices = [
+        ...options.map((o) => ({ choice: o.choice, active: o.active(), span: o.span })),
+        ...choices.map(({ choice, value }) => {
+          choice.hidden = !handler?.select;
+          return { choice, active: selected === value, span: "col-span-3" };
+        }),
+      ];
+      for (const { choice, active, span } of allChoices) {
         const key = active ? "active" : "inactive";
         if (choice.dataset.state !== key) {
           choice.dataset.state = key;
           choice.setAttribute("aria-pressed", String(active));
-          choice.className = `cursor-pointer rounded-lg border px-2 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-neon ${
+          choice.className = `${span} cursor-pointer rounded-lg border px-1 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-neon ${
             active ? "border-neon bg-neon/15 text-neon" : "border-line text-ink hover:bg-neon hover:text-desk"
           }`;
         }

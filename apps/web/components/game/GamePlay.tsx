@@ -9,18 +9,20 @@ import type { CameraMode, GameScene } from "./gameScene";
 import type { Avatar } from "@/lib/game/avatar";
 import dynamic from "next/dynamic";
 import { aceDisc, type AceReplay as AceReplayData } from "@/lib/game/aces";
-
-const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
 import { saveAce } from "@/lib/game/acesClient";
-import { throwHandler } from "@/lib/game/shortGame";
-import { isPutting } from "@/lib/game/puttingFlight";
+const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
+import { throwHandler } from "@/lib/game/shortGame"; import { isPutting } from "@/lib/game/puttingFlight";
+import { limitThrow } from "@/lib/game/skillThrows";
+import useGimme from "./useGimme";
+import WaterChoice, { WATER_MESSAGE, waterDecision, type WaterDecision } from "./WaterChoice";
+import { PlayerSkillsContext, SkillReward, usePlayerSkills } from "./PlayerSkills";
 import { getCurrentUser } from "@/lib/storage";
 import {
-  basketOf, clamp, distance, feet, formatRelative, headingTo, holeLength,
+  FT, basketOf, clamp, distance, feet, formatRelative, headingTo, holeLength,
   scoreName, teeOf, type Hole, type Point,
 } from "@/lib/game/holes";
 import {
-  DISCS, describeWind, randomWind, simulateThrow, solvePutt,
+  DISCS, describeWind, randomWind, solvePutt,
   type Simulation, type ThrowSettings, type Wind,
 } from "@/lib/game/physics";
 
@@ -31,6 +33,7 @@ type Round = {
   finished: boolean;
   wind: Wind;
   history: string[];
+  water?: WaterDecision;
 };
 
 const DEG = 180 / Math.PI;
@@ -43,14 +46,8 @@ function initialAim(hole: Hole, lie: Point) {
 function initialSettings(hole: Hole): ThrowSettings {
   return {
     discId: holeLength(hole) > 85 ? "driver" : holeLength(hole) > 55 ? "fairway" : "midrange",
-    stability: "stock",
-    aim: initialAim(hole, teeOf(hole)),
-    launch: 8,
-    hyzer: -5,
-    nose: 2,
-    velocity: 50,
-    spin: 75,
-    style: "backhand",
+    stability: "stock", aim: initialAim(hole, teeOf(hole)), launch: 8, hyzer: -5,
+    nose: 2, velocity: 50, spin: 75, style: "backhand",
   };
 }
 
@@ -84,10 +81,8 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const putting = isPutting(remaining, settings, disc.type);
   const wind = describeWind(round.wind, settings.aim);
 
-  const simulation = useMemo(
-    () => simulateThrow(hole, round.lie, settings, round.wind),
-    [hole, round.lie, settings, round.wind],
-  );
+  const skills = usePlayerSkills(hole, round.lie, settings, round.wind);
+  const simulation = skills.preview.sim, awardCoins = skills.complete;
   const preview = useMemo(() => {
     if (round.finished || previewMode === "off") return [];
     if (previewMode === "short") return simulation.frames.slice(0, Math.max(2, Math.ceil(simulation.frames.length * 0.35)));
@@ -174,7 +169,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     });
   }, [sceneReady, round.finished]);
 
-  const complete = useCallback((sim: Simulation) => {
+  const complete = useCallback((original: Simulation) => {
+    const water = original.outcome === "water" ? waterDecision(hole, original, original.next) : undefined;
+    const sim = water ? { ...original, next: water.edge, message: WATER_MESSAGE } : original;
     flyingRef.current = false;
     setFlying(false);
     setLastTrail(sim);
@@ -186,6 +183,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     const shortPutt = !finished && distance(sim.next, basketOf(hole)) <= 10;
     setRound((r) => ({
       ...r,
+      water,
       lie: finished ? { ...basketOf(hole) } : sim.next,
       strokes,
       penalties: r.penalties + penalty,
@@ -194,6 +192,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       history: [...r.history, `${feet(sim.carried)} ft — ${sim.message}`],
     }));
     if (finished) {
+      awardCoins(strokes);
       setBest((previous) => {
         const next = previous === null ? strokes : Math.min(previous, strokes);
         try {
@@ -207,19 +206,20 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       setSettings((s) => solvePutt(hole, sim.next, { ...s, puttType: undefined }, nextWind));
       setMessage(`${sim.message} Putt lined up; adjust the settings or throw.`);
     } else {
-      setSettings((s) => ({ ...s, aim: initialAim(hole, sim.next), puttType: undefined }));
+      setSettings((s) => ({ ...s, aim: initialAim(hole, sim.next), puttType: undefined, ...(s.throwType === "roller" || s.throwType === "skip" ? { throwType: undefined, launch: 8, hyzer: -5, nose: 2 } : {}) }));
     }
-  }, [hole, round.strokes]);
+  }, [hole, round.strokes, awardCoins]);
 
   function throwDisc() {
-    if (flyingRef.current || round.finished) return;
+    if (flyingRef.current || round.finished || round.water || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return;
     flyingRef.current = true;
     setFlying(true);
     setMessage("Disc in flight…");
-    const sim = simulation;
+    const actual = skills.execute();
+    const sim = actual.sim;
     if (round.strokes === 0 && sim.outcome === "holed") {
       const userId = getCurrentUser()?.id ?? null;
-      const replay = { hole, settings: { ...settings }, wind: { ...round.wind }, avatar: avatar ?? null };
+      const replay = { hole, settings: { ...actual.settings }, wind: { ...round.wind }, avatar: avatar ?? null };
       setAceReplay(replay);
       setAceStatus("Saving ace…");
       void saveAce({
@@ -241,8 +241,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     else complete(sim);
   }
 
+  useGimme({ hole, lie: round.lie, strokes: round.strokes, finished: round.finished || Boolean(round.water), flying, settings, sceneRef, flyingRef, setSettings, setFlying, setMessage, complete });
   useEffect(() => {
-    sceneRef.current?.onThrow(round.finished ? null : throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text)));
+    sceneRef.current?.onThrow(round.finished || round.water ? null : throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text), skills.skill));
   });
 
   function restart() {
@@ -281,7 +282,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         for (let velocity = 20; velocity <= 70; velocity += 5) {
           const candidate: ThrowSettings = {
             ...settings,
-            discId,
+            discId, throwType: undefined,
             stability: "stock",
             aim: baseAim + offset,
             launch: 8,
@@ -290,7 +291,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             velocity,
             spin: 75,
           };
-          const sim = simulateThrow(hole, round.lie, candidate, round.wind);
+          const sim = limitThrow(hole, round.lie, candidate, round.wind, skills.skill).sim;
           const score = sim.outcome === "holed"
             ? -1
             : sim.outcome === "water" || sim.outcome === "ob"
@@ -315,7 +316,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       : "—";
 
   return (
-    <div ref={gameRoot} className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] ${fs.className}`}>
+    <PlayerSkillsContext.Provider value={skills}><div ref={gameRoot} className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] ${fs.className}`}>
       <div className="min-w-0 space-y-4">
         <div data-game="score" className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-card p-3 text-center sm:grid-cols-6">
           {[
@@ -369,10 +370,11 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
 
           {!flying && !round.finished && !sceneError ? (
             <div data-game="hint" className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
-              Drag the trajectory line left or right to aim, up or down to change launch angle · Hover over it to adjust hyzer or anhyzer
+              Drag the trajectory line left or right to aim, up or down to change launch angle · Hover 10–15 ft along it to adjust hyzer or anhyzer
             </div>
           ) : null}
 
+          <WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />
           {round.finished ? (
             <div data-game="result" className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
               <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>
@@ -381,6 +383,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
               </p>
               {round.penalties ? <p className="text-sm text-muted">Includes {round.penalties} penalty {round.penalties === 1 ? "stroke" : "strokes"}.</p> : null}
               {round.strokes === 1 && aceStatus ? <p className="mt-2 text-sm text-muted">{aceStatus}</p> : null}
+              <SkillReward />
               <ScoreAd strokes={round.strokes} par={hole.par} />
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {aceReplay && !sceneError ? (
@@ -482,7 +485,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
                 ))}
               </ol>
             ) : <p className="text-sm text-muted">Your throws will appear here.</p>}
-            <p className="mt-3 text-xs text-muted">Water and out-of-bounds throws add one penalty stroke and return you to your previous lie.</p>
+            <p className="mt-3 text-xs text-muted">Water and out-of-bounds throws add one penalty stroke. After a water hazard, choose the edge of the water or your previous lie. Out-of-bounds throws return you to your previous lie.</p>
           </div>
         </div>
       </div>
@@ -490,8 +493,8 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       <FullscreenGame fs={fs} putting={putting} flying={flying} finished={round.finished} message={message} onThrow={throwDisc} onSkip={() => sceneRef.current?.skip()} />
       {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
       <aside data-game="controls" className="rounded-xl border border-line bg-card p-4 lg:self-start">
-        <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} estimatedDistance={feet(simulation.carried)} remaining={remaining} />
+        <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} flying={flying} estimatedDistance={feet(simulation.carried)} remaining={remaining} />
       </aside>
-    </div>
+    </div></PlayerSkillsContext.Provider>
   );
 }

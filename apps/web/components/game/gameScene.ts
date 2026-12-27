@@ -2,14 +2,16 @@ import * as THREE from "three";
 import { acquireSceneSlot, createBarkTexture, createHoleSky, createRenderer, createTurfTexture, detectQuality, releaseSceneSlot } from "@smdg/engine";
 import { createPuttingCircles } from "./puttingCircles";
 import { BASKET_SCALE, basketOf, holeBounds, teeOf, type Hole, type Point } from "@/lib/game/holes";
-import { treeShape, type Frame, type Simulation, type Wind } from "@/lib/game/physics";
+import { treeShape, type Frame, type Simulation, type ThrowSettings, type Wind } from "@/lib/game/physics";
 import { attachAimDrag } from "./aimDrag";
 import { attachAngleHover } from "./angleHover";
 import { createGameAvatar } from "@/components/avatar/gameAvatar";
 import type { Avatar } from "@/lib/game/avatar";
 import { createGameDisc } from "./gameDisc";
 import { createSponsorAds } from "./sponsorAds";
-import type { ThrowSettings } from "@/lib/game/physics";
+import { createPreviewAnchor } from "./previewAnchor";
+import { createTombstoneCelebration } from "./tombstoneCelebration";
+import { addTeeAndMarkers } from "./teeAndMarkers";
 
 export type CameraMode = "player" | "overview";
 export type SceneState = {
@@ -116,31 +118,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   }
 
   const tee = teeOf(hole);
-  const pad = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 0.08, 3),
-    new THREE.MeshStandardMaterial({ color: 0xaaa69a, roughness: 0.9 }),
-  );
-  pad.position.copy(vec(tee.x, 0.04, tee.z));
-  pad.receiveShadow = shadows;
-  scene.add(pad);
-  // Boundary markers show where the playable area ends.
-  const markerGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6);
-  const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xf4f1ea });
-  const markerPositions: Point[] = [];
-  for (let x = bounds.minX; x <= bounds.maxX; x += 10) {
-    markerPositions.push({ x, z: bounds.minZ }, { x, z: bounds.maxZ });
-  }
-  for (let z = bounds.minZ; z <= bounds.maxZ; z += 10) {
-    markerPositions.push({ x: bounds.minX, z }, { x: bounds.maxX, z });
-  }
-  const markers = new THREE.InstancedMesh(markerGeometry, markerMaterial, markerPositions.length);
+  addTeeAndMarkers(scene, tee, bounds, shadows);
   const dummy = new THREE.Object3D();
-  markerPositions.forEach((p, i) => {
-    dummy.position.copy(vec(p.x, 0.4, p.z));
-    dummy.updateMatrix();
-    markers.setMatrixAt(i, dummy.matrix);
-  });
-  scene.add(markers);
   const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x287fa8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.92 });
   for (const w of hole.water) {
     const geometry = new THREE.CircleGeometry(1, 48);
@@ -276,7 +255,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     scene.add(line);
     return line;
   };
-  const previewLine = makeLine(0xffffff, 0.85);
+  const previewLine = makeLine(0xffffff, 0.85), anchorPreview = createPreviewAnchor(previewLine, disc);
   const trailLine = makeLine(0xffe066, 0.9);
   const landing = new THREE.Mesh(
     new THREE.RingGeometry(0.7, 1, 32),
@@ -315,8 +294,9 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const desired = new THREE.Vector3();
   const desiredLook = new THREE.Vector3();
 
+  const celebration = createTombstoneCelebration(scene, canvas, disc);
   function placeDisc(f: Frame) {
-    disc.position.copy(vec(f.x, Math.max(0.08, f.y), f.z));
+    disc.position.copy(vec(f.x, f.tombstone ? f.y : Math.max(0.08, f.y), f.z));
     disc.rotation.set(f.nose, -f.heading, -f.bank, "YXZ");
   }
 
@@ -324,6 +304,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     if (!animation) return;
     const current = animation;
     animation = null;
+    celebration.stop();
     avatar.playback.finish();
     const frames = current.sim.frames;
     placeDisc(frames[frames.length - 1]);
@@ -353,7 +334,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   });
 
   const angleHover = attachAngleHover({
-    canvas, camera, disc, getState: () => state,
+    canvas, camera, disc, previewLine, scene, hole, getState: () => state,
     disabled: () => !aimHandler || Boolean(animation) || disposed,
     dragging: () => aimDrag.active(),
   });
@@ -365,11 +346,19 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     let focus: Frame | null = null;
     const time = now / 1000;
     const updatedAvatar = Boolean(animation);
-    if (animation && avatar.playback.advance(animation, state, delta, time)) {
+    if (animation && celebration.active()) {
+      focus = animation.sim.frames[animation.sim.frames.length - 1];
+      if (!celebration.update(delta, desired, desiredLook, animation.sim)) { finish(); focus = null; }
+    } else if (animation && avatar.playback.advance(animation, state, delta, time)) {
       const { sim } = animation;
       const index = Math.min(Math.floor(animation.elapsed / sim.dt), sim.frames.length - 1);
       if (index >= sim.frames.length - 1 && !avatar.playback.holdFinish()) {
-        finish();
+        if (sim.tombstone) {
+          focus = sim.frames[sim.frames.length - 1];
+          celebration.start(sim);
+          celebration.update(0, desired, desiredLook, sim);
+          setLine(trailLine, avatar.playback.trail(sim.frames, sim.frames.length - 1, sim.dt, true));
+        } else finish();
       } else {
         focus = sim.frames[index];
         avatar.playback.place(placeDisc, focus, sim.frames[0]);
@@ -378,7 +367,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       }
     }
 
-    if (state.camera === "overview") {
+    if (celebration.active()) { /* Close-up camera set by the celebration. */ } else if (state.camera === "overview") {
       const size = Math.max(length, width / Math.max(0.5, camera.aspect));
       desired.copy(vec(cx, size * 1.05 + 15, cz - size * 0.28));
       desiredLook.copy(vec(cx, 0, cz));
@@ -423,7 +412,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     puttingCircles.render(focus ?? state.lie, state.aim);
     angleHover.render();
     if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
-    renderer.render(scene, camera);
+    if (!animation) anchorPreview(state.aim); renderer.render(scene, camera);
     frameId = requestAnimationFrame(tick);
   }
   frameId = requestAnimationFrame(tick);
@@ -471,6 +460,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       aimDrag.dispose();
       angleHover.dispose();
       puttingCircles.dispose();
+      celebration.dispose();
       animation = null;
       cancelAnimationFrame(frameId);
       observer.disconnect();

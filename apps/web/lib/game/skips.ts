@@ -1,0 +1,108 @@
+import {
+  BASKET_SCALE, FT, basketOf, clamp, distance, headingTo, holeBounds, inWater, pathDistance,
+  type Hole, type Point,
+} from "./holes";
+import { DISCS, flightFor, treeShape, type Frame, type Outcome, type Simulation, type ThrowSettings } from "./physics";
+
+export function skipLanding(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation): Simulation {
+  if (sim.outcome === "holed") return sim;
+  const landing = sim.frames.findIndex((f, i) => i > 0 && f.y <= 0.04);
+  if (landing < 0) return sim;
+  const first = sim.frames[landing];
+  const wet = (p: Point) => hole.water.some((w) => inWater(p, w));
+  if (wet(first)) return sim;
+
+  const frames: Frame[] = sim.frames.slice(0, landing + 1);
+  const dt = sim.dt;
+  // Use the last airborne frames to recover the speed before ground contact.
+  const end = landing - 1;
+  const begin = Math.max(0, end - 1);
+  let impactSpeed = begin < end ? distance(sim.frames[begin], sim.frames[end]) / dt : settings.velocity * 0.44704;
+  let descent = begin < end ? Math.abs(sim.frames[end].y - sim.frames[begin].y) / dt : 3;
+  if (landing === 1) {
+    impactSpeed = distance(sim.frames[0], first) / dt;
+    descent = Math.abs(first.y - sim.frames[0].y) / dt;
+  }
+
+  const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
+  const flight = flightFor(disc, settings.stability);
+  const hand = settings.style === "backhand" ? 1 : -1;
+  const basket = basketOf(hole);
+  const bounds = holeBounds(hole);
+  let { x, z, heading } = first;
+  let bank = first.bank;
+  let speed = impactSpeed * clamp(0.65 + disc.flight.speed * 0.012, 0.65, 0.82);
+  let vy = clamp(2.6 + descent * 0.12, 2.8, 3.8);
+  let y = 0.04;
+  let outcome: Outcome = "landed";
+  let treeHits = sim.treeHits;
+  let bounces = 1;
+  let skipped = 0;
+  const fairway = (p: Point) => pathDistance(p, hole.path) <= hole.fairwayWidth / 2;
+  if (!fairway(first)) speed *= 0.75;
+  heading -= hand * (0.12 + flight.fade * 0.035);
+
+  for (let i = 0; i < 90 && speed > 0.15; i++) {
+    const nx = x + Math.sin(heading) * speed * dt;
+    const nz = z + Math.cos(heading) * speed * dt;
+    const ny = y + vy * dt - 0.5 * 9.81 * dt * dt;
+    vy -= 9.81 * dt;
+    const tree = hole.trees.some((tr) => {
+      const shape = treeShape(tr.scale, tr.pine);
+      return Math.hypot(nx - tr.x, nz - tr.z) < shape.trunk + 0.08 && ny < shape.canopyY;
+    });
+    if (tree) {
+      treeHits++;
+      break;
+    }
+    if (Math.hypot(nx - basket.x, nz - basket.z) < 0.12 * BASKET_SCALE) break;
+
+    x = nx;
+    z = nz;
+    skipped += speed * dt;
+    y = ny;
+    if (y <= 0.04) {
+      y = 0.04;
+      if (wet({ x, z })) {
+        outcome = "water";
+      } else if (bounces < 3 && speed > 3) {
+        bounces++;
+        speed *= fairway({ x, z }) ? 0.72 : 0.5;
+        vy = Math.max(1.4, Math.abs(vy) * 0.65);
+        heading -= hand * (0.08 + flight.fade * 0.025);
+      } else {
+        vy = 0;
+        speed *= 0.45;
+      }
+    }
+    if (bounces >= 3 && y <= 0.04) speed *= Math.exp(-5 * dt);
+    bank *= 0.94;
+    frames.push({ x, y, z, bank, nose: 0, heading });
+    if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) outcome = "ob";
+    if (outcome !== "landed") break;
+    if (bounces >= 3 && y <= 0.04 && speed < 0.5) break;
+  }
+
+  if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) outcome = "ob";
+  if (outcome === "landed" && wet({ x, z })) outcome = "water";
+  const last = frames[frames.length - 1];
+  frames[frames.length - 1] = { ...last, y: 0.04, bank: 0, nose: 0 };
+
+  const rest = { x, z };
+  let next = rest;
+  let message: string;
+  if (outcome === "water" || outcome === "ob") {
+    next = { ...start };
+    message = outcome === "water"
+      ? "Water hazard. One penalty stroke; throw again from your previous lie."
+      : "Out of bounds. One penalty stroke; throw again from your previous lie.";
+  } else {
+    const bd = distance(rest, basket);
+    if (bd < 0.8) {
+      const h = bd > 0.001 ? headingTo(basket, rest) : settings.aim * Math.PI / 180;
+      next = { x: basket.x + Math.sin(h) * 0.8, z: basket.z + Math.cos(h) * 0.8 };
+    }
+    message = `${treeHits ? `Hit ${treeHits === 1 ? "a tree" : `${treeHits} trees`}. ` : ""}Skipped ${Math.round(skipped / FT)} ft. ${Math.round(distance(next, basket) / FT)} ft to the basket.`;
+  }
+  return { ...sim, frames, outcome, rest, next, treeHits, carried: distance(start, rest), message };
+}

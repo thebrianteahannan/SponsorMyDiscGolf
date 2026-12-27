@@ -4,6 +4,8 @@ import {
 } from "./holes";
 import { planUpshot, upshotPoint } from "./upshots";
 import { isPutting, realisticPutt } from "./puttingFlight";
+import { intentionalRoller, startRoller, stepRoller, type Roller } from "./rollers";
+import { isTombstone } from "./tombstones"; import { skipLanding } from "./skips";
 import type { SpinDye } from "../spinDye";
 
 export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
@@ -56,14 +58,15 @@ export type ThrowSettings = {
   /** 0 to 100 */
   spin: number;
   style: ThrowStyle;
-  puttType?: "short" | "long" | "jump" | "step";
+  puttType?: "short" | "long" | "jump" | "step"; throwType?: "air" | "roller" | "skip";
+  skillResult?: { make: boolean; miss: number; angle: number };
   dye?: SpinDye;
 };
 
 /** Wind vector in m/s, pointing where the air is moving. */
 export type Wind = { x: number; z: number };
 
-export type Frame = { x: number; y: number; z: number; bank: number; nose: number; heading: number };
+export type Frame = { x: number; y: number; z: number; bank: number; nose: number; heading: number; tombstone?: boolean };
 export type Outcome = "landed" | "holed" | "water" | "ob";
 export type Simulation = {
   frames: Frame[];
@@ -74,6 +77,7 @@ export type Simulation = {
   treeHits: number;
   carried: number;
   message: string;
+  tombstone?: boolean;
 };
 
 const RAD = Math.PI / 180;
@@ -110,8 +114,8 @@ export function treeShape(scale: number, pine: boolean) {
 }
 
 export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
-  const sim = simulateFlight(hole, start, settings, wind);
-  const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
+  const flight = simulateFlight(hole, start, settings, wind);
+  const sim = settings.throwType === "skip" ? skipLanding(hole, start, settings, flight) : flight; const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   return isPutting(distance(start, basketOf(hole)), settings, disc.type)
     ? realisticPutt(hole, start, settings, sim)
     : sim;
@@ -143,6 +147,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
   const basketHeading = headingTo(start, basket);
   const aimError = Math.abs(Math.atan2(Math.sin(aim - basketHeading), Math.cos(aim - basketHeading)));
   const assistedPutt =
+    !settings.skillResult && settings.throwType !== "roller" && settings.throwType !== "skip" &&
     puttAssist > 0 &&
     (disc.type === "Putter" || disc.type === "Approach") &&
     aimError <= 12 * puttAssist * RAD &&
@@ -150,7 +155,10 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
     settings.launch >= -10 && settings.launch <= 30 &&
     settings.velocity >= Math.max(3, startFeet * 0.45) &&
     settings.velocity <= 50;
-  const upshot = planUpshot(hole, start, settings, wind, disc.type);
+  const upshot = intentionalRoller(settings) ? null : planUpshot(hole, start, settings, wind, disc.type);
+  let roller: Roller | null = null;
+  let tombstone = false, maxHeight = y;
+  let rolled = 0;
   const frames: Frame[] = [];
   let treeHits = 0;
   let cooldown = 0;
@@ -163,10 +171,14 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
   const record = () => {
     frames.push({
       x, y, z,
-      bank: landed ? bank * Math.max(0, 1 - groundTime / 0.3) : bank,
+      bank: tombstone ? bank + (Math.sign(bank) * Math.PI / 2 - bank) * clamp(groundTime / 0.15, 0, 1)
+        : landed && !roller ? bank * Math.max(0, 1 - groundTime / 0.3) : bank,
       nose: landed ? 0 : nose,
       heading: Math.hypot(vx, vz) > 0.2 ? Math.atan2(vx, vz) : (frames[frames.length - 1]?.heading ?? aim),
+      ...(tombstone ? { tombstone: true } : {}),
     });
+    const frame = frames[frames.length - 1];
+    if (tombstone) frame.y = 0.27 - 0.16 * clamp(groundTime / 0.15, 0, 1);
   };
   record();
 
@@ -331,6 +343,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
         vz *= -0.2;
       }
 
+      maxHeight = Math.max(maxHeight, y);
       if (y <= 0.04) {
         y = 0.04;
         landed = true;
@@ -339,11 +352,48 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
           record();
           break;
         }
+        if (isTombstone(hole, { x, z }, bank, maxHeight, settings, Boolean(upshot) || assistedPutt)) {
+          tombstone = true;
+          vx = vy = vz = 0;
+          record();
+          continue;
+        }
+        roller = startRoller(x, y, z, vx, vz, bank, settings, guided || assistedPutt);
         vy = 0;
         // Putters and approach discs sit down; faster discs skip farther.
         const skip = guided ? 0 : 0.12 + f.speed * 0.025;
         vx *= skip;
         vz *= skip;
+      }
+    } else if (tombstone) {
+      groundTime += STEP;
+      if (groundTime >= 0.15) {
+        record();
+        break;
+      }
+    } else if (roller) {
+      const previousX = x, previousZ = z;
+      const hit = stepRoller(roller, hole, settings, f, STEP);
+      x = roller.x;
+      y = roller.y;
+      z = roller.z;
+      bank = roller.bank;
+      nose = 0;
+      vx = Math.sin(roller.heading) * roller.speed;
+      vz = Math.cos(roller.heading) * roller.speed;
+      rolled += Math.hypot(x - previousX, z - previousZ);
+      if (hit.treeHit !== null && !hitTrees.has(hit.treeHit)) {
+        hitTrees.add(hit.treeHit);
+        treeHits++;
+      }
+      if (hole.water.some((w) => inWater({ x, z }, w))) {
+        outcome = "water";
+        record();
+        break;
+      }
+      if (roller.done) {
+        record();
+        break;
       }
     } else {
       groundTime += STEP;
@@ -396,13 +446,18 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       const h = bd > 0.001 ? headingTo(basket, rest) : aim + Math.PI;
       next = { x: basket.x + Math.sin(h) * 0.8, z: basket.z + Math.cos(h) * 0.8 };
     }
+    if (!message && tombstone) {
+      message = `Tombstone! The disc stuck upright in the ground ${Math.round(distance(next, basket) / FT)} ft from the basket.`;
+    }
     if (!message) {
       message = treeHits
         ? `Hit ${treeHits === 1 ? "a tree" : `${treeHits} trees`}. ${Math.round(distance(next, basket) / FT)} ft to the basket.`
-        : `Landed ${Math.round(distance(next, basket) / FT)} ft from the basket.`;
+        : roller
+          ? `Rolled ${Math.round(rolled / FT)} ft. ${Math.round(distance(next, basket) / FT)} ft to the basket.`
+          : `Landed ${Math.round(distance(next, basket) / FT)} ft from the basket.`;
     }
   }
-  return { frames, dt: STEP * 2, outcome, rest, next, treeHits, carried: distance(start, rest), message };
+  return { frames, dt: STEP * 2, outcome, rest, next, treeHits, carried: distance(start, rest), message, ...(tombstone && outcome === "landed" ? { tombstone: true } : {}) };
 }
 
 /** Find a level putt that reaches the basket, if one exists. */
@@ -412,7 +467,7 @@ export function solvePutt(hole: Hole, start: Point, current: ThrowSettings, wind
   const aim = headingTo(start, basket) / RAD;
   const base: ThrowSettings = {
     ...current,
-    discId: "putter",
+    ...(current.throwType ? { throwType: undefined } : {}), discId: "putter",
     stability: "stock",
     aim,
     launch: d < 8 ? 0 : 3,

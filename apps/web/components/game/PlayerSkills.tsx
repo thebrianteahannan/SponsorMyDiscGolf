@@ -1,0 +1,228 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentUser } from "@/lib/storage";
+import { securityRequest } from "@/lib/securityClient";
+import {
+  BASE_SKILL, SKILL_LEVELS, activeSkill, applyProgress, emptyProgress, holeReward,
+  ownsPlayer, parseProgress, type GameProgress, type PlayerSkill, type ProgressAction,
+} from "@/lib/game/skills";
+import { executeSkillThrow, limitThrow, mistakeChance } from "@/lib/game/skillThrows";
+import { basketOf, distance, type Hole, type Point } from "@/lib/game/holes";
+import { DISCS, type ThrowSettings, type Wind } from "@/lib/game/physics";
+import { isPutting } from "@/lib/game/puttingFlight";
+
+const GUEST = "smdg-game-skills-guest";
+
+type State = {
+  userId: string | null;
+  own: PlayerSkill | null;
+  progress: GameProgress;
+  loading: boolean;
+};
+
+function readGuest(): GameProgress {
+  try {
+    return parseProgress(JSON.parse(window.localStorage.getItem(GUEST) ?? "null"));
+  } catch {
+    return emptyProgress();
+  }
+}
+
+export function usePlayerSkills(hole: Hole, lie: Point, settings: ThrowSettings, wind: Wind) {
+  const [state, setState] = useState<State>({ userId: null, own: null, progress: emptyProgress(), loading: true });
+  const stateRef = useRef(state);
+  const [error, setError] = useState("");
+  const [reward, setReward] = useState("");
+  const [pending, setPending] = useState(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  const update = useCallback((next: State) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let previous: string | undefined;
+    const load = () => {
+      let id: string | null = null;
+      try {
+        id = getCurrentUser()?.id ?? null;
+      } catch {
+        // Guests can still play.
+      }
+      if ((id ?? "") === previous) return;
+      previous = id ?? "";
+      setError("");
+      setReward("");
+      if (!id) {
+        update({ userId: null, own: null, progress: readGuest(), loading: false });
+        return;
+      }
+      update({ userId: id, own: null, progress: emptyProgress(), loading: true });
+      void securityRequest<{ own: PlayerSkill | null; progress: GameProgress }>("/api/game/skills")
+        .then((data) => {
+          if (active && previous === id) update({ userId: id, own: data.own, progress: parseProgress(data.progress), loading: false });
+        })
+        .catch(() => {
+          if (active && previous === id) {
+            update({ userId: id, own: null, progress: emptyProgress(), loading: false });
+            setError("Could not load your player skills. Reload the page to try again.");
+          }
+        });
+    };
+    void Promise.resolve().then(() => { if (active) load(); });
+    window.addEventListener("focus", load);
+    window.addEventListener("storage", load);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", load);
+      window.removeEventListener("storage", load);
+    };
+  }, [update]);
+
+  const act = useCallback((change: ProgressAction) => {
+    const userId = stateRef.current.userId;
+    setPending((n) => n + 1);
+    const run = async () => {
+      try {
+        if (stateRef.current.userId !== userId) return;
+        let progress: GameProgress;
+        if (!userId) {
+          progress = applyProgress(stateRef.current.progress, change);
+          try {
+            window.localStorage.setItem(GUEST, JSON.stringify(progress));
+          } catch {
+            // Keep progress for this session if storage is unavailable.
+          }
+        } else {
+          const data = await securityRequest<{ progress: GameProgress }>("/api/game/skills", { userId, change });
+          progress = parseProgress(data.progress);
+        }
+        if (stateRef.current.userId === userId) update({ ...stateRef.current, progress });
+        setError("");
+        if (change.action === "complete") setReward(`You earned ${holeReward(change.strokes, change.par)} coins.`);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not save your game progress.");
+      } finally {
+        setPending((n) => n - 1);
+      }
+    };
+    queue.current = queue.current.then(run);
+  }, [update]);
+
+  const skill = state.loading ? BASE_SKILL : activeSkill(state.progress, state.own);
+  const preview = useMemo(() => limitThrow(hole, lie, settings, wind, skill), [hole, lie, settings, wind, skill]);
+
+  const complete = useCallback((strokes: number) => {
+    setReward("");
+    act({ action: "complete", id: crypto.randomUUID(), strokes, par: hole.par });
+  }, [act, hole.par]);
+
+  return {
+    ...state, skill, preview, error, reward, busy: pending > 0, act, complete, stateRef,
+    hole, lie, settings, wind,
+    execute: () => executeSkillThrow(hole, lie, settings, wind, skill, preview),
+  };
+}
+
+type Skills = ReturnType<typeof usePlayerSkills>;
+export const PlayerSkillsContext = createContext<Skills | null>(null);
+
+export function PlayerSkillsPanel() {
+  const game = useContext(PlayerSkillsContext);
+  if (!game) return null;
+  const { skill, own, progress, loading, busy, act } = game;
+  const d = distance(game.lie, basketOf(game.hole));
+  const disc = DISCS.find((item) => item.id === game.settings.discId) ?? DISCS[0];
+  const putting = isPutting(d, game.settings, disc.type);
+
+  return (
+    <details open className="mb-5 rounded-lg border border-line bg-inset p-3">
+      <summary className="cursor-pointer font-display text-lg">
+        Player skills · {loading ? "Loading…" : skill.name}
+      </summary>
+      {!loading ? (
+        <div className="mt-3 space-y-3 text-sm">
+          <p className="text-xs text-muted">
+            {skill.id === "own"
+              ? `Based on your PDGA rating of ${skill.rating} and tournament stats.`
+              : skill.id === "base"
+                ? "Base-level player. Finish holes to earn coins and unlock better players."
+                : `Unlocked player · ${skill.rating} rated`}
+          </p>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            {[
+              ["Max drive", `${skill.maxDrive} ft`],
+              ["C1 putts", `${skill.c1}%`],
+              ["C2 putts", `${skill.c2}%`],
+              ["Accuracy", `${skill.accuracy}`],
+              ["Consistency", `${skill.consistency}`],
+              ["Coins", `${progress.coins}`],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded bg-card p-2">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="font-sport font-semibold text-neon">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs text-muted">
+            {putting && d <= 20
+              ? `Your base chance of making a putt in Circle ${d <= 10 ? 1 : 2} is ${d <= 10 ? skill.c1 : skill.c2}%. Aim, disc choice, and wind also affect the result.`
+              : `Chance of a major mistake on this throw: ${Math.round(mistakeChance(game.hole, game.lie, game.settings, game.wind, skill) * 100)}%.`}
+            {game.preview.limited ? ` This throw is limited to ${skill.maxDrive} ft.` : ""}
+          </p>
+          <details>
+            <summary className="cursor-pointer font-semibold text-neon">Choose, earn, or buy players</summary>
+            <div className="mt-2 space-y-2">
+              <p className="text-xs text-muted">
+                Earn 20 coins for finishing a hole, plus 10 for par or better and 10 more for birdie or better. An ace adds 20.
+                Holes completed: {progress.completed}.
+                {!game.userId ? " Guest progress is saved in this browser." : ""}
+              </p>
+              {own ? (
+                <div className="flex items-center justify-between gap-2 rounded border border-line p-2">
+                  <span>My avatar · PDGA {own.rating}</span>
+                  <button type="button" disabled={busy || skill.id === "own"} onClick={() => act({ action: "select", player: "own" })} className="rounded border border-line px-2 py-1 text-xs disabled:opacity-50">
+                    {skill.id === "own" ? "Playing" : "Play"}
+                  </button>
+                </div>
+              ) : null}
+              {SKILL_LEVELS.map((level) => {
+                const owned = ownsPlayer(progress, level.id);
+                const selected = skill.id === level.id;
+                return (
+                  <div key={level.id} className={`rounded border p-2 ${selected ? "border-neon" : "border-line"}`}>
+                    <div className="font-semibold">{level.name}{level.id === "base" ? "" : ` · ${level.rating}`}</div>
+                    <div className="text-xs text-muted">
+                      {level.maxDrive} ft · C1 {level.c1}% · C2 {level.c2}% · Accuracy {level.accuracy} · Consistency {level.consistency}
+                    </div>
+                    {!owned ? <div className="mt-1 text-xs text-muted">Free after completing {level.holes} holes</div> : null}
+                    <div className="mt-2 flex gap-2">
+                      {owned ? (
+                        <button type="button" disabled={busy || selected} onClick={() => act({ action: "select", player: level.id })} className="rounded border border-line px-2 py-1 text-xs disabled:opacity-50">
+                          {selected ? "Playing" : "Play"}
+                        </button>
+                      ) : (
+                        <button type="button" disabled={busy || progress.coins < level.price} onClick={() => act({ action: "buy", player: level.id })} className="rounded bg-neon px-2 py-1 text-xs font-semibold text-desk disabled:opacity-50">
+                          Buy for {level.price} coins
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        </div>
+      ) : null}
+      {game.error ? <p role="alert" className="mt-2 text-xs text-[#ff8f8f]">{game.error}</p> : null}
+    </details>
+  );
+}
+
+export function SkillReward() {
+  const game = useContext(PlayerSkillsContext);
+  return game?.reward ? <p className="mt-2 text-sm text-neon">{game.reward}</p> : null;
+}

@@ -1,0 +1,139 @@
+import type { PlayerProfile } from "../types";
+
+export type PlayerSkill = {
+  id: string;
+  name: string;
+  rating: number;
+  maxDrive: number;
+  c1: number;
+  c2: number;
+  accuracy: number;
+  consistency: number;
+};
+
+export const SKILL_LEVELS: Array<PlayerSkill & { price: number; holes: number }> = [
+  { id: "base", name: "Beginner", rating: 800, maxDrive: 220, c1: 60, c2: 15, accuracy: 55, consistency: 60, price: 0, holes: 0 },
+  { id: "recreational", name: "Recreational", rating: 850, maxDrive: 260, c1: 70, c2: 22, accuracy: 65, consistency: 69, price: 40, holes: 3 },
+  { id: "intermediate", name: "Intermediate", rating: 900, maxDrive: 310, c1: 78, c2: 30, accuracy: 74, consistency: 77, price: 100, holes: 8 },
+  { id: "advanced", name: "Advanced", rating: 950, maxDrive: 360, c1: 85, c2: 40, accuracy: 83, consistency: 84, price: 200, holes: 15 },
+  { id: "pro", name: "Pro", rating: 1000, maxDrive: 420, c1: 91, c2: 52, accuracy: 91, consistency: 91, price: 350, holes: 30 },
+  { id: "elite", name: "Elite pro", rating: 1050, maxDrive: 480, c1: 96, c2: 65, accuracy: 97, consistency: 96, price: 500, holes: 50 },
+];
+
+export const BASE_SKILL: PlayerSkill = SKILL_LEVELS[0];
+
+export function skillForRating(rating: number): PlayerSkill {
+  let level = SKILL_LEVELS[0];
+  for (const candidate of SKILL_LEVELS) {
+    if (rating >= candidate.rating) level = candidate;
+  }
+  const { id, name, maxDrive, c1, c2, accuracy, consistency } = level;
+  return { id, name, rating, maxDrive, c1, c2, accuracy, consistency };
+}
+
+export function pdgaSkill(profile: PlayerProfile): PlayerSkill | null {
+  if (!profile.pdgaNumber?.replace(/\D/g, "")) return null;
+  const history = (profile.ratingHistory ?? [])
+    .filter((entry) => Number.isFinite(entry.rating) && entry.rating > 0)
+    .slice()
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const rating = [profile.rating, history[0]?.rating, profile.highestRating]
+    .find((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+  if (!rating) return null;
+  const skill = skillForRating(rating);
+  const tournaments = Math.max(profile.tournamentsPlayedThisYear || 0, profile.pastTournaments?.length || 0);
+  const recent = history.slice(0, 4).map((entry) => entry.rating);
+  const stable = recent.length >= 2 && Math.max(...recent) - Math.min(...recent) <= 15;
+  const points = (profile.seasonPoints?.proTotal || 0) + (profile.seasonPoints?.amateurTotal || 0);
+  const experience = tournaments >= 15 ? 2 : tournaments >= 5 ? 1 : 0;
+  return {
+    ...skill,
+    id: "own",
+    name: profile.name || "My avatar",
+    accuracy: Math.min(99, skill.accuracy + (points > 0 ? 1 : 0)),
+    consistency: Math.min(99, skill.consistency + experience + (stable ? 1 : 0)),
+  };
+}
+
+export type GameProgress = {
+  coins: number;
+  completed: number;
+  unlocked: string[];
+  selected: string;
+  recent: string[];
+};
+
+export type ProgressAction =
+  | { action: "complete"; id: string; strokes: number; par: number }
+  | { action: "buy" | "select"; player: string };
+
+export function emptyProgress(): GameProgress {
+  return { coins: 0, completed: 0, unlocked: [], selected: "own", recent: [] };
+}
+
+export function parseProgress(value: unknown): GameProgress {
+  if (!value || typeof value !== "object") return emptyProgress();
+  const v = value as Partial<GameProgress>;
+  const count = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  return {
+    coins: count(v.coins),
+    completed: count(v.completed),
+    unlocked: Array.isArray(v.unlocked) ? v.unlocked.filter((id) => SKILL_LEVELS.some((s) => s.id === id)) : [],
+    selected: typeof v.selected === "string" ? v.selected : "own",
+    recent: Array.isArray(v.recent) ? v.recent.filter((id): id is string => typeof id === "string").slice(-30) : [],
+  };
+}
+
+export function ownsPlayer(progress: GameProgress, id: string) {
+  const level = SKILL_LEVELS.find((s) => s.id === id);
+  return Boolean(level && (id === "base" || progress.unlocked.includes(id) || progress.completed >= level.holes));
+}
+
+export function activeSkill(progress: GameProgress, own: PlayerSkill | null): PlayerSkill {
+  if (progress.selected === "own") return own ?? BASE_SKILL;
+  const level = SKILL_LEVELS.find((s) => s.id === progress.selected);
+  return level && ownsPlayer(progress, level.id) ? level : own ?? BASE_SKILL;
+}
+
+export function holeReward(strokes: number, par: number) {
+  return 20 + (strokes <= par ? 10 : 0) + (strokes < par ? 10 : 0) + (strokes === 1 ? 20 : 0);
+}
+
+export function applyProgress(progress: GameProgress, action: ProgressAction): GameProgress {
+  const next = { ...progress, unlocked: [...progress.unlocked], recent: [...progress.recent] };
+  if (!action || typeof action !== "object") throw new Error("Invalid game action.");
+  if (action.action === "complete") {
+    if (typeof action.id !== "string" || !action.id || action.id.length > 100 ||
+      !Number.isInteger(action.strokes) || action.strokes < 1 || action.strokes > 1000 ||
+      !Number.isInteger(action.par) || action.par < 2 || action.par > 6) {
+      throw new Error("Invalid hole result.");
+    }
+    if (next.recent.includes(action.id)) return next;
+    next.completed++;
+    next.coins += holeReward(action.strokes, action.par);
+    next.recent = [...next.recent, action.id].slice(-30);
+    for (const level of SKILL_LEVELS) {
+      if (level.id !== "base" && next.completed >= level.holes && !next.unlocked.includes(level.id)) {
+        next.unlocked.push(level.id);
+      }
+    }
+    return next;
+  }
+  if (action.action === "buy" || action.action === "select") {
+    if (action.action === "select" && action.player === "own") {
+      next.selected = "own";
+      return next;
+    }
+    const level = SKILL_LEVELS.find((s) => s.id === action.player);
+    if (!level) throw new Error("Unknown player.");
+    if (action.action === "buy" && !ownsPlayer(next, level.id)) {
+      if (next.coins < level.price) throw new Error("You don't have enough coins for this player.");
+      next.coins -= level.price;
+      next.unlocked.push(level.id);
+    }
+    if (!ownsPlayer(next, level.id)) throw new Error("Earn or buy this player first.");
+    next.selected = level.id;
+    return next;
+  }
+  throw new Error("Invalid game action.");
+}

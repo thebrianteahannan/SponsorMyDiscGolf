@@ -2,6 +2,7 @@ import { BASKET_SCALE, MPH, basketOf, clamp, distance, headingTo, type Hole, typ
 import { treeShape, type Frame, type Simulation, type ThrowSettings } from "./physics";
 
 export function isPutting(remaining: number, settings: ThrowSettings | undefined, discType: string | undefined) {
+  if (settings?.throwType === "roller" || settings?.throwType === "skip") return false;
   if (remaining > 10 && remaining <= 60 && settings?.puttType) {
     return settings.puttType !== "short";
   }

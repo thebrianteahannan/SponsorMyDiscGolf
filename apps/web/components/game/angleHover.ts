@@ -1,9 +1,15 @@
 import * as THREE from "three";
 import type { SceneState } from "./gameScene";
+import { FT } from "@/lib/game/holes";
 import { attachDiscHover } from "./discHover";
+import { attachDiscBag } from "./discBag";
+import type { Hole } from "@/lib/game/holes";
 
 type Options = {
+  scene: THREE.Scene;
+  hole: Hole;
   disc: THREE.Object3D;
+  previewLine: THREE.Line;
   canvas: HTMLCanvasElement;
   camera: THREE.PerspectiveCamera;
   getState: () => SceneState;
@@ -11,8 +17,9 @@ type Options = {
   dragging: () => boolean;
 };
 
-export function attachAngleHover({ canvas, camera, disc, getState, disabled, dragging }: Options) {
+export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hole, getState, disabled, dragging }: Options) {
   const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging });
+  const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging });
   const parent = canvas.parentElement ?? document.body;
   const overlay = document.createElement("div");
   overlay.className = "pointer-events-none absolute z-10";
@@ -42,23 +49,33 @@ export function attachAngleHover({ canvas, camera, disc, getState, disabled, dra
 
   function nearLine(clientX: number, clientY: number) {
     const rect = canvas.getBoundingClientRect();
-    const frames = getState().preview;
+    if (!previewLine.visible) return null;
+    const positions = previewLine.geometry.getAttribute("position");
+    if (!positions) return null;
+    const count = Math.min(positions.count, previewLine.geometry.drawRange.count);
     camera.updateMatrixWorld();
+    disc.updateMatrixWorld(true);
+    const origin = disc.getWorldPosition(new THREE.Vector3());
     let best = Infinity;
     let result = { x: 0, y: 0 };
+    let resultDistance = 0;
+    const point = new THREE.Vector3();
     const project = (i: number) => {
-      const f = frames[i];
-      projected.set(f.x, f.y, -f.z).project(camera);
+      point.fromBufferAttribute(positions, i);
+      previewLine.localToWorld(point);
+      const distance = Math.hypot(point.x - origin.x, point.z - origin.z) / FT;
+      projected.copy(point).project(camera);
       return {
         x: ((projected.x + 1) / 2) * rect.width,
         y: ((1 - projected.y) / 2) * rect.height,
         visible: projected.z >= -1 && projected.z <= 1,
+        distance,
       };
     };
     const px = clientX - rect.left;
     const py = clientY - rect.top;
-    let a = frames.length ? project(0) : null;
-    for (let i = 1; i < frames.length; i++) {
+    let a = count ? project(0) : null;
+    for (let i = 1; i < count; i++) {
       const b = project(i);
       if (a && a.visible && b.visible) {
         const dx = b.x - a.x;
@@ -71,16 +88,18 @@ export function attachAngleHover({ canvas, camera, disc, getState, disabled, dra
         if (d < best) {
           best = d;
           result = { x, y };
+          resultDistance = a.distance + (b.distance - a.distance) * t;
         }
       }
       a = b;
     }
-    return best <= 18 ? result : null;
+    return best <= 18 && resultDistance >= 10 && resultDistance <= 15 ? result : null;
   }
 
   function render() {
     discHover.render();
-    if (discHover.active()) {
+    discBag.render();
+    if (discHover.active() || discBag.active()) {
       hide();
       return;
     }
@@ -133,7 +152,7 @@ export function attachAngleHover({ canvas, camera, disc, getState, disabled, dra
 
   function move(e: PointerEvent) {
     if (e.pointerType === "touch") return;
-    if (discHover.active()) {
+    if (discHover.active() || discBag.active()) {
       hide();
       return;
     }
@@ -212,11 +231,15 @@ export function attachAngleHover({ canvas, camera, disc, getState, disabled, dra
     onChange(next: (delta: number) => void) {
       handler = next;
     },
-    onThrow: discHover.onThrow,
+    onThrow(next: Parameters<typeof discHover.onThrow>[0]) {
+      discHover.onThrow(next);
+      discBag.onThrow(next);
+    },
     render,
     dispose() {
       hide();
       discHover.dispose();
+      discBag.dispose();
       parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up);

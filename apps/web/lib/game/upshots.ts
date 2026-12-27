@@ -34,16 +34,18 @@ function randomValues(seed: string) {
 }
 
 export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind, discType: DiscType): UpshotPlan | null {
+  if (settings.throwType === "roller" || settings.throwType === "skip") return null;
   const basket = basketOf(hole);
   const d = distance(start, basket);
-  if (!canChoosePutt(d)) return null;
+  const forced = settings.skillResult;
+  if (!forced && !canChoosePutt(d)) return null;
   const putting = settings.puttType === "long" || settings.puttType === "jump" || settings.puttType === "step";
-  if (!putting && settings.puttType !== "short" && distance(start, teeOf(hole)) < 0.1) return null;
+  if (!forced && !putting && settings.puttType !== "short" && distance(start, teeOf(hole)) < 0.1) return null;
 
   const heading = headingTo(start, basket);
   const aim = settings.aim * RAD;
   const error = Math.atan2(Math.sin(aim - heading), Math.cos(aim - heading));
-  if (Math.abs(error) > 30 * RAD) return null;
+  if (!forced && Math.abs(error) > 30 * RAD) return null;
 
   const rand = randomValues([
     start.x.toFixed(3), start.z.toFixed(3), wind.x.toFixed(3), wind.z.toFixed(3),
@@ -63,7 +65,7 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
     if (!suitable) makeChance *= 0.6;
   }
   if (Math.abs(error) > 15 * RAD) makeChance *= 0.5;
-  const make = makeRoll < makeChance;
+  const make = forced ? forced.make : makeRoll < makeChance;
 
   // Most upshots finish within 5 ft; nearly all of the rest finish within 15–20 ft.
   const poorAim = Math.abs(error) > 15 * RAD;
@@ -71,11 +73,12 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
   let missFeet: number;
   if (closeRoll < closeChance) missFeet = 2.7 + spread * 2.1;
   else missFeet = 5.5 + spread * 12.5;
+  if (forced) missFeet = forced.miss;
 
   let target: Point = { ...basket };
   if (!make) {
     for (let i = 0; i < 12; i++) {
-      const a = angle + i * Math.PI / 6;
+      const a = (forced ? forced.angle : angle) + i * Math.PI / 6;
       const candidate = {
         x: basket.x + Math.sin(a) * missFeet * FT,
         z: basket.z + Math.cos(a) * missFeet * FT,
@@ -92,7 +95,7 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
     target,
     endHeight: make ? 0.92 * BASKET_SCALE : 0.04,
     duration: clamp(d / (putting ? 15 : 13), 0.9, 3.6),
-    arc: make ? 0.45 + d * 0.025 : 1.0 + d * 0.045,
+    arc: make ? 0.45 + d * 0.025 : d <= 10 ? 0.25 + d * 0.04 : 1.0 + d * 0.045,
     make,
   };
 }

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { DISCS, flightFor, flightLabel, type Stability } from "@/lib/game/physics";
+import { DISCS, flightFor, flightLabel, type Stability, type Wind } from "@/lib/game/physics";
+import { createBagFlag } from "./bagFlag";
+import type { PlayerSkill } from "@/lib/game/skills";
 import { headingTo, teeOf, type Hole } from "@/lib/game/holes";
 import type { ThrowHandler } from "@/lib/game/shortGame";
 import { discDistances } from "@/lib/game/discDistances";
@@ -12,9 +14,10 @@ type Options = {
   camera: THREE.PerspectiveCamera;
   disabled: () => boolean;
   dragging: () => boolean;
+  getWind: () => Wind;
 };
 
-export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging }: Options) {
+export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging, getWind }: Options) {
   const parent = canvas.parentElement ?? document.body;
   const bag = new THREE.Group();
   bag.name = "disc-bag";
@@ -64,6 +67,9 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     const mesh = add(discGeometry, disc.color, 0, 0.57 + (i % 2) * 0.025, -0.19 + i * 0.062);
     mesh.rotation.x = Math.PI / 2 + (i - 3) * 0.035;
   });
+
+  const flag = createBagFlag(bag, camera);
+  let flagPlayer: PlayerSkill | undefined;
 
   const menu = document.createElement("div");
   menu.setAttribute("role", "group");
@@ -195,6 +201,7 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
   }
 
   function render() {
+    flag.update(getWind(), flagPlayer);
     if (!visible) return;
     if (unavailable()) {
       hide();
@@ -357,11 +364,13 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     active: () => visible,
     onThrow(next: ThrowHandler | null) {
       handler = next;
+      if (next?.skill) flagPlayer = next.skill;
       if (!next) hide();
     },
     render,
     dispose() {
       hide();
+      flag.dispose();
       parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);
       parent.removeEventListener("pointerup", up, true);

@@ -8,6 +8,7 @@ import { canChoosePutt } from "@/lib/game/upshots";
 import { SHORT_GAME } from "@/lib/game/shortGame";
 import { clamp } from "@/lib/game/holes";
 import DyePicker from "./DyePicker";
+import { powerPercent } from "@/lib/game/flightScale";
 import { PlayerSkillsPanel } from "./PlayerSkills";
 
 const TYPES: DiscType[] = ["Putter", "Approach", "Midrange", "Fairway", "Driver"];
@@ -196,7 +197,7 @@ export default function ThrowControls({
           </div>
         </div>
         <div>
-          <Slider label="Exit velocity" min={3} max={75} step={0.5} value={settings.velocity} display={`${settings.velocity} mph`} onChange={(v) => onChange({ velocity: v })} />
+          <Slider label="Power (exit velocity)" min={3} max={75} step={0.5} value={settings.velocity} display={`${powerPercent(settings.velocity)}% · ${Math.round(settings.velocity * 10) / 10} mph`} onChange={(v) => onChange({ velocity: v })} />
           <p className="mt-1 text-xs text-muted">Estimated distance: <span className="font-semibold text-ink">about {estimatedDistance} ft</span></p>
         </div>
         <Slider label="Launch angle" min={-15} max={45} value={settings.launch} display={`${settings.launch}°`} onChange={(v) => onChange({ launch: v })} />

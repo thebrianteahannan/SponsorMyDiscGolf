@@ -40,6 +40,7 @@ export function parseAceReplay(value: unknown): AceReplay | null {
       ...(s.throwType === "air" || s.throwType === "roller" || s.throwType === "skip" ? { throwType: s.throwType } : {}),
       ...(parseSpinDye(s.dye) ? { dye: parseSpinDye(s.dye)! } : {}),
       ...(parseSkillResult(s.skillResult) ? { skillResult: parseSkillResult(s.skillResult)! } : {}),
+      ...(finite(s.flightScale) && (s.flightScale as number) > 0 && (s.flightScale as number) <= 10 ? { flightScale: s.flightScale as number } : {}),
       aim: s.aim as number,
       launch: s.launch as number,
       hyzer: s.hyzer as number,

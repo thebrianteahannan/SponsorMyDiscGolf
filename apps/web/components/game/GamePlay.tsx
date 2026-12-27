@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HoleMap from "./HoleMap";
 import { CourseAdLinks, ScoreAd } from "./GameAdBanner";
-import ThrowControls from "./ThrowControls";
+import ThrowControls from "./ThrowControls"; import QuickThrowControls from "./QuickThrowControls";
 import FullscreenGame, { useGameFullscreen } from "./FullscreenGame";
 import type { CameraMode, GameScene } from "./gameScene";
 import type { Avatar } from "@/lib/game/avatar";
@@ -279,7 +279,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     const baseAim = headingTo(round.lie, target) * DEG;
     for (const discId of discIds) {
       for (const offset of [-12, -6, 0, 6, 12]) {
-        for (let velocity = 20; velocity <= 70; velocity += 5) {
+        for (let velocity = 20; velocity <= 75; velocity += 5) {
           const candidate: ThrowSettings = {
             ...settings,
             discId, throwType: undefined,
@@ -374,8 +374,8 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             </div>
           ) : null}
 
-          <WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />
-          {round.finished ? (
+          {!flying && !round.finished && !round.water && !showReplay ? <QuickThrowControls settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
+          <WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
             <div data-game="result" className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
               <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>
               <p className="mt-1">

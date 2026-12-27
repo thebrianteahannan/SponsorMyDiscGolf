@@ -3,7 +3,8 @@ import { DISCS, simulateThrow, type Simulation, type ThrowSettings, type Wind } 
 import { isPutting } from "./puttingFlight";
 import { intentionalRoller } from "./rollers";
 import { planUpshot } from "./upshots";
-import type { PlayerSkill } from "./skills";
+import { discMaxDistance, type PlayerSkill } from "./skills";
+import { powerLoss, scaledThrow } from "./flightScale";
 
 const RAD = Math.PI / 180;
 
@@ -27,9 +28,22 @@ export function limitThrow(
   hole: Hole, start: Point, settings: ThrowSettings, wind: Wind, skill: PlayerSkill,
   initial?: Simulation,
 ): SkillThrow {
-  const sim = initial ?? simulateThrow(hole, start, settings, wind);
-  const limit = skill.maxDrive * FT;
-  if (reach(sim, start) <= limit + 0.001) return { settings, sim, limited: false };
+  const scaled = scaledThrow(hole, start, settings, skill);
+  const sim = initial && scaled.flightScale === undefined ? initial : simulateThrow(hole, start, scaled, wind);
+  const limit = (scaled.flightScale !== undefined ? discMaxDistance(skill, scaled.discId) : skill.maxDrive) * FT;
+  settings = scaled;
+  if (reach(sim, start) <= limit + 0.05) return { settings, sim, limited: false };
+
+  if (scaled.flightScale !== undefined) {
+    let factor = limit / reach(sim, start);
+    for (let i = 0; i < 4; i++) {
+      const candidate = { ...scaled, flightScale: scaled.flightScale * factor };
+      const result = simulateThrow(hole, start, candidate, wind);
+      const r = reach(result, start);
+      if (r <= limit + 0.05) return { settings: candidate, sim: result, limited: true };
+      factor *= limit / r;
+    }
+  }
 
   const roller = intentionalRoller(settings);
   let low = roller ? 15 : Math.min(3, settings.velocity);
@@ -150,9 +164,11 @@ export function executeSkillThrow(
       if (Math.abs(error) > 15 * RAD) chance *= 0.5;
       chance /= throwDifficulty(hole, start, settings, wind, skill);
     }
+    const loss = powerLoss(settings.velocity);
+    chance *= 1 - 0.75 * loss;
     const make = rand() < chance;
     const mistake = !make && rand() < mistakeChance(hole, start, settings, wind, skill);
-    const spread = 2.7 + (2 + rand() * 10) * (0.25 + inaccuracy * 1.8);
+    const spread = 2.7 + (2 + rand() * 10) * (0.25 + inaccuracy * 1.8) + loss * 15;
     const miss = mistake ? spread + 5 + rand() * 10 * (0.5 + inaccuracy) : Math.min(spread, putting && d <= 10 ? 7 : 18);
     const angle = heading + side * (Math.PI / 2) + (rand() - 0.5) * 1.2;
     const actual: ThrowSettings = { ...settings, skillResult: { make, miss, angle } };
@@ -167,13 +183,19 @@ export function executeSkillThrow(
   }
 
   const difficulty = throwDifficulty(hole, start, settings, wind, skill);
-  const mistake = rand() < mistakeChance(hole, start, settings, wind, skill);
+  const loss = powerLoss(settings.velocity);
+  const baseMistake = mistakeChance(hole, start, settings, wind, skill);
+  const mistake = rand() < baseMistake + (1 - baseMistake) * 0.55 * loss;
   const actual = { ...settings };
   let text = "";
   const variation = () => rand() * 2 - 1;
 
   actual.aim += variation() * 6 * inaccuracy * difficulty;
   actual.velocity = Math.max(roller ? 15 : 3, settings.velocity * (1 + variation() * 0.08 * inaccuracy));
+  if (loss > 0) {
+    actual.aim += side * loss * (8 + rand() * 12);
+    actual.hyzer = clamp(actual.hyzer + variation() * 15 * loss, -45, 45);
+  }
 
   if (mistake) {
     const kind = rand();
@@ -193,7 +215,7 @@ export function executeSkillThrow(
   }
 
   // Start from the velocity the player is capable of, so capped power still varies naturally.
-  if (intended.limited) {
+  if (intended.limited && intended.settings.flightScale === undefined) {
     const ratio = settings.velocity > 0 ? actual.velocity / settings.velocity : 1;
     actual.velocity = Math.max(roller ? 15 : 3, intended.settings.velocity * ratio);
   }

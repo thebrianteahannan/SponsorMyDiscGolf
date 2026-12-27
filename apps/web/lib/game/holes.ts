@@ -285,3 +285,11 @@ export function scoreName(strokes: number, par: number) {
   if (diff === 2) return "Double bogey";
   return `${diff} over par`;
 }
+
+export function scaledMove(dx: number, dz: number, aim: number, scale = 1): [number, number] {
+  if (scale === 1) return [dx, dz];
+  const sin = Math.sin(aim), cos = Math.cos(aim);
+  const forward = (dx * sin + dz * cos) * scale;
+  const lateral = (dx * cos - dz * sin) * (scale > 1 ? Math.sqrt(scale) : scale);
+  return [forward * sin + lateral * cos, forward * cos - lateral * sin];
+}

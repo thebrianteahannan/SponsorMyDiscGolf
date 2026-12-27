@@ -1,5 +1,5 @@
 import {
-  BASKET_SCALE, FT, MPH, basketOf, clamp, distance, headingTo, holeBounds, inWater,
+  BASKET_SCALE, FT, MPH, scaledMove, basketOf, clamp, distance, headingTo, holeBounds, inWater,
   type Hole, type Point,
 } from "./holes";
 import { planUpshot, upshotPoint } from "./upshots";
@@ -60,7 +60,7 @@ export type ThrowSettings = {
   style: ThrowStyle;
   puttType?: "short" | "long" | "jump" | "step"; throwType?: "air" | "roller" | "skip";
   skillResult?: { make: boolean; miss: number; angle: number };
-  dye?: SpinDye;
+  dye?: SpinDye; flightScale?: number;
 };
 
 /** Wind vector in m/s, pointing where the air is moving. */
@@ -262,9 +262,8 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
         y = p.y;
         z = p.z;
       } else {
-        x += vx * STEP;
-        y += vy * STEP;
-        z += vz * STEP;
+        const move = scaledMove(vx * STEP, vz * STEP, aim, settings.flightScale);
+        x += move[0]; y += vy * STEP; z += move[1];
       }
 
       cooldown -= STEP;
@@ -400,8 +399,8 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       const slow = Math.exp(-4.5 * STEP);
       vx *= slow;
       vz *= slow;
-      const nx = x + vx * STEP;
-      const nz = z + vz * STEP;
+        const [moveX, moveZ] = scaledMove(vx * STEP, vz * STEP, aim, settings.flightScale);
+        const nx = x + moveX, nz = z + moveZ;
       const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine).trunk);
       if (!blocked) {
         x = nx;

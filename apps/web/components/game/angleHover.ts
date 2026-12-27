@@ -19,7 +19,7 @@ type Options = {
 
 export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hole, getState, disabled, dragging }: Options) {
   const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging });
-  const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging });
+  const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging, getWind: () => getState().wind });
   const parent = canvas.parentElement ?? document.body;
   const overlay = document.createElement("div");
   overlay.className = "pointer-events-none absolute z-10";
@@ -93,7 +93,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
       }
       a = b;
     }
-    return best <= 18 && resultDistance >= 10 && resultDistance <= 15 ? result : null;
+    return best <= 18 && resultDistance >= 10 ? result : null;
   }
 
   function render() {

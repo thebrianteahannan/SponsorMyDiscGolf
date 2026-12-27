@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getCurrentUser } from "@/lib/storage";
 import { securityRequest } from "@/lib/securityClient";
 import {
-  BASE_SKILL, SKILL_LEVELS, activeSkill, applyProgress, emptyProgress, holeReward,
+  BASE_SKILL, SKILL_LEVELS, activeSkill, discMaxDistance, applyProgress, emptyProgress, holeReward,
   ownsPlayer, parseProgress, type GameProgress, type PlayerSkill, type ProgressAction,
 } from "@/lib/game/skills";
 import { executeSkillThrow, limitThrow, mistakeChance } from "@/lib/game/skillThrows";
+import { powerLoss } from "@/lib/game/flightScale";
 import { basketOf, distance, type Hole, type Point } from "@/lib/game/holes";
 import { DISCS, type ThrowSettings, type Wind } from "@/lib/game/physics";
 import { isPutting } from "@/lib/game/puttingFlight";
@@ -170,8 +171,8 @@ export function PlayerSkillsPanel() {
           <p className="text-xs text-muted">
             {putting && d <= 20
               ? `Your base chance of making a putt in Circle ${d <= 10 ? 1 : 2} is ${d <= 10 ? skill.c1 : skill.c2}%. Aim, disc choice, and wind also affect the result.`
-              : `Chance of a major mistake on this throw: ${Math.round(mistakeChance(game.hole, game.lie, game.settings, game.wind, skill) * 100)}%.`}
-            {game.preview.limited ? ` This throw is limited to ${skill.maxDrive} ft.` : ""}
+              : `Chance of a major mistake on this throw: ${Math.round((mistakeChance(game.hole, game.lie, game.settings, game.wind, skill) + (1 - mistakeChance(game.hole, game.lie, game.settings, game.wind, skill)) * 0.55 * powerLoss(game.settings.velocity)) * 100)}%.`}
+            {game.preview.limited ? ` This throw is limited to ${game.preview.settings.flightScale !== undefined ? discMaxDistance(skill, disc.id) : skill.maxDrive} ft.` : ""}
           </p>
           <details>
             <summary className="cursor-pointer font-semibold text-neon">Choose, earn, or buy players</summary>

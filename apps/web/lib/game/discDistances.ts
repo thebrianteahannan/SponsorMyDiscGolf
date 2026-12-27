@@ -1,7 +1,7 @@
 import { FT, type Hole } from "./holes";
-import { DISCS, simulateThrow, type Stability, type ThrowSettings, type ThrowStyle } from "./physics";
+import { DISCS, type Stability, type ThrowSettings, type ThrowStyle } from "./physics";
 import { limitThrow } from "./skillThrows";
-import type { PlayerSkill } from "./skills";
+import { discMaxDistance, type PlayerSkill } from "./skills";
 
 const openHole: Hole = {
   id: "distance-estimate", name: "Distance estimate", par: 5,
@@ -18,22 +18,13 @@ export function discDistances(skill: PlayerSkill, stability: Stability, style: T
   if (cached) return cached;
 
   const base: ThrowSettings = {
-    discId: "driver", stability: "stock", aim: 0, launch: 8, hyzer: -5,
-    nose: 2, velocity: 50, spin: 75, style, throwType: "air",
+    discId: "driver", stability, aim: 0, launch: 8, hyzer: -5,
+    nose: 2, velocity: 75, spin: 75, style, throwType: "air",
   };
-  // Find the power needed for a stock driver to reach this player's maximum drive.
-  let low = 20, high = 75;
-  for (let i = 0; i < 8; i++) {
-    const mid = (low + high) / 2;
-    const sim = simulateThrow(openHole, start, { ...base, velocity: mid }, wind);
-    if (sim.carried / FT < skill.maxDrive) low = mid;
-    else high = mid;
-  }
-  const velocity = (low + high) / 2;
   const result: Record<string, number> = {};
   for (const disc of DISCS) {
-    const { sim } = limitThrow(openHole, start, { ...base, discId: disc.id, stability, velocity }, wind, skill);
-    result[disc.id] = Math.min(skill.maxDrive, Math.round(sim.carried / FT / 5) * 5);
+    const { sim } = limitThrow(openHole, start, { ...base, discId: disc.id }, wind, skill);
+    result[disc.id] = Math.round(Math.min(discMaxDistance(skill, disc.id), sim.carried / FT) / 5) * 5;
   }
   cache.set(key, result);
   return result;

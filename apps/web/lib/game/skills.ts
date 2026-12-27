@@ -4,6 +4,7 @@ export type PlayerSkill = {
   id: string;
   name: string;
   rating: number;
+  pdgaNumber?: string;
   maxDrive: number;
   c1: number;
   c2: number;
@@ -12,13 +13,31 @@ export type PlayerSkill = {
 };
 
 export const SKILL_LEVELS: Array<PlayerSkill & { price: number; holes: number }> = [
-  { id: "base", name: "Beginner", rating: 800, maxDrive: 220, c1: 60, c2: 15, accuracy: 55, consistency: 60, price: 0, holes: 0 },
-  { id: "recreational", name: "Recreational", rating: 850, maxDrive: 260, c1: 70, c2: 22, accuracy: 65, consistency: 69, price: 40, holes: 3 },
-  { id: "intermediate", name: "Intermediate", rating: 900, maxDrive: 310, c1: 78, c2: 30, accuracy: 74, consistency: 77, price: 100, holes: 8 },
-  { id: "advanced", name: "Advanced", rating: 950, maxDrive: 360, c1: 85, c2: 40, accuracy: 83, consistency: 84, price: 200, holes: 15 },
-  { id: "pro", name: "Pro", rating: 1000, maxDrive: 420, c1: 91, c2: 52, accuracy: 91, consistency: 91, price: 350, holes: 30 },
-  { id: "elite", name: "Elite pro", rating: 1050, maxDrive: 480, c1: 96, c2: 65, accuracy: 97, consistency: 96, price: 500, holes: 50 },
+  { id: "base", name: "Beginner", rating: 800, maxDrive: 250, c1: 60, c2: 15, accuracy: 55, consistency: 60, price: 0, holes: 0 },
+  { id: "recreational", name: "Recreational", rating: 850, maxDrive: 310, c1: 70, c2: 22, accuracy: 65, consistency: 69, price: 40, holes: 3 },
+  { id: "intermediate", name: "Intermediate", rating: 900, maxDrive: 380, c1: 78, c2: 30, accuracy: 74, consistency: 77, price: 100, holes: 8 },
+  { id: "advanced", name: "Advanced", rating: 950, maxDrive: 450, c1: 85, c2: 40, accuracy: 83, consistency: 84, price: 200, holes: 15 },
+  { id: "pro", name: "Pro", rating: 1000, maxDrive: 525, c1: 91, c2: 52, accuracy: 91, consistency: 91, price: 350, holes: 30 },
+  { id: "elite", name: "Elite pro", rating: 1050, maxDrive: 600, c1: 96, c2: 65, accuracy: 97, consistency: 96, price: 500, holes: 50 },
 ];
+
+// Distances for a 950-rated player; other skill levels scale with their maximum drive.
+const DISTANCES_950: Record<string, number> = {
+  putter: 285,
+  "putter-glide": 305,
+  approach: 315,
+  "approach-straight": 335,
+  midrange: 350,
+  "midrange-glide": 375,
+  fairway: 390,
+  "fairway-fast": 410,
+  driver: 435,
+  "driver-fast": 450,
+};
+
+export function discMaxDistance(skill: PlayerSkill, discId: string): number {
+  return Math.round(skill.maxDrive * (DISTANCES_950[discId] ?? 450) / 450);
+}
 
 export const BASE_SKILL: PlayerSkill = SKILL_LEVELS[0];
 
@@ -50,6 +69,7 @@ export function pdgaSkill(profile: PlayerProfile): PlayerSkill | null {
     ...skill,
     id: "own",
     name: profile.name || "My avatar",
+    pdgaNumber: profile.pdgaNumber,
     accuracy: Math.min(99, skill.accuracy + (points > 0 ? 1 : 0)),
     consistency: Math.min(99, skill.consistency + experience + (stable ? 1 : 0)),
   };

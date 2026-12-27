@@ -17,7 +17,6 @@ type PlaybackAvatar = {
   finish: () => void;
   motion: () => Motion | null;
   grip: () => { hand: THREE.Vector3; grip: THREE.Vector3 } | null;
-  position: () => THREE.Vector3 | null;
 };
 
 export function getThrowMode(state: SceneState, basket: Point): ThrowMode {
@@ -112,34 +111,6 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
         const target = disc.quaternion.clone();
         disc.quaternion.copy(releaseQuaternion).slerp(target, smooth(flightTime / 0.15));
       }
-    },
-    camera(state: SceneState, desired: THREE.Vector3, desiredLook: THREE.Vector3) {
-      const motion = avatar.motion();
-      if (!motion || state.camera === "overview") return false;
-      const putt = motion.mode === "putt" || motion.mode === "jump" || motion.mode === "step";
-      const followThrough = motion.settings?.style === "forehand" ? 0.18 : 0.35;
-      if (!putt && motion.time > motion.release + followThrough) return false;
-      const position = avatar.position() ?? motion.origin;
-      const fx = Math.sin(motion.aim);
-      const fz = Math.cos(motion.aim);
-      if (putt) {
-        // Keep the putter and the line toward the basket in view through the follow-through.
-        desired.set(position.x - fx * 1.9 + fz * 2.8, 1.9, position.z + fz * 1.9 + fx * 2.8);
-        desiredLook.set(position.x + fx * 1.0, 1.05, position.z - fz * 1.0);
-        return true;
-      }
-      // Show the backhand from the side facing the player's chest, so the disc
-      // remains visible as it crosses the body.
-      const backhand = motion.settings?.style !== "forehand";
-      const side = backhand ? 3.1 : 2.65;
-      const back = backhand ? -0.6 : 2.35;
-      desired.set(
-        position.x - fx * back + fz * side,
-        backhand ? 3.3 : 2.35,
-        position.z + fz * back + fx * side,
-      );
-      desiredLook.set(position.x, 0.95, position.z);
-      return true;
     },
     trail(frames: Frame[], index: number, dt: number, finished = false) {
       return frames.slice(0, index + 1).map((f, i) => {

@@ -54,6 +54,14 @@ export default function ProfileDashboard() {
     };
   }, []);
 
+  if (user?.sponsor) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-10">
+        <Link href="/sponsors" className="text-neon underline">Go to your sponsor dashboard</Link>
+      </main>
+    );
+  }
+
   if (!user) {
     return (
       <div>

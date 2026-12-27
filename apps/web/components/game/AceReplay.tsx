@@ -10,6 +10,7 @@ import type { GameScene } from "./gameScene";
 export default function AceReplay({ replay, onClose }: { replay: ReplayData; onClose: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<GameScene | null>(null);
+  const [portalContainer] = useState<Element>(() => document.fullscreenElement ?? document.body);
   const [run, setRun] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "playing" | "done" | "error">("loading");
   const simulation = useMemo(
@@ -151,6 +152,6 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
         </div>
       </div>
     </div>,
-    document.body,
+    portalContainer,
   );
 }

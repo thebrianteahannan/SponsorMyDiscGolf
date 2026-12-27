@@ -8,6 +8,7 @@ import { attachAngleHover } from "./angleHover";
 import { createGameAvatar } from "@/components/avatar/gameAvatar";
 import type { Avatar } from "@/lib/game/avatar";
 import { createGameDisc } from "./gameDisc";
+import { createSponsorAds } from "./sponsorAds";
 import type { ThrowSettings } from "@/lib/game/physics";
 
 export type CameraMode = "player" | "overview";
@@ -121,7 +122,6 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   pad.position.copy(vec(tee.x, 0.04, tee.z));
   pad.receiveShadow = shadows;
   scene.add(pad);
-
   // Boundary markers show where the playable area ends.
   const markerGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6);
   const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xf4f1ea });
@@ -140,7 +140,6 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     markers.setMatrixAt(i, dummy.matrix);
   });
   scene.add(markers);
-
   const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x287fa8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.92 });
   for (const w of hole.water) {
     const geometry = new THREE.CircleGeometry(1, 48);
@@ -259,6 +258,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const disc = discModel.group;
   scene.add(disc);
   const avatar = createGameAvatar(scene, shadows, disc, basketOf(hole), tee);
+  const sponsorAds = createSponsorAds(scene, hole);
 
   const lieRing = new THREE.Mesh(
     new THREE.RingGeometry(0.55, 0.7, 32),
@@ -398,7 +398,6 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       desiredLook.copy(vec(state.lie.x + fx * Math.min(25, Math.max(5, remaining)), 1.2, state.lie.z + fz * Math.min(25, Math.max(5, remaining))));
     }
 
-    avatar.playback.camera(state, desired, desiredLook);
     const blend = aimDrag.active() && !animation ? 0 : snap ? 1 : 1 - Math.exp(-delta * (animation ? 5 : 7));
     camera.position.lerp(desired, blend);
     look.lerp(desiredLook, blend);
@@ -487,6 +486,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       });
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      sponsorAds.dispose();
       discModel.dispose();
       avatar.dispose();
       rough.dispose();

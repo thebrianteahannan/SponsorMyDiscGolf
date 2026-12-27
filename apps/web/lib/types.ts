@@ -140,6 +140,7 @@ export type ContactInquiry = {
 
 export type UserAccount = {
   id: string;
+  sponsor?: boolean;
   email: string;
   passwordHash: string;
   profile: PlayerProfile;

@@ -30,6 +30,12 @@ export default function Header() {
     void refreshCurrentUser().then(setUser);
   }, [pathname]);
 
+  useEffect(() => {
+    const update = () => setUser(getCurrentUser());
+    window.addEventListener("sponsor-session-change", update);
+    return () => window.removeEventListener("sponsor-session-change", update);
+  }, []);
+
   useLayoutEffect(() => {
     return () => setOpen(false);
   }, []);
@@ -83,17 +89,25 @@ export default function Header() {
               >
                 Payment Review
               </Link>
+              <Link
+                href="/admin/ads"
+                className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
+                  pathname === "/admin/ads" ? "text-neon" : "text-muted hover:text-neon"
+                }`}
+              >
+                Ad Review
+              </Link>
             </>
           ) : null}
           {user ? (
             <>
               <Link
-                href="/profile"
+                href={user.sponsor ? "/sponsors" : "/profile"}
                 className={`font-sport text-sm font-bold uppercase tracking-[0.12em] ${
-                  pathname === "/profile" ? "text-neon" : "text-muted hover:text-neon"
+                  pathname === (user.sponsor ? "/sponsors" : "/profile") ? "text-neon" : "text-muted hover:text-neon"
                 }`}
               >
-                My Profile
+                {user.sponsor ? "My Ads" : "My Profile"}
               </Link>
               <button
                 type="button"
@@ -163,16 +177,23 @@ export default function Header() {
                 >
                   Payment Review
                 </Link>
+                <Link
+                  href="/admin/ads"
+                  className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
+                  onClick={() => setOpen(false)}
+                >
+                  Ad Review
+                </Link>
               </>
             ) : null}
             {user ? (
               <>
                 <Link
-                  href="/profile"
+                  href={user.sponsor ? "/sponsors" : "/profile"}
                   className="font-sport text-sm font-bold uppercase tracking-[0.12em] text-ink"
                   onClick={() => setOpen(false)}
                 >
-                  My Profile
+                  {user.sponsor ? "My Ads" : "My Profile"}
                 </Link>
                 <button
                   type="button"

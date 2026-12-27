@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Footer() {
   return (
     <footer className="mt-auto border-t border-line bg-desk text-ink">
@@ -6,6 +8,7 @@ export default function Footer() {
         <p className="text-sm text-muted">
           A place for players to show their value and for sponsors to find them.
         </p>
+        <Link href="/sponsors" className="text-sm font-semibold text-neon">Advertise in Virtual Disc Golf</Link>
       </div>
     </footer>
   );

@@ -1,0 +1,448 @@
+.root {
+  --top-safe: env(safe-area-inset-top, 0px);
+  --bottom-safe: env(safe-area-inset-bottom, 0px);
+  --left-safe: env(safe-area-inset-left, 0px);
+  --right-safe: env(safe-area-inset-right, 0px);
+  --score-height: calc(52px + var(--top-safe));
+  --bar-height: calc(64px + var(--bottom-safe));
+  position: fixed !important;
+  inset: 0;
+  z-index: 90;
+  display: block;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #23452b;
+  overscroll-behavior: contain;
+}
+
+.root > :global(div:first-child) {
+  display: contents;
+}
+
+.root [data-game="score"] {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 4px;
+  height: var(--score-height);
+  margin: 0;
+  padding: var(--top-safe) calc(52px + var(--right-safe)) 0 calc(8px + var(--left-safe));
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--desk);
+}
+
+.root [data-game="score"] > div:first-child,
+.root [data-game="score"] > div:last-child {
+  display: none;
+}
+
+.root [data-game="score"] > div > div:first-child {
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.root [data-game="score"] > div > div:last-child {
+  font-size: 18px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.root [data-game="scene"] {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.root [data-game="scene"] > canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.root [data-game="wind"] {
+  top: calc(var(--score-height) + 8px);
+  left: calc(8px + var(--left-safe));
+}
+
+.root [data-game="camera"] {
+  top: calc(var(--score-height) + 8px);
+  right: calc(8px + var(--right-safe));
+}
+
+.root [data-putting-circles] {
+  top: calc(var(--score-height) + 54px);
+  right: calc(8px + var(--right-safe));
+}
+
+.root [data-game="hint"] {
+  display: none;
+}
+
+.root [data-game="result"] {
+  z-index: 35;
+  bottom: calc(var(--bar-height) + 8px);
+  max-height: calc(100% - var(--score-height) - var(--bar-height) - 16px);
+}
+
+.exit {
+  position: absolute;
+  z-index: 50;
+  top: calc(var(--top-safe) + 4px);
+  right: calc(6px + var(--right-safe));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bottom {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 calc(10px + var(--right-safe)) var(--bottom-safe) calc(10px + var(--left-safe));
+  pointer-events: none;
+}
+
+.message {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--desk) 85%, transparent);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 64px;
+}
+
+.controlsButton,
+.throw {
+  pointer-events: auto;
+  min-height: 46px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 25%);
+}
+
+.controlsButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--desk) 92%, transparent);
+  color: var(--ink);
+  touch-action: none;
+  user-select: none;
+}
+
+.throw {
+  min-width: 140px;
+  border: 1px solid var(--neon);
+  background: var(--neon);
+  color: var(--desk);
+  font-family: var(--font-sport);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.drawer {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: var(--bar-height);
+  display: flex;
+  flex-direction: column;
+  max-height: min(68%, calc(100% - var(--score-height) - var(--bar-height)));
+  height: min(620px, 68%);
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 35%);
+  transform: translateY(calc(100% + var(--bar-height) + 40px));
+  visibility: hidden;
+  transition: transform 240ms ease, visibility 240ms;
+}
+
+.drawer[data-open="true"] {
+  transform: translate(0, 0);
+  visibility: visible;
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px calc(8px + var(--right-safe)) 6px calc(8px + var(--left-safe));
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.handle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px;
+  color: var(--muted);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.handle > span:first-child {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.handleText {
+  font-size: 11px;
+  line-height: 12px;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+
+.tabs button {
+  flex: 1;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--neon) 15%, transparent);
+  color: var(--neon);
+}
+
+.close {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px calc(12px + var(--right-safe)) 16px calc(12px + var(--left-safe));
+  min-height: 0;
+}
+
+.content > :global(*) {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.root .content [data-game="controls"] {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.drawer[data-tab="controls"] .content > :global([data-game="maps"]),
+.drawer[data-tab="controls"] .content > :global(:not([data-game])),
+.drawer[data-tab="map"] .content > :global([data-game="controls"]) {
+  display: none;
+}
+
+.drawer[data-tab="map"] .content > :global([data-game="maps"]) {
+  order: -1;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.root .content [data-game="actions"] > :global(button:first-child),
+.root .content [data-game="actions"] > :global(p[role="status"]) {
+  display: none;
+}
+
+.content :global(input[type="range"]) {
+  min-height: 32px;
+  touch-action: pan-y;
+}
+
+@media (min-width: 768px), (orientation: landscape) and (max-height: 540px) {
+  .drawer {
+    top: var(--score-height);
+    bottom: 0;
+    left: auto;
+    right: 0;
+    width: min(380px, 48vw);
+    min-width: min(280px, 100vw);
+    height: auto;
+    max-height: none;
+    border-radius: 16px 0 0 0;
+    transform: translateX(calc(100% + 40px));
+    box-shadow: -8px 0 30px rgb(0 0 0 / 35%);
+  }
+
+  .content {
+    padding-bottom: calc(16px + var(--bottom-safe));
+  }
+
+  .root:has(.drawer[data-open="true"]) .bottom {
+    right: min(380px, 48vw);
+  }
+
+  .root [data-game="score"] > div:last-child {
+    display: block;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .root [data-game="score"] > div:last-child {
+    display: flex;
+  }
+}
+
+@media (max-width: 767px) and (orientation: landscape) and (max-height: 540px) {
+  .root:has(.drawer[data-open="true"]) .bottom {
+    right: max(280px, 48vw);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .root {
+    --score-height: calc(40px + var(--top-safe));
+    --bar-height: calc(54px + var(--bottom-safe));
+  }
+
+  .root [data-game="score"] > div {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+
+  .root [data-game="score"] > div:first-child {
+    display: none;
+  }
+
+  .exit {
+    top: var(--top-safe);
+    height: 40px;
+  }
+
+  .bar {
+    height: 54px;
+  }
+
+  .controlsButton,
+  .throw {
+    min-height: 40px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .handle {
+    width: 32px;
+    min-height: 40px;
+  }
+
+  .handle > span:first-child {
+    width: 4px;
+    height: 28px;
+  }
+
+  .handleText {
+    display: none;
+  }
+
+  .root [data-putting-circles] {
+    top: calc(var(--score-height) + 8px);
+    right: auto;
+    left: calc(150px + var(--left-safe));
+  }
+}
+
+@media (min-width: 768px) {
+  .root [data-game="score"] > div:first-child {
+    display: block;
+  }
+}
+
+@media (min-width: 768px) and (orientation: landscape) and (max-height: 540px) {
+  .root [data-game="score"] > div:first-child {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: none;
+  }
+}
+
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .root:has(.drawer[data-open="true"]) .bottom {
+    background: var(--card);
+  }
+
+  .root:has(.drawer[data-open="true"]) .message {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .root [data-game="score"] > div {
+    flex-shrink: 0;
+  }
+
+  .root [data-putting-circles] {
+    top: calc(var(--score-height) + 66px);
+    left: calc(8px + var(--left-safe));
+  }
+}

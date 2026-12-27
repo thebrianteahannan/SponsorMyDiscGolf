@@ -26,8 +26,8 @@ export default function LoginForm() {
     setPending(true);
     setError("");
     try {
-      await loginUser(email, password, String(form.get("code") ?? "").trim());
-      window.location.assign("/profile");
+      const user = await loginUser(email, password, String(form.get("code") ?? "").trim());
+      window.location.assign(user.sponsor ? "/sponsors" : "/profile");
     } catch (err) {
       if (err instanceof AuthFlowError && err.details.mfaRequired) setMfa(true);
       if (err instanceof AuthFlowError && err.details.confirmationRequired) setConfirmEmail(err.details.email || email);
@@ -96,6 +96,10 @@ export default function LoginForm() {
         <Link href="/profile" className="font-semibold text-forest">
           Create a profile
         </Link>
+        <span className="mt-2 block">
+          Want to advertise?{" "}
+          <Link href="/sponsors" className="font-semibold text-forest">Sign up as a sponsor</Link>
+        </span>
       </p>
     </form>
   );

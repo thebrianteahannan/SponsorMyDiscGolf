@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { AvatarModel } from "./avatarModel";
 import type { ThrowSettings } from "@/lib/game/physics";
+import { applyBackhandBody, BACKHAND, curve } from "./backhandAnimation";
 
 type V3 = [number, number, number];
-type Pose = {
+export type ThrowPose = {
   t: number;
   yaw: number;
   lean: number;
@@ -26,40 +27,25 @@ const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1
 
 // Hand positions are relative to the hips in the torso's own coordinates.
 // The character faces -Z; +X is the character's right.
-// Right-handed backhand: reach back, pull the disc close across the chest,
-// and let the rotation of the whole body carry the arm through the release.
-const BACKHAND: Pose[] = [
+// Right-handed forehand: the left foot braces in front, the disc stays outside
+// the right side of the body, and the elbow leads before the forearm snaps forward.
+const FOREHAND: ThrowPose[] = [
   { t: 0, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
-  { t: 0.18, yaw: -0.65, lean: 0, right: [0.05, 0.40, -0.30], left: [-0.15, 0.40, -0.32], grip: [-0.8, 0, -0.6], elbow: [0.8, -0.4, -0.3] },
-  { t: 0.40, yaw: -1.40, lean: 0, right: [0.48, 0.42, -0.34], left: [-0.48, 0.40, -0.28], grip: [-0.65, 0, -0.76], elbow: [0.8, -0.3, 0.1] },
-  { t: 0.60, yaw: -1.75, lean: 0, right: [0.76, 0.43, -0.25], left: [-0.65, 0.43, -0.25], grip: [-0.35, 0, -0.94], elbow: [0.7, -0.3, 0.2] },
-  { t: 0.70, yaw: -1.80, lean: 0, right: [0.76, 0.43, -0.25], left: [-0.68, 0.43, -0.25], grip: [-0.35, 0, -0.94], elbow: [0.7, -0.3, 0.2] },
-  { t: 0.78, yaw: -1.65, lean: 0, right: [0.43, 0.42, -0.29], left: [-0.62, 0.40, -0.22], grip: [-0.75, 0, -0.66], elbow: [0.8, -0.2, -0.5] },
-  { t: 0.85, yaw: -1.35, lean: 0, right: [0.08, 0.42, -0.25], left: [-0.52, 0.38, -0.15], grip: [-1, 0, -0.25], elbow: [0.65, -0.15, -0.8] },
-  { t: 0.91, yaw: -0.80, lean: 0, right: [-0.08, 0.43, -0.28], left: [-0.45, 0.35, -0.05], grip: [-1, 0, -0.35], elbow: [0.45, -0.15, -0.9] },
-  { t: 0.96, yaw: -0.15, lean: 0, right: [-0.12, 0.44, -0.39], left: [-0.43, 0.33, 0.05], grip: [-0.85, 0, -0.53], elbow: [0.3, -0.2, -0.9] },
-  { t: 1, yaw: 0.65, lean: 0, right: [-0.08, 0.46, -0.46], left: [-0.45, 0.32, 0.12], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
-  { t: 1.10, yaw: 1.65, lean: 0, right: [-0.10, 0.49, -0.46], left: [-0.48, 0.34, 0.12], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
-  { t: 1.22, yaw: 2.35, lean: 0, right: [-0.05, 0.48, -0.45], left: [-0.48, 0.34, 0.12], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
-  { t: 1.35, yaw: 2.35, lean: 0, right: [0.00, 0.42, -0.42], left: [-0.45, 0.30, 0.10], grip: [-0.65, 0, -0.76], elbow: [0.2, -0.2, -0.9] },
-  { t: 1.55, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
-];
-
-const FOREHAND: Pose[] = [
-  { t: 0, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
-  { t: 0.18, yaw: -0.12, lean: -0.08, right: [0.40, 0.20, -0.22], left: [-0.30, 0.22, -0.20], grip: [0, 0, -1] },
-  { t: 0.55, yaw: -0.25, lean: -0.10, right: [0.43, 0.22, -0.12], left: [-0.32, 0.30, -0.30], grip: [0.1, 0, -1] },
-  { t: 0.82, yaw: -0.48, lean: -0.12, right: [0.43, 0.20, 0.25], left: [-0.30, 0.48, -0.45], grip: [0.8, 0, -0.4] },
-  { t: 0.92, yaw: -0.25, lean: -0.16, right: [0.76, 0.32, -0.02], left: [-0.40, 0.40, -0.32], grip: [0.7, 0, -0.7] },
-  { t: 1, yaw: 0.08, lean: -0.18, right: [0.38, 0.42, -0.53], left: [-0.55, 0.30, 0.02], grip: [0, 0, -1] },
-  { t: 1.14, yaw: 0.48, lean: -0.12, right: [-0.08, 0.62, -0.48], left: [-0.48, 0.20, 0.15], grip: [-0.6, 0, -0.8] },
-  { t: 1.28, yaw: 0.52, lean: -0.06, right: [-0.12, 0.55, -0.40], left: [-0.40, 0.12, 0.10], grip: [-0.6, 0, -0.8] },
-  { t: 1.55, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
+  { t: 0.18, yaw: -0.30, lean: -0.08, right: [0.40, 0.25, -0.20], left: [-0.30, 0.22, -0.20], grip: [0.65, 0, -0.76] },
+  { t: 0.55, yaw: -0.85, lean: -0.10, right: [0.43, 0.30, 0.02], left: [-0.38, 0.32, -0.30], grip: [0.85, 0, 0.53] },
+  { t: 0.78, yaw: -1.10, lean: -0.12, right: [0.40, 0.32, 0.22], left: [-0.40, 0.40, -0.38], grip: [0.65, 0, 0.76] },
+  { t: 0.86, yaw: -0.85, lean: -0.15, right: [0.38, 0.35, 0.08], left: [-0.43, 0.38, -0.30], grip: [0.85, 0, 0.53] },
+  { t: 0.92, yaw: -0.45, lean: -0.17, right: [0.43, 0.39, -0.12], left: [-0.48, 0.32, -0.15], grip: [1, 0, -0.10] },
+  { t: 0.96, yaw: -0.15, lean: -0.18, right: [0.43, 0.42, -0.34], left: [-0.52, 0.28, -0.02], grip: [0.65, 0, -0.76] },
+  { t: 1, yaw: 0.05, lean: -0.18, right: [0.34, 0.44, -0.53], left: [-0.55, 0.26, 0.05], grip: [0, 0, -1] },
+  { t: 1.14, yaw: 0.30, lean: -0.12, right: [0.15, 0.50, -0.53], left: [-0.48, 0.20, 0.15], grip: [-0.3, 0, -0.95] },
+  { t: 1.35, yaw: 0.35, lean: -0.06, right: [0.12, 0.45, -0.48], left: [-0.40, 0.12, 0.10], grip: [-0.3, 0, -0.95] },
+  { t: 1.55, yaw: 0.35, lean: 0, right: [0.33, 0.10, -0.15], left: [-0.33, 0, 0], grip: [0, 0, -1] },
 ];
 
 // A standing push putt: aim, load the disc near the chest, push straight toward
 // the basket, and hold the reaching follow-through.
-const PUTT: Pose[] = [
+const PUTT: ThrowPose[] = [
   { t: 0, yaw: 0, lean: 0, right: [0.33, 0, 0], left: [-0.33, 0, 0], grip: [0, 0, -1] },
   { t: 0.22, yaw: 0, lean: -0.12, right: [0.18, 0.43, -0.28], left: [-0.13, 0.40, -0.40], grip: [-0.65, 0, -0.76] },
   { t: 0.40, yaw: 0, lean: -0.14, right: [0.17, 0.48, -0.40], left: [-0.14, 0.45, -0.49], grip: [-0.65, 0, -0.76] },
@@ -86,16 +72,27 @@ export function throwDuration(settings: ThrowSettings | undefined, mode: ThrowMo
   return mode === "approach" ? base * 0.8 : base;
 }
 
-function samplePose(poses: Pose[], t: number): Pose {
+function sampleThrowPose(poses: ThrowPose[], t: number): ThrowPose {
   let i = 0;
   while (i < poses.length - 2 && t > poses[i + 1].t) i++;
   const a = poses[i];
   const b = poses[i + 1];
   const u = clamp((t - a.t) / (b.t - a.t), 0, 1);
   // Accelerate into the release, then ease through the follow-through.
-  const e = poses === BACKHAND && a.t >= 0.70 && b.t <= 1.2
-    ? u
-    : b.t === 1 ? u * (0.65 + 0.35 * u) : smooth(u);
+  const e = b.t === 1 ? u * (0.65 + 0.35 * u) : smooth(u);
+  if (poses === BACKHAND) {
+    const scalar = (get: (p: ThrowPose) => number) => curve(poses.map((p) => [p.t, get(p)]), t);
+    const vector = (get: (p: ThrowPose) => V3): V3 => [0, 1, 2].map((j) => scalar((p) => get(p)[j])) as V3;
+    return {
+      t,
+      yaw: scalar((p) => p.yaw),
+      lean: scalar((p) => p.lean),
+      right: vector((p) => p.right),
+      left: vector((p) => p.left),
+      grip: vector((p) => p.grip),
+      elbow: vector((p) => p.elbow ?? [0.65, -0.65, 0.15]),
+    };
+  }
   return {
     t,
     yaw: mix(a.yaw, b.yaw, e),
@@ -221,6 +218,20 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
 
   return {
     enable,
+    holdOut(target: THREE.Vector3) {
+      enable(true);
+      arms[0].arm.rotation.set(0, 0, -0.1);
+      arms[0].lower.quaternion.identity();
+      for (const leg of legs) {
+        leg.leg.quaternion.identity();
+        leg.lower.quaternion.identity();
+        leg.foot.quaternion.identity();
+      }
+      model.group.updateMatrixWorld(true);
+      const pole = new THREE.Vector3(0.55, -1, 0.1)
+        .applyQuaternion(model.torso.getWorldQuaternion(new THREE.Quaternion()));
+      solveLimb(arms[1].arm, arms[1].lower, target, pole, 0.28, 0.29);
+    },
     apply(settings: ThrowSettings | undefined, mode: ThrowMode, t: number, origin: THREE.Vector3, aim: number, pathHeading = aim) {
       enable(true);
       model.body.position.set(0, 0, 0);
@@ -229,7 +240,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       const forehand = settings?.style === "forehand" && !movingPutt;
       const putt = mode === "putt" || movingPutt;
       const poses = putt && !forehand ? PUTT : forehand ? FOREHAND : BACKHAND;
-      const pose = samplePose(poses, t);
+      const pose = sampleThrowPose(poses, t);
       const diagonal = diagonalRun(settings, mode);
       const distance = movingPutt ? (mode === "jump" ? 1.1 : 0.65) : putt ? 0 : (forehand ? 1.05 : diagonal ? 1.8 : 1.35) * (mode === "approach" ? 0.65 : 1);
       const forward = new THREE.Vector3(Math.sin(aim), 0, -Math.cos(aim));
@@ -285,72 +296,16 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       model.head.rotation.set(0, clamp(-pose.yaw * 0.65, -1.15, 1.15), 0);
 
       const backhand = !putt && !forehand;
-      const backhandFeet: THREE.Vector3[] = [];
-      if (backhand) {
-        const hip = 0.12 * width;
-        const endSide = lateralEnd + 0.45;
-        const point = (f: number, side: number) => {
-          const lateralSide = diagonal
-            ? diagonalSide(f) + side
-            : side + endSide * clamp(f / distance, 0, 1);
-          return pathOrigin.clone().addScaledVector(pathForward, f).addScaledVector(pathRight, lateralSide);
-        };
-        // The right foot takes the first step and plants ahead of the left foot.
-        const rightRun: FootStep[] = [
-          { t: 0, forward: 0, side: hip },
-          { t: 0.20, forward: distance * 0.32, side: hip },
-          { t: 0.32, forward: distance * 0.32, side: hip },
-          { t: 0.47, forward: distance * 0.68, side: hip },
-          { t: 0.54, forward: distance * 0.68, side: hip },
-          { t: 0.70, forward: distance - 0.05, side: hip },
-          { t: 1.55, forward: distance - 0.05, side: hip },
-        ];
-        const leftRun: FootStep[] = [
-          { t: 0, forward: 0, side: -hip },
-          { t: 0.18, forward: 0, side: -hip },
-          { t: 0.34, forward: distance * 0.32, side: -hip },
-          { t: 0.43, forward: distance * 0.32, side: -hip },
-          { t: 0.58, forward: distance * 0.65, side: -hip },
-          { t: 0.60, forward: distance * 0.65, side: -hip },
-          { t: 0.72, forward: distance - 0.25, side: -hip },
-          { t: 1.55, forward: distance - 0.25, side: -hip },
-        ];
-        for (const steps of [leftRun, rightRun]) {
-          const step = sampleFoot(steps, t);
-          backhandFeet.push(point(step.forward, step.side).setY(0.08 + step.lift));
-        }
-
-        // Rotate the hips and torso together around the planted right leg.
-        // The axis tilts by the selected hyzer or anhyzer angle.
-        const pivotWeight = smooth((t - 0.52) / 0.18);
+      const backhandBody = backhand
+        ? applyBackhandBody(model, settings, mode, t, pose, pathOrigin, pathForward, pathRight, distance, diagonal, diagonalSide)
+        : null;
+      if (forehand && !putt) {
         const tiltWeight = smooth((t - 0.30) / 0.38) * (1 - smooth((t - 1.35) / 0.20));
         const tilt = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 0, 1),
-          -(settings?.hyzer ?? 0) * Math.PI / 180 * tiltWeight,
+          (settings?.hyzer ?? 0) * Math.PI / 180 * tiltWeight,
         );
-        const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw);
-        const rotation = tilt.multiply(yaw);
-        model.group.updateMatrixWorld(true);
-        const pivot = model.group.worldToLocal(backhandFeet[1].clone());
-        pivot.y = 0.08;
-        const crouch = 0.06 * smooth(t / 0.2) * (1 - smooth((t - 1.35) / 0.2));
-        const anchor = new THREE.Vector3(hip, 0.08 + crouch, 0).applyQuaternion(rotation);
-        const pivoted = pivot.clone().sub(anchor);
-
-        model.body.position.lerp(pivoted, pivotWeight);
-        model.body.quaternion.slerp(rotation, pivotWeight);
-        model.torso.quaternion.copy(model.body.quaternion.clone().invert().multiply(rotation));
-        model.group.updateMatrixWorld(true);
-
-        // The trailing left foot swings around the planted right leg.
-        if (t > 0.84) {
-          const swing = smooth((t - 0.84) / 0.40);
-          const offset = new THREE.Vector3(-0.38 * width, 0, 0.10)
-            .applyAxisAngle(new THREE.Vector3(0, 1, 0), t > 1.35 ? 2.35 : pose.yaw);
-          const target = model.group.localToWorld(new THREE.Vector3(pivot.x + offset.x, 0.08, pivot.z + offset.z));
-          backhandFeet[0].lerp(target, swing);
-          backhandFeet[0].y = 0.08 + Math.sin(Math.PI * swing) * 0.13;
-        }
+        model.torso.quaternion.premultiply(tilt);
       }
       model.group.updateMatrixWorld(true);
 
@@ -413,7 +368,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
           { t: 0.12, forward: 0, side: -0.12 },
           { t: 0.38, forward: distance * 0.38, side: -0.12 },
           { t: 0.62, forward: distance * 0.38, side: -0.12 },
-          { t: 0.88, forward: distance + 0.24, side: endSide - 0.16 },
+          { t: 0.78, forward: distance + 0.24, side: endSide - 0.16 },
           { t: 1.55, forward: distance + 0.24, side: endSide - 0.16 },
         ];
         rightSteps = [
@@ -442,9 +397,9 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
           .addScaledVector(pathForward, step.forward)
           .addScaledVector(pathRight, side)
           .add(new THREE.Vector3(0, 0.08 + step.lift, 0));
-        if (backhand) target.copy(backhandFeet[i]);
+        if (backhandBody) target.copy(backhandBody.feet[i]);
         const pole = new THREE.Vector3(i === 0 ? -0.15 : 0.15, 0, -1)
-          .applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw * (backhand ? 1 : 0.55));
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), (backhandBody ? backhandBody.hipYaw : pose.yaw * 0.55));
         pole.applyQuaternion(model.group.getWorldQuaternion(new THREE.Quaternion()));
         solveLimb(limb.leg, limb.lower, target, pole, 0.40, 0.40);
 
@@ -452,7 +407,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         limb.foot.updateWorldMatrix(true, false);
         const footWorld = new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 1, 0),
-          -aim + pose.yaw * (backhand ? (i === 1 ? 0.65 : 1) : (i === 1 ? 0.65 : 0.35)),
+          -aim + (backhandBody ? backhandBody.footYaw[i] : pose.yaw * (i === 1 ? 0.65 : 0.35)),
         );
         const parentWorld = limb.lower.getWorldQuaternion(new THREE.Quaternion());
         limb.foot.quaternion.copy(parentWorld.invert().multiply(footWorld));

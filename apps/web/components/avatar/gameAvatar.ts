@@ -3,8 +3,8 @@ import type { SceneState } from "@/components/game/gameScene";
 import { DEFAULT_AVATAR } from "@/lib/game/avatar";
 import type { ThrowSettings } from "@/lib/game/physics";
 import { createAvatarModel, type AvatarModel } from "./avatarModel";
-import { createThrowRig, diagonalRun, DIAGONAL_SIDE, throwDuration, type ThrowMode } from "./throwAnimation";
-import { createThrowPlayback, getThrowMode } from "@/components/game/throwPlayback";
+import { createThrowRig, throwDuration, type ThrowMode } from "./throwAnimation";
+import { createThrowPlayback } from "@/components/game/throwPlayback";
 import type { Point } from "@/lib/game/holes";
 
 export type Motion = {
@@ -84,24 +84,36 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
           -(state.lie.z + Math.sin(a) * 0.45),
         );
         model.group.rotation.y = -a;
-        const mode = getThrowMode(state, basket);
-        const diagonal = diagonalRun(state.settings, mode);
-        if (diagonal) {
-          const heading = headingFor(state);
-          const distance = 1.8 * (mode === "approach" ? 0.65 : 1);
-          model.group.position.set(
-            state.lie.x - Math.sin(heading) * distance / 2 + Math.cos(heading) * diagonal * DIAGONAL_SIDE,
-            0,
-            -(state.lie.z - Math.cos(heading) * distance / 2 - Math.sin(heading) * diagonal * DIAGONAL_SIDE),
-          );
-        }
       }
 
       model.body.position.y = Math.sin(time * 2) * 0.008;
       model.torso.rotation.set(0, 0, 0);
       left.rotation.set(0, 0, -0.1);
       right.rotation.set(0, 0, 0.1);
-      model.heldDisc.visible = !flying;
+      model.heldDisc.visible = false;
+      if (!flying) {
+        const a = state.aim * Math.PI / 180;
+        const forward = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
+        const side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+        const hand = state.settings?.style === "forehand" ? -1 : 1;
+        const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          (state.settings?.nose ?? 0) * Math.PI / 180,
+          -a,
+          -(state.settings?.hyzer ?? 0) * hand * Math.PI / 180,
+          "YXZ",
+        ));
+        // Hold the near rim of the disc at the start of the aiming line.
+        const target = new THREE.Vector3(state.lie.x, 1.5, -state.lie.z)
+          .addScaledVector(forward, 0.5)
+          .add(new THREE.Vector3(-0.16, -0.025, 0.205).applyQuaternion(rotation));
+        // Stay to the left of the aiming line so the disc and trajectory remain visible.
+        model.group.position.set(state.lie.x, 0, -state.lie.z)
+          .addScaledVector(side, -0.60)
+          .addScaledVector(forward, -0.08);
+        model.group.position.y = 0;
+        rig.holdOut(target);
+        rigged = true;
+      }
       const heldMaterial = model.heldDisc.material as THREE.MeshStandardMaterial;
       const source = disc.children[0]?.children[0] as THREE.Mesh | undefined;
       const dyeMap = state.settings?.dye && source ? (source.material as THREE.MeshStandardMaterial).map : null;

@@ -73,6 +73,18 @@ export async function accountUser(userId: string, email?: string) {
   if (claim && claim.status !== "removed") {
     return { id: userId, email: email || claim.email, profile: { ...claim.profile, id: userId } };
   }
+  if (!claim) {
+    const sponsor = await readRecord<import("@/lib/game/ads").SponsorAccount>("sponsor", userId);
+    if (sponsor) {
+      const { blankProfile } = await import("@/lib/blankProfile");
+      return {
+        id: userId,
+        email: email || sponsor.email,
+        sponsor: true,
+        profile: { ...blankProfile(), id: userId, name: sponsor.business, contactEmail: sponsor.email, hasProfile: false },
+      };
+    }
+  }
   return null;
 }
 

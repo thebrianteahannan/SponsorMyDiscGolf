@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HoleMap from "./HoleMap";
+import { CourseAdLinks, ScoreAd } from "./GameAdBanner";
 import ThrowControls from "./ThrowControls";
+import FullscreenGame, { useGameFullscreen } from "./FullscreenGame";
 import type { CameraMode, GameScene } from "./gameScene";
 import type { Avatar } from "@/lib/game/avatar";
 import dynamic from "next/dynamic";
@@ -56,6 +58,8 @@ function newRound(hole: Hole): Round {
 
 export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?: string; avatar?: Avatar | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gameRoot = useRef<HTMLDivElement>(null);
+  const fs = useGameFullscreen(gameRoot);
   const sceneRef = useRef<GameScene | null>(null);
   const [round, setRound] = useState<Round>(() => newRound(hole));
   const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(hole));
@@ -304,9 +308,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       : "—";
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div ref={gameRoot} className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] ${fs.className}`}>
       <div className="min-w-0 space-y-4">
-        <div className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-card p-3 text-center sm:grid-cols-6">
+        <div data-game="score" className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-card p-3 text-center sm:grid-cols-6">
           {[
             ["Hole", "1"],
             ["Par", String(hole.par)],
@@ -322,14 +326,14 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           ))}
         </div>
 
-        <div className="relative overflow-hidden rounded-xl border border-line bg-[#23452b]">
+        <div data-game="scene" className="relative overflow-hidden rounded-xl border border-line bg-[#23452b]">
           <canvas ref={canvasRef} className="block h-[420px] w-full sm:h-[560px]" aria-label="3D disc golf course" />
           {sceneError ? (
             <div className="absolute inset-0 flex items-center justify-center bg-desk/80 p-6 text-center">
               3D view is unavailable. You can still play using the hole map below.
             </div>
           ) : null}
-          <div className="absolute left-3 top-3 flex items-center gap-2 rounded-lg bg-desk/85 px-3 py-2 backdrop-blur">
+          <div data-game="wind" className="absolute left-3 top-3 flex items-center gap-2 rounded-lg bg-desk/85 px-3 py-2 backdrop-blur">
             <span
               aria-hidden="true"
               className="inline-block text-2xl leading-none text-neon"
@@ -342,28 +346,35 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
               <div className="text-xs text-muted">{wind.label}</div>
             </div>
           </div>
+          <div data-game="camera" className="absolute right-3 top-3 flex gap-2">
           <button
             type="button"
             onClick={() => setCamera((c) => c === "player" ? "overview" : "player")}
-            className="absolute right-3 top-3 rounded-lg bg-desk/85 px-3 py-2 text-sm font-semibold text-ink"
+            className="rounded-lg bg-desk/85 px-3 py-2 text-sm font-semibold text-ink"
           >
             {camera === "player" ? "Overview" : "Player view"}
           </button>
+          {!fs.active ? <button type="button" onClick={fs.enter} aria-label="Full screen" title="Full screen" className="flex items-center gap-1.5 rounded-lg bg-desk/85 px-3 py-2 text-sm font-semibold text-ink">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+            <span className="hidden sm:inline">Full screen</span>
+          </button> : null}
+          </div>
 
           {!flying && !round.finished && !sceneError ? (
-            <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
+            <div data-game="hint" className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
               Drag the trajectory line left or right to aim, up or down to change launch angle · Hover over it to adjust hyzer or anhyzer
             </div>
           ) : null}
 
           {round.finished ? (
-            <div className="absolute inset-x-3 bottom-3 rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
+            <div data-game="result" className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
               <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>
               <p className="mt-1">
                 {round.strokes} {round.strokes === 1 ? "throw" : "throws"} · Par {hole.par} · {formatRelative(round.strokes - hole.par)}
               </p>
               {round.penalties ? <p className="text-sm text-muted">Includes {round.penalties} penalty {round.penalties === 1 ? "stroke" : "strokes"}.</p> : null}
               {round.strokes === 1 && aceStatus ? <p className="mt-2 text-sm text-muted">{aceStatus}</p> : null}
+              <ScoreAd strokes={round.strokes} par={hole.par} />
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {aceReplay && !sceneError ? (
                   <button type="button" onClick={() => setShowReplay(true)} className="rounded-full border border-neon px-5 py-2 font-semibold text-neon">Watch replay</button>
@@ -374,7 +385,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card p-3">
+        <CourseAdLinks />
+
+        <div data-game="actions" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card p-3">
           {flying ? (
             <button type="button" onClick={() => sceneRef.current?.skip()} className="rounded-full border border-neon px-5 py-2.5 font-semibold text-neon">
               Skip animation
@@ -412,7 +425,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           <p role="status" className="w-full text-sm text-ink">{message}</p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div data-game="maps" className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="rounded-xl border border-line bg-card p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="font-display text-lg">Hole map</h2>
@@ -467,8 +480,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         </div>
       </div>
 
+      <FullscreenGame fs={fs} flying={flying} finished={round.finished} message={message} onThrow={throwDisc} onSkip={() => sceneRef.current?.skip()} />
       {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
-      <aside className="rounded-xl border border-line bg-card p-4 lg:self-start">
+      <aside data-game="controls" className="rounded-xl border border-line bg-card p-4 lg:self-start">
         <ThrowControls settings={settings} onChange={change} disabled={flying || round.finished} estimatedDistance={feet(simulation.carried)} remaining={remaining} />
       </aside>
     </div>

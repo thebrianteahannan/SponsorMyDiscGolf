@@ -39,7 +39,10 @@ export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("course");
   if (!validCourseId(id)) return Response.json({ error: "Choose a valid course." }, { status: 400 });
   const cached = forecasts.get(id);
-  if (cached && cached.expires > Date.now()) return Response.json({ weather: cached.weather });
+  if (cached && cached.expires > Date.now()) {
+    const place = await placeOf(id).catch(() => null);
+    return Response.json({ weather: cached.weather, lat: place?.lat, lon: place?.lon });
+  }
   if (!rateLimit(`game-weather-${requestIp(request)}`, 60, 10 * 60 * 1000)) {
     return Response.json({ weather: cached?.weather ?? null }, { status: 429 });
   }
@@ -66,8 +69,9 @@ export async function GET(request: Request) {
     const expires = Date.parse(response.headers.get("expires") ?? "");
     if (forecasts.size > 500) forecasts.clear();
     forecasts.set(id, { expires: Math.max(now + 10 * 60 * 1000, Number.isFinite(expires) ? expires : 0), weather });
-    return Response.json({ weather });
+    return Response.json({ weather, lat: place.lat, lon: place.lon });
   } catch {
-    return Response.json({ weather: cached?.weather ?? null }, { status: cached ? 200 : 502 });
+    const place = await placeOf(id).catch(() => null);
+    return Response.json({ weather: cached?.weather ?? null, lat: place?.lat, lon: place?.lon }, { status: cached ? 200 : 502 });
   }
 }

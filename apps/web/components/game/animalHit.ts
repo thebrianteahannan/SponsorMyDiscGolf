@@ -45,7 +45,7 @@ export function createAnimalHit(scene: THREE.Scene, canvas: HTMLCanvasElement, h
     const end = Math.min(sim.frames.length - 1, sim.chainHit?.frame ?? Infinity, sim.basketHit?.frame ?? Infinity);
     let best: { a: Animal; frame: number } | null = null;
     for (const a of wildlife.animals) {
-      const reach = a.kind === "bird" ? 1.1 : 0.75;
+      const reach = a.kind === "bird" ? 1.1 : Math.max(0.7, a.lift);
       for (let i = 1; i < (best?.frame ?? end); i++) {
         const f = sim.frames[i], g = sim.frames[i - 1];
         if (distance(start, f) < 3) continue;
@@ -104,7 +104,7 @@ export function createAnimalHit(scene: THREE.Scene, canvas: HTMLCanvasElement, h
   const from = new THREE.Vector3(), impact = new THREE.Vector3(), ground = new THREE.Vector3();
   const view = new THREE.Vector3(), focus = new THREE.Vector3(), knock = new THREE.Vector3(), land = new THREE.Vector3();
   const dummy = new THREE.Object3D();
-  const lift = () => animal?.kind === "squirrel" ? 0.35 : 0;
+  const lift = () => animal?.lift ?? 0;
 
   function track(sim: Simulation, state: SceneState) {
     untrack();
@@ -171,8 +171,9 @@ export function createAnimalHit(scene: THREE.Scene, canvas: HTMLCanvasElement, h
     bitsV = Array.from({ length: 28 }, () => new THREE.Vector3(rand() - 0.5, rand() * 0.8, rand() - 0.5).normalize().multiplyScalar(1 + rand() * 2));
     root.visible = true;
     banner.hidden = false;
-    title.textContent = `${animalIcon(hit.kind)} ${animalTitle(hit.kind)}`;
-    subtitle.textContent = animalText(hit.kind);
+    const name = animal?.species;
+    title.textContent = `${animalIcon(hit.kind)} ${name ? `${name.toUpperCase()} BONK!` : animalTitle(hit.kind)}`;
+    subtitle.textContent = name ? `You bonked a ${name}! It's a little dazed but fine. Play your disc where it dropped.` : animalText(hit.kind);
     parent?.dispatchEvent(new CustomEvent("smdg:animal", { detail: hit.kind }));
   }
 
@@ -235,7 +236,7 @@ export function createAnimalHit(scene: THREE.Scene, canvas: HTMLCanvasElement, h
         flap(t, 22);
       }
       if (animal) {
-        const base = bird ? 1.8 : 2.2;
+        const base = animal?.size ?? (bird ? 1.8 : 2.2);
         const squash = t < 0.15 ? 1 - Math.sin(t / 0.15 * Math.PI) * 0.3 : 1;
         animal.body.scale.set(base * (2 - squash), base * squash, base * (2 - squash));
       }

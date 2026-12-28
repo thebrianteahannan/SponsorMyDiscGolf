@@ -11,7 +11,7 @@ import { glowMode } from "@/lib/game/glow";
 /** Wildlife, sound effects, and the marshal scene for a mounted hole. */
 export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTMLCanvasElement, shadows: boolean, avatar: ReturnType<typeof createGameAvatar>) {
   const wildlife = createWildlife(scene, hole, shadows);
-  const audio = createGameAudio(canvas);
+  const audio = createGameAudio(canvas, hole);
   const parent = canvas.parentElement;
   let flight: Simulation | null = null;
   let seen = -1;

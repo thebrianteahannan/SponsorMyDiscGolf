@@ -1,3 +1,7 @@
+import { faunaPool, featuredPlace, loadCoursePlace, type Fauna } from "@/lib/game/fauna";
+import type { Hole } from "@/lib/game/holes";
+import { playBirdCall, playGroundCall } from "./birdCalls";
+
 const KEY = "smdg-game-sound";
 
 export function soundOn() {
@@ -10,14 +14,17 @@ export function setSoundOn(on: boolean) {
 }
 
 /** Procedural nature ambience and game sounds. */
-export function createGameAudio(canvas: HTMLCanvasElement) {
+export function createGameAudio(canvas: HTMLCanvasElement, hole?: Hole) {
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let breeze: GainNode | null = null;
-  let nextBird = 1;
-  let nextSquirrel = 8;
+  let nextBird = 3;
+  let nextSquirrel = 10;
   let quiet = false;
+  const recent: string[] = [];
+  let fauna: Fauna = faunaPool(hole?.id ?? "starter-1", hole ? featuredPlace(hole.id) : null);
+  if (hole) void loadCoursePlace(hole.id).then((place) => { fauna = faunaPool(hole.id, place); });
 
   const audible = () => soundOn() && !document.hidden && canvas.clientWidth > 0;
 
@@ -88,26 +95,43 @@ export function createGameAudio(canvas: HTMLCanvasElement) {
     source.stop(at + length + 0.02);
   }
 
+  function rasp(at: number, length: number, volume: number, freq: number, pan: number) {
+    const c = ctx!;
+    const source = c.createBufferSource();
+    source.buffer = noise;
+    const filter = c.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(freq, at);
+    filter.Q.value = 1.4;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.02, length / 3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    const panner = c.createStereoPanner();
+    panner.pan.value = pan;
+    source.connect(filter).connect(gain).connect(panner).connect(out!);
+    source.start(at, Math.random() * 2);
+    source.stop(at + length + 0.02);
+  }
+
   function bird() {
-    const at = ctx!.currentTime + 0.05;
+    const choices = fauna.birds.filter((b) => !recent.includes(b.call));
+    const pool = choices.length ? choices : fauna.birds;
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? fauna.birds[0];
+    recent.push(pick.call);
+    if (recent.length > 3) recent.shift();
     const pan = Math.random() * 1.6 - 0.8;
-    const base = 2200 + Math.random() * 1800;
-    const volume = 0.025 + Math.random() * 0.03;
-    const kind = Math.floor(Math.random() * 3);
-    if (kind === 0) {
-      for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) tone(at + i * 0.13, base, base * 1.35, 0.08, volume, "sine", pan);
-    } else if (kind === 1) {
-      tone(at, base * 1.2, base, 0.35, volume, "sine", pan);
-      tone(at + 0.42, base, base * 0.85, 0.4, volume, "sine", pan);
-    } else {
-      for (let i = 0; i < 8; i++) tone(at + i * 0.05, base * 1.1, base * 0.9, 0.045, volume * 0.7, "sine", pan);
+    const span = playBirdCall(tone, rasp, pick.call, pan, ctx!.currentTime);
+    if (Math.random() < 0.35) {
+      const other = fauna.birds.find((b) => b.call !== pick.call && !recent.includes(b.call)) ?? fauna.birds.find((b) => b.call !== pick.call);
+      if (other) playBirdCall(tone, rasp, other.call, -pan, ctx!.currentTime + 0.4 + Math.random());
     }
+    return span;
   }
 
   function squirrel() {
-    const at = ctx!.currentTime + 0.05;
-    const pan = Math.random() * 1.4 - 0.7;
-    for (let i = 0; i < 6; i++) tone(at + i * 0.11, 1500, 900, 0.06, 0.018, "square", pan);
+    const pick = fauna.ground[Math.floor(Math.random() * fauna.ground.length)] ?? fauna.ground[0];
+    playGroundCall(tone, pick.id, Math.random() * 1.4 - 0.7, ctx!.currentTime);
   }
 
   window.addEventListener("pointerdown", unlock);
@@ -129,18 +153,18 @@ export function createGameAudio(canvas: HTMLCanvasElement) {
       nextSquirrel -= delta;
       if (night) {
         if (nextBird <= 0) {
-          nextBird = 0.5 + Math.random() * 1.2;
-          const at = ctx!.currentTime + 0.05, pan = Math.random() * 1.6 - 0.8;
-          if (!quiet) for (let i = 0; i < 3; i++) tone(at + i * 0.06, 4300, 4200, 0.04, 0.008, "sine", pan);
+          nextBird = 6 + Math.random() * 8;
+          if (!quiet) playBirdCall(tone, rasp, Math.random() < 0.7 ? "owl" : "dove", Math.random() * 1.6 - 0.8, ctx!.currentTime);
         }
         return;
       }
       if (nextBird <= 0) {
-        nextBird = (quiet ? 8 : 1.5) + Math.random() * 4;
-        if (!quiet || Math.random() < 0.3) bird();
+        const span = quiet ? 10 : 5;
+        nextBird = span + Math.random() * 7;
+        if (!quiet || Math.random() < 0.25) nextBird += bird();
       }
       if (nextSquirrel <= 0) {
-        nextSquirrel = 15 + Math.random() * 20;
+        nextSquirrel = 18 + Math.random() * 22;
         if (!quiet) squirrel();
       }
     },

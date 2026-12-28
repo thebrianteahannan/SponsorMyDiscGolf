@@ -26,6 +26,8 @@ export type CardMember = {
   course: string;
   length: RoundLength;
   joined: number;
+  ready?: number;
+  timed?: boolean;
 };
 
 export type CardState = {
@@ -61,7 +63,7 @@ export function parseMember(v: unknown): CardMember | null {
     shirtName: text(a.shirtName, 60), shirtSponsor: text(a.shirtSponsor, 40),
     sandbagSponsor: text(a.sandbagSponsor, 40), retrieverSponsor: text(a.retrieverSponsor, 40),
   }) : null;
-  return { id, name: text(v.name, 24) || "Player", avatar, course: course.id, length, joined: v.joined };
+  return { id, name: text(v.name, 24) || "Player", avatar, course: course.id, length, joined: v.joined, timed: v.timed !== false, ...(typeof v.ready === "number" && int(v.ready, 0, 1e6) ? { ready: v.ready } : {}) };
 }
 
 export function parseSettings(v: unknown): ThrowSettings | null {

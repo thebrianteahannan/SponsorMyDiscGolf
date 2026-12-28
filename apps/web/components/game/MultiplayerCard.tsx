@@ -7,7 +7,7 @@ import { CARD_SIZE, canHostCard, cleanCode, playerScores, validCode } from "@/li
 import type { ThrowSettings } from "@/lib/game/physics";
 import { roundLengthsFor, type CourseRound, type RoundLength } from "@/lib/game/rounds";
 import { getCurrentUser } from "@/lib/storage";
-import { currentCard, hostCard, joinCard, leaveCard, reportCard, useCard, watchPlayer, type CardPlayer, type CardView } from "./cardSession";
+import { currentCard, hostCard, joinCard, leaveCard, reportCard, setCardReady, useCard, watchPlayer, type CardPlayer, type CardView } from "./cardSession";
 import { CourseRoundContext } from "./roundContext";
 
 const NAME = "smdg-game-card-name";
@@ -19,6 +19,7 @@ export function CardLobby({ course, avatar, invite, onEnter }: {
   const [code, setCode] = useState(invite ?? "");
   const lengths = roundLengthsFor(course);
   const [length, setLength] = useState<RoundLength>(lengths[0] ?? 3);
+  const [timed, setTimed] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -65,11 +66,15 @@ export function CardLobby({ course, avatar, invite, onEnter }: {
                   {lengths.map((n) => <option key={n} value={n}>{n} holes</option>)}
                 </select>
               ) : null}
-              <button type="button" disabled={busy} onClick={() => void run((who) => hostCard(course, length, who, avatar))}
+              <button type="button" disabled={busy} onClick={() => void run((who) => hostCard(course, length, who, avatar, timed))}
                 className="rounded-full bg-neon px-4 py-2 text-sm font-semibold text-desk disabled:opacity-50">
                 Create {length}-hole card
               </button>
             </div>
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!timed} onChange={(e) => setTimed(!e.target.checked)} />
+              No throw timer
+            </label>
           </div>
         ) : null}
         <form onSubmit={join} className="rounded-lg border border-line p-3">
@@ -95,6 +100,16 @@ export function useRoundCard() {
 
 export function cardScores(card: CardView, p: CardPlayer) {
   return p.state && p.state.match === card.match ? playerScores(p.state) : [];
+}
+
+/** True while a card is still gathering players and nobody has thrown yet. */
+export function cardWaiting(card: CardView | null) {
+  if (!card) return false;
+  const underway = card.players.some((p) => {
+    const s = p.state;
+    return Boolean(s && s.match === card.match && (s.index > 0 || s.strokes > 0 || s.finished || s.scores.length > 0));
+  });
+  return !underway && card.players.some((p) => p.ready !== card.match);
 }
 
 function total(card: CardView, p: CardPlayer) {
@@ -127,8 +142,18 @@ export function CardHud({ lie, strokes, finished, settings }: { lie: Point; stro
     } catch { setCopied(false); }
   }
 
+  const waiting = cardWaiting(card);
+  const ready = card.players.find((p) => p.self)?.ready === card.match;
+
   return (
-    <div data-card-hud="" className="pointer-events-auto mt-2 w-56 max-w-[60vw] rounded-lg bg-desk/85 p-2 text-xs text-ink backdrop-blur" onPointerDown={(e) => e.stopPropagation()}>
+    <div data-card-hud="" className={`pointer-events-auto mt-2 rounded-lg bg-desk/90 p-2 text-xs text-ink backdrop-blur ${waiting ? "w-72 max-w-[80vw]" : "w-56 max-w-[60vw]"}`} onPointerDown={(e) => e.stopPropagation()}>
+      {waiting ? (
+        <div data-card-waiting="" className="mb-2 rounded-md border border-neon/60 bg-desk px-2 py-2">
+          <p className="font-display text-base text-neon">Waiting for players</p>
+          <p className="mt-1 text-muted">Share code <span className="font-semibold tracking-widest text-ink">{card.code}</span>. {card.timed ? "The throw timer starts after everyone here taps Ready." : "The round starts after everyone here taps Ready. This card has no throw timer."}</p>
+          <button type="button" onClick={() => void copy()} className="mt-2 rounded-full border border-line px-2 py-1 font-semibold">{copied ? "Copied" : "Copy invite link"}</button>
+        </div>
+      ) : null}
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 font-semibold">
         <span>Card <span className="tracking-widest text-neon">{card.code}</span></span>
         <span className="text-muted">{card.players.length}/{CARD_SIZE} {open ? "▴" : "▾"}</span>
@@ -136,7 +161,7 @@ export function CardHud({ lie, strokes, finished, settings }: { lie: Point; stro
       <ul className="mt-1 space-y-0.5">
         {card.players.map((p) => {
           const s = p.state && p.state.match === card.match ? p.state : null;
-          const status = !s ? "Joining" : s.index !== round?.index ? `Hole ${s.index + 1}` : s.finished ? `In · ${s.strokes}` : `${s.strokes} ${s.strokes === 1 ? "throw" : "throws"}`;
+          const status = waiting ? (p.ready === card.match ? "Ready" : "Not ready") : !s ? "Joining" : s.index !== round?.index ? `Hole ${s.index + 1}` : s.finished ? `In · ${s.strokes}` : `${s.strokes} ${s.strokes === 1 ? "throw" : "throws"}`;
           return (
             <li key={p.id} className="flex items-center gap-1.5">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
@@ -145,17 +170,22 @@ export function CardHud({ lie, strokes, finished, settings }: { lie: Point; stro
                   onClick={() => watchPlayer(card.watching === p.id ? null : p.id)}
                   className={`min-w-0 flex-1 truncate text-left underline decoration-dotted underline-offset-2 ${card.watching === p.id ? "font-semibold text-neon" : ""}`}>{p.name}</button>
               )}
-              <span className="text-muted">{status}</span>
-              <span className="font-semibold tabular-nums">{total(card, p)}</span>
+              <span className={waiting && p.ready === card.match ? "font-semibold text-neon" : "text-muted"}>{status}</span>
+              {waiting ? null : <span className="font-semibold tabular-nums">{total(card, p)}</span>}
             </li>
           );
         })}
       </ul>
-      {card.players.length === 1 ? <p className="mt-1 text-muted">Share code {card.code} so friends can join.</p> : null}
+      {waiting ? (
+        <button type="button" onClick={() => setCardReady(!ready)} className={`mt-2 w-full rounded-full px-2 py-1.5 font-semibold ${ready ? "border border-neon text-neon" : "bg-neon text-desk"}`}>
+          {ready ? "Ready ✓" : "I'm ready"}
+        </button>
+      ) : card.players.length === 1 ? <p className="mt-1 text-muted">Share code {card.code} so friends can join.</p> : null}
+      {!card.timed ? <p className="mt-1 text-muted">No throw timer</p> : null}
       {card.watching ? <button type="button" onClick={() => watchPlayer(null)} className="mt-1 w-full rounded-full border border-neon px-2 py-1 font-semibold text-neon">Back to your view</button> : null}
       {open ? (
         <div className="mt-2 flex gap-2">
-          <button type="button" onClick={() => void copy()} className="rounded-full border border-line px-2 py-1 font-semibold">{copied ? "Copied" : "Copy invite link"}</button>
+          {waiting ? null : <button type="button" onClick={() => void copy()} className="rounded-full border border-line px-2 py-1 font-semibold">{copied ? "Copied" : "Copy invite link"}</button>}
           <button type="button" onClick={() => { if (window.confirm("Leave this card?")) { void leaveCard(); ctx?.leave?.(); } }} className="rounded-full border border-line px-2 py-1 text-muted">Leave card</button>
         </div>
       ) : null}

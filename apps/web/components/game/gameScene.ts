@@ -49,6 +49,7 @@ export type GameScene = {
   onAngle: (handler: (delta: number) => void) => void;
   onThrow: (handler: (() => void) | null) => void;
   dispose: () => void;
+  scene: THREE.Scene;
 };
 
 const discSpin = (s: ThrowSettings | undefined, d: number) =>
@@ -413,6 +414,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   frameId = requestAnimationFrame(tick);
 
   return {
+    scene,
     update(next) {
       const changedLie = next.lie.x !== state.lie.x || next.lie.z !== state.lie.z;
       state = next;
@@ -491,8 +493,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       rough.dispose();
       fairwayTexture.dispose();
       bark.dispose(); sceneTrees.dispose();
-      sun.shadow.dispose();
-      renderer.dispose();
+      sun.shadow.dispose(); renderer.dispose();
       releaseSceneSlot();
     },
   };

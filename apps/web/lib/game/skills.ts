@@ -88,7 +88,8 @@ export type GameProgress = {
 export type ProgressAction =
   | { action: "complete"; id: string; strokes: number; par: number }
   | { action: "buy" | "select"; player: string }
-  | { action: "balance"; player: string; balance: StatBalance };
+  | { action: "balance"; player: string; balance: StatBalance }
+  | { action: "found" };
 
 export function emptyProgress(): GameProgress {
   return { coins: 0, completed: 0, unlocked: [], selected: "own", recent: [] };
@@ -158,6 +159,10 @@ export function applyProgress(progress: GameProgress, action: ProgressAction): G
     next.balance = { ...next.balance };
     if (Object.keys(balance).length) next.balance[action.player] = balance;
     else delete next.balance[action.player];
+    return next;
+  }
+  if (action.action === "found") {
+    next.coins += 15;
     return next;
   }
   if (action.action === "buy" || action.action === "select") {

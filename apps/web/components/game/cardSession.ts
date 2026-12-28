@@ -12,7 +12,7 @@ import type { Simulation, ThrowSettings } from "@/lib/game/physics";
 import { startRound, type CourseRound, type RoundLength } from "@/lib/game/rounds";
 
 export type CardPlayer = CardMember & { color: string; state: CardState | null; self: boolean };
-export type CardView = { code: string; course: GameCourse; length: RoundLength; match: number; players: CardPlayer[]; host: boolean; watching: string | null };
+export type CardView = { code: string; course: GameCourse; length: RoundLength; match: number; players: CardPlayer[]; host: boolean; watching: string | null; timed: boolean };
 
 const SAVED = "smdg-game-card";
 type Saved = { code: string; id: string; name: string; joined: number; match: number; scores: number[] };
@@ -48,7 +48,7 @@ function publish() {
   else {
     const all = [me, ...members.filter((m) => m.id !== me!.id)].sort((a, b) => a.joined - b.joined || a.id.localeCompare(b.id));
     view = {
-      code, course, length: me.length, match, host: all[0].id === me.id,
+      code, course, length: me.length, match, host: all[0].id === me.id, timed: all[0].timed !== false,
       watching: watching && all.some((m) => m.id === watching) ? watching : null,
       players: all.map((m, i) => ({
         ...m, self: m.id === me!.id, color: CARD_COLORS[i % CARD_COLORS.length],
@@ -139,12 +139,12 @@ function avatarFor(avatar: Avatar | null | undefined, name: string, seed: number
   return avatar ?? { ...DEFAULT_AVATAR, shirt: CARD_COLORS[seed % CARD_COLORS.length], shirtName: name };
 }
 
-export async function hostCard(course: GameCourse, length: RoundLength, name: string, avatar: Avatar | null) {
+export async function hostCard(course: GameCourse, length: RoundLength, name: string, avatar: Avatar | null, timed = true) {
   await leaveCard();
   const id = crypto.randomUUID(), next = newCardCode();
   const ch = await open(next, id);
   match = 0;
-  await enter(ch, next, { id, name, avatar: avatarFor(avatar, name, 0), course: course.id, length, joined: Date.now() });
+  await enter(ch, next, { id, name, avatar: avatarFor(avatar, name, 0), course: course.id, length, joined: Date.now(), timed });
   return startRound(course, length)!;
 }
 
@@ -165,7 +165,7 @@ export async function joinCard(next: string, name: string, avatar: Avatar | null
   const course = cardCourse(host.course)!;
   match = saved?.match ?? 0;
   await enter(ch, next, {
-    id, name, avatar: avatarFor(avatar, name, found.length), course: course.id, length: host.length, joined: saved?.joined ?? Date.now(),
+    id, name, avatar: avatarFor(avatar, name, found.length), course: course.id, length: host.length, joined: saved?.joined ?? Date.now(), timed: host.timed !== false,
   });
   for (let i = 0; i < 15 && !states.size; i++) {
     if (i % 5 === 4) send("hello", {});
@@ -197,6 +197,16 @@ export function savedCard(): Saved | null {
     const v = JSON.parse(sessionStorage.getItem(SAVED) ?? "null") as Saved | null;
     return v && validCode(v.code) && Array.isArray(v.scores) ? v : null;
   } catch { return null; }
+}
+
+/** Marks this player ready for the current match. The throw clock waits until every player is ready. */
+export function setCardReady(ready: boolean) {
+  if (!me || !channel) return;
+  const next = ready ? match : undefined;
+  if (me.ready === next) return;
+  me = { ...me, ready: next };
+  void channel.track(me);
+  publish();
 }
 
 export function updateCardAvatar(avatar: Avatar | null) {

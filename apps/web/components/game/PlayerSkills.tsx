@@ -121,6 +121,7 @@ export function usePlayerSkills(hole: Hole, lie: Point, settings: ThrowSettings,
         if (stateRef.current.userId === userId) update({ ...stateRef.current, progress });
         setError("");
         if (change.action === "complete") setReward(`You earned ${holeReward(change.strokes, change.par)} coins.`);
+        if (change.action === "found") setReward("You earned 15 coins for returning a disc.");
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not save your game progress.");
       } finally {

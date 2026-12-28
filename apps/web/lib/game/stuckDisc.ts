@@ -6,6 +6,14 @@ import { basketClearance } from "./raisedBasket";
 
 export type StuckDisc = { tree: number; height: number; color: string };
 
+/** A disc left in a tree, shared so its owner or another player can get it back. */
+export type LostDisc = StuckDisc & { id: string; holeId: string; ownerId: string; ownerName: string; createdAt: string };
+
+/** Disc retrievers reach this high. Taller trees need the stick-toss game. */
+export const RETRIEVER_REACH = 16 * FT;
+export const RETURN_REWARD = 15;
+export const STUCK_MISSES = 5;
+
 export const STUCK_CHANCE = 0.3;
 
 /** Sometimes leaves a disc that flew into a tree's branches lodged there. */

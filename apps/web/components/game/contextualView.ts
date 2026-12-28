@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { basketOf, distance, type Hole } from "@/lib/game/holes";
 import type { SceneState } from "./gameScene";
+import type { SignInfo } from "./signHover";
 
 export function createContextualView({ scene, canvas, camera, disc, previewLine, hole, getState }: {
   scene: THREE.Scene;
@@ -108,7 +109,12 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
       const bag = scene.getObjectByName("disc-bag");
       const bagMenu = parent.querySelector<HTMLElement>("[data-disc-bag]");
       const scenic = showSigns || exploring || state.camera === "overview";
-      if (signs) signs.visible = scenic;
+      if (signs) {
+        signs.visible = true;
+        for (const sign of signs.children) {
+          sign.visible = scenic || Boolean((sign.userData.sign as SignInfo | undefined)?.sponsor);
+        }
+      }
       if (bag) bag.visible = scenic || Boolean(bagMenu && !bagMenu.hidden);
 
       toggle("data-context-hide-controls", Boolean(settings) && !linedUp);

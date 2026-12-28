@@ -112,8 +112,8 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
     holder.userData.sign = {
       material: front.material,
       label: ad.business,
-      url: sponsorUrl(ad.website),
-      adId: ad.id,
+      url: ad.id.startsWith("default-") ? "/sponsors" : sponsorUrl(ad.website),
+      adId: ad.id.startsWith("default-") ? undefined : ad.id,
       sponsor: true,
     } satisfies SignInfo;
     group.add(holder);
@@ -121,10 +121,23 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
   }
 
   void loadGameAds().then(async (ads) => {
-    if (disposed || !ads.length) return;
+    if (disposed) return;
     const basket = basketOf(hole);
-    const basketAds = shuffledAds(ads, "basket");
-    const wallAds = shuffledAds(ads, "ob");
+    const placementAds = (placement: "basket" | "ob"): PublicAd[] => {
+      const available = shuffledAds(ads, placement);
+      return available.length ? available : [{
+        id: `default-${placement}`,
+        placement,
+        business: "Sponsor My Disc Golf",
+        message: "Advertise your business here",
+        website: "",
+        image: "",
+        background: "#17232e",
+        color: "#3dff6e",
+      }];
+    };
+    const basketAds = placementAds("basket");
+    const wallAds = placementAds("ob");
     const used: string[] = [];
 
     const basketAd = basketAds[0];
@@ -192,7 +205,7 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
       clear();
       return;
     }
-    trackAds("impression", used);
+    trackAds("impression", used.filter((id) => !id.startsWith("default-")));
   }).catch(() => {
     // The game remains playable if sponsor ads cannot be loaded.
   });

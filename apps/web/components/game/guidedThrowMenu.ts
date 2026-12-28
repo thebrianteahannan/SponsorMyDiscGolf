@@ -183,8 +183,8 @@ export function createGuidedThrowMenu({
     const s = g.settings;
     const key = JSON.stringify([
       step, s.discId, s.stability, s.needsDisc, s.style, s.throwType, s.puttType,
-      s.puttingStance, s.puttingRelease, s.sandbag, s.dye?.base, g.remaining, h.putting, getDistanceUnit(),
-      ...(step === "disc" ? [h.skill?.id, h.skill?.rating] : []),
+      s.puttingStance, s.puttingRelease, s.sandbag, s.dirt, s.dye?.base, g.remaining, h.putting, getDistanceUnit(),
+      ...(step === "disc" ? [h.skill?.id, h.skill?.rating, h.skill?.maxDrive] : []),
     ]);
     if (key === lastKey) return;
     lastKey = key;
@@ -207,7 +207,13 @@ export function createGuidedThrowMenu({
     title.setAttribute("aria-live", "polite");
 
     const disc = DISCS.find((d) => d.id === s.discId) ?? DISCS[0];
-    const sandbag = () => button(s.sandbag ? "Sand bag used ✓" : "Use sand bag", () => root.dispatchEvent(new CustomEvent("smdg:use-sandbag", { bubbles: true })), { detail: s.sandbag ? "Grip is ready for this throw" : "Dry your hands for a better grip" });
+    const sandbag = () => {
+      const span = g.onTee ? "col-span-3" : "col-span-6";
+      const grip = (dirt: boolean) => root.dispatchEvent(new CustomEvent("smdg:use-sandbag", { bubbles: true, detail: dirt }));
+      const bagUsed = Boolean(s.sandbag && !s.dirt), dirtUsed = Boolean(s.sandbag && s.dirt);
+      button(bagUsed ? "Sand bag used ✓" : "Use sand bag", () => grip(false), { span, detail: bagUsed ? "Grip is ready for this throw" : "Dry your hands for a better grip" });
+      if (g.onTee) button(dirtUsed ? "Dirt used ✓" : "Rub hands in dirt", () => grip(true), { span, detail: dirtUsed ? "Grip is ready for this throw" : "Use the mulch by the tee pad" });
+    };
 
     if (step === "disc" && directPutt) {
       text("Stance", "text-xs text-muted");

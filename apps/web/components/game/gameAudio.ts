@@ -1,0 +1,178 @@
+const KEY = "smdg-game-sound";
+
+export function soundOn() {
+  try { return window.localStorage.getItem(KEY) !== "0"; } catch { return true; }
+}
+
+export function setSoundOn(on: boolean) {
+  try { window.localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* Ignore unavailable storage. */ }
+  window.dispatchEvent(new Event("smdg:game-sound"));
+}
+
+/** Procedural nature ambience and game sounds. */
+export function createGameAudio(canvas: HTMLCanvasElement) {
+  let ctx: AudioContext | null = null;
+  let out: GainNode | null = null;
+  let noise: AudioBuffer | null = null;
+  let breeze: GainNode | null = null;
+  let nextBird = 1;
+  let nextSquirrel = 8;
+  let quiet = false;
+
+  const audible = () => soundOn() && !document.hidden && canvas.clientWidth > 0;
+
+  function unlock() {
+    if (!soundOn()) return;
+    if (!ctx) {
+      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return;
+      ctx = new Ctor();
+      out = ctx.createGain();
+      out.gain.value = 0.8;
+      out.connect(ctx.destination);
+      noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 380;
+      breeze = ctx.createGain();
+      breeze.gain.value = 0.05;
+      source.connect(filter).connect(breeze).connect(out);
+      source.start();
+    }
+    void ctx.resume().catch(() => undefined);
+    sync();
+  }
+
+  function sync() {
+    if (ctx && out) out.gain.setTargetAtTime(audible() ? 0.8 : 0, ctx.currentTime, 0.15);
+  }
+
+  const ready = () => Boolean(ctx && out && ctx.state === "running" && audible());
+
+  function tone(at: number, from: number, to: number, length: number, volume: number, type: OscillatorType = "sine", pan = 0) {
+    const c = ctx!;
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.02, length / 3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    const panner = c.createStereoPanner();
+    panner.pan.value = pan;
+    osc.connect(gain).connect(panner).connect(out!);
+    osc.start(at);
+    osc.stop(at + length + 0.02);
+  }
+
+  function burst(at: number, length: number, volume: number, type: BiquadFilterType, from: number, to: number) {
+    const c = ctx!;
+    const source = c.createBufferSource();
+    source.buffer = noise;
+    const filter = c.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.setValueAtTime(from, at);
+    filter.frequency.exponentialRampToValueAtTime(to, at + length);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + length * 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    source.connect(filter).connect(gain).connect(out!);
+    source.start(at, Math.random() * 2);
+    source.stop(at + length + 0.02);
+  }
+
+  function bird() {
+    const at = ctx!.currentTime + 0.05;
+    const pan = Math.random() * 1.6 - 0.8;
+    const base = 2200 + Math.random() * 1800;
+    const volume = 0.025 + Math.random() * 0.03;
+    const kind = Math.floor(Math.random() * 3);
+    if (kind === 0) {
+      for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) tone(at + i * 0.13, base, base * 1.35, 0.08, volume, "sine", pan);
+    } else if (kind === 1) {
+      tone(at, base * 1.2, base, 0.35, volume, "sine", pan);
+      tone(at + 0.42, base, base * 0.85, 0.4, volume, "sine", pan);
+    } else {
+      for (let i = 0; i < 8; i++) tone(at + i * 0.05, base * 1.1, base * 0.9, 0.045, volume * 0.7, "sine", pan);
+    }
+  }
+
+  function squirrel() {
+    const at = ctx!.currentTime + 0.05;
+    const pan = Math.random() * 1.4 - 0.7;
+    for (let i = 0; i < 6; i++) tone(at + i * 0.11, 1500, 900, 0.06, 0.018, "square", pan);
+  }
+
+  window.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock);
+  window.addEventListener("smdg:game-sound", unlock);
+  window.addEventListener("smdg:game-sound", sync);
+  document.addEventListener("visibilitychange", sync);
+  let shown = true;
+  if (navigator.userActivation?.hasBeenActive) unlock();
+
+  return {
+    update(delta: number, wind: number, stormy: boolean) {
+      const now = canvas.clientWidth > 0;
+      if (now !== shown) { shown = now; sync(); }
+      quiet = stormy;
+      if (!ready()) return;
+      breeze!.gain.setTargetAtTime(0.03 + Math.min(0.08, wind * 0.015), ctx!.currentTime, 0.5);
+      nextBird -= delta;
+      nextSquirrel -= delta;
+      if (nextBird <= 0) {
+        nextBird = (quiet ? 8 : 1.5) + Math.random() * 4;
+        if (!quiet || Math.random() < 0.3) bird();
+      }
+      if (nextSquirrel <= 0) {
+        nextSquirrel = 15 + Math.random() * 20;
+        if (!quiet) squirrel();
+      }
+    },
+    whoosh() {
+      if (ready()) burst(ctx!.currentTime, 0.45, 0.18, "bandpass", 500, 2200);
+    },
+    chains() {
+      if (!ready()) return;
+      const at = ctx!.currentTime;
+      for (let i = 0; i < 9; i++) {
+        const f = 1800 + Math.random() * 2600;
+        tone(at + i * 0.045 + Math.random() * 0.03, f, f * 0.98, 0.35, 0.05 * (1 - i / 11), "triangle");
+      }
+      burst(at, 0.25, 0.12, "highpass", 3000, 2000);
+    },
+    clank() {
+      if (!ready()) return;
+      const at = ctx!.currentTime;
+      tone(at, 1250, 1230, 0.6, 0.08, "triangle");
+      tone(at, 2730, 2700, 0.4, 0.04);
+    },
+    thud() {
+      if (ready()) burst(ctx!.currentTime, 0.15, 0.15, "lowpass", 600, 150);
+    },
+    whistle() {
+      if (!ready()) return;
+      const at = ctx!.currentTime;
+      tone(at, 2600, 2700, 0.25, 0.06);
+      tone(at + 0.3, 2600, 2750, 0.5, 0.06);
+    },
+    dispose() {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("smdg:game-sound", unlock);
+      window.removeEventListener("smdg:game-sound", sync);
+      document.removeEventListener("visibilitychange", sync);
+      void ctx?.close().catch(() => undefined);
+      ctx = null;
+    },
+  };
+}
+
+export type GameAudio = ReturnType<typeof createGameAudio>;

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { basketOf, clamp, distance, headingTo, holeBounds, holeLength, pointAlong, type Hole, type Point } from "@/lib/game/holes";
 import { terrainHeight } from "@/lib/game/terrain";
+import { basketLift } from "@/lib/game/raisedBasket";
 import { nearbyTrees, treeShape } from "@/lib/game/treeCollision";
 import { formatDistance } from "@/lib/game/units";
 import type { SceneState } from "./gameScene";
@@ -250,7 +251,7 @@ export function createExploreCamera(canvas: HTMLCanvasElement, hole: Hole, camer
     setProgress(routeLength - 8);
     yaw = headingTo(position, basket);
     const eye = terrainHeight(hole, position) + 1.7;
-    pitch = Math.atan2(terrainHeight(hole, basket) + 1 - eye, Math.max(0.1, distance(position, basket)));
+    pitch = Math.atan2(terrainHeight(hole, basket) + basketLift(hole) + 1 - eye, Math.max(0.1, distance(position, basket)));
   });
   slider.addEventListener("input", () => {
     setProgress(Number(slider.value) / 1000 * Math.max(0, routeLength - 3));

@@ -48,7 +48,7 @@ export default function QuickThrowControls({
       aria-label="Launch angle and power"
       className="absolute left-3 z-10 w-[190px] overflow-y-auto overscroll-contain rounded-xl border border-line bg-desk/90 p-2 text-ink shadow-lg backdrop-blur max-sm:left-2 max-sm:w-[172px]"
       style={{
-        top: fullscreen ? "calc(52px + env(safe-area-inset-top, 0px) + 78px)" : 76,
+        top: `calc(${fullscreen ? "52px + env(safe-area-inset-top, 0px) + 78px" : "76px"} + var(--weather-offset, 0px))`,
         maxHeight: fullscreen ? "calc(100% - 230px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))" : "calc(100% - 142px)",
       }}
       onPointerDown={(e) => e.stopPropagation()}

@@ -18,6 +18,7 @@ export function resetThrowSettings(
     linedUp: false,
     needsDisc: true,
     sandbag: false,
+    dirt: false,
     puttType: undefined,
     puttingStance: "stagger",
     throwType: undefined,

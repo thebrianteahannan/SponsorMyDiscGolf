@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/storage";
 import { getGameReturn } from "./gameReturn";
 import { securityRequest } from "@/lib/securityClient";
 import {
-  BASE_SKILL, SKILL_LEVELS, activeSkill, discMaxDistance, applyProgress, emptyProgress, holeReward,
+  BASE_SKILL, SKILL_LEVELS, activeSkill, baseSkill, discMaxDistance, applyProgress, emptyProgress, holeReward,
   ownsPlayer, parseProgress, type GameProgress, type PlayerSkill, type ProgressAction,
 } from "@/lib/game/skills";
 import { executeSkillThrow, limitThrow, mistakeChance } from "@/lib/game/skillThrows";
@@ -14,6 +14,7 @@ import { basketOf, distance, type Hole, type Point } from "@/lib/game/holes";
 import { DISCS, type ThrowSettings, type Wind } from "@/lib/game/physics";
 import { isPutting } from "@/lib/game/puttingFlight";
 import { formatFeet, useDistanceUnit } from "@/lib/game/units";
+import StatBalanceEditor from "./StatBalanceEditor";
 
 const GUEST = "smdg-game-skills-guest";
 
@@ -129,7 +130,7 @@ export function usePlayerSkills(hole: Hole, lie: Point, settings: ThrowSettings,
     queue.current = queue.current.then(run);
   }, [update]);
 
-  const skill = state.loading ? BASE_SKILL : activeSkill(state.progress, state.own);
+  const skill = useMemo(() => state.loading ? BASE_SKILL : activeSkill(state.progress, state.own), [state.loading, state.progress, state.own]);
   const preview = useMemo(() => limitThrow(hole, lie, settings, wind, skill), [hole, lie, settings, wind, skill]);
 
   const complete = useCallback((strokes: number) => {
@@ -191,6 +192,7 @@ export function PlayerSkillsPanel() {
               : `Chance of a major mistake on this throw: ${Math.round((mistakeChance(game.hole, game.lie, game.settings, game.wind, skill) + (1 - mistakeChance(game.hole, game.lie, game.settings, game.wind, skill)) * 0.55 * powerLoss(game.settings.velocity)) * 100)}%.`}
             {game.preview.limited ? ` This throw is limited to ${formatFeet(game.preview.settings.flightScale !== undefined ? discMaxDistance(skill, disc.id) : skill.maxDrive, unit)}.` : ""}
           </p>
+          <StatBalanceEditor key={`${game.userId}|${skill.id}`} base={baseSkill(progress, own)} saved={progress.balance?.[skill.id]} busy={busy} onSave={(balance) => act({ action: "balance", player: skill.id, balance })} />
           <details>
             <summary className="cursor-pointer font-semibold text-neon">Choose, earn, or buy players</summary>
             <div className="mt-2 space-y-2">

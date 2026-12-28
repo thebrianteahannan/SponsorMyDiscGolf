@@ -1,10 +1,11 @@
 import type { PlayerProfile, SponsorshipInterest } from "@/lib/types";
 
-type Field = "shirtSponsor" | "sandbagSponsor";
+type Field = "shirtSponsor" | "sandbagSponsor" | "retrieverSponsor";
 
 const FIELDS: { interest: SponsorshipInterest; field: Field; label: string; hint: string }[] = [
   { interest: "shirts", field: "shirtSponsor", label: "Shirt sponsor", hint: "Shown on your game avatar's shirt." },
   { interest: "sandbags", field: "sandbagSponsor", label: "Sand bag sponsor", hint: "Shown on your sand bag in the game." },
+  { interest: "retrievers", field: "retrieverSponsor", label: "Disc retriever sponsor", hint: "Shown on your disc retriever stick in the game." },
 ];
 
 export default function SponsorNameFields({ profile, update }: {

@@ -23,7 +23,7 @@ export type BacklogPlayer = PdgaLookup & {
   socials?: SocialLinks;
   socialFollowers?: SocialFollowers;
   socialsSearched?: boolean;
-  sponsorshipInterests?: PlayerProfile["sponsorshipInterests"]; shirtSponsor?: string; sandbagSponsor?: string;
+  sponsorshipInterests?: PlayerProfile["sponsorshipInterests"]; shirtSponsor?: string; sandbagSponsor?: string; retrieverSponsor?: string;
   interestedInWorlds?: boolean; region?: string;
   favoriteBrands?: string[];
   favoriteBrandsByItem?: PlayerProfile["favoriteBrandsByItem"];
@@ -359,7 +359,7 @@ export async function saveBacklogPlayer(
     socials: current?.socials,
     socialFollowers: current?.socialFollowers,
     socialsSearched: current?.socialsSearched,
-    sponsorshipInterests: current?.sponsorshipInterests, shirtSponsor: current?.shirtSponsor, sandbagSponsor: current?.sandbagSponsor,
+    sponsorshipInterests: current?.sponsorshipInterests, shirtSponsor: current?.shirtSponsor, sandbagSponsor: current?.sandbagSponsor, retrieverSponsor: current?.retrieverSponsor,
     interestedInWorlds: current?.interestedInWorlds, region: current?.region,
     favoriteBrands: current?.favoriteBrands,
     favoriteBrandsByItem: current?.favoriteBrandsByItem,
@@ -398,7 +398,7 @@ export function backlogToProfile(player: BacklogPlayer): PlayerProfile {
     accomplishments: player.accomplishments ?? [],
     socials: { ...EMPTY_SOCIALS, ...(player.socials ?? {}) },
     socialFollowers: { ...EMPTY_FOLLOWERS, ...(player.socialFollowers ?? {}) },
-    sponsorshipInterests: player.sponsorshipInterests ?? [], ...(player.shirtSponsor ? { shirtSponsor: player.shirtSponsor } : {}), ...(player.sandbagSponsor ? { sandbagSponsor: player.sandbagSponsor } : {}),
+    sponsorshipInterests: player.sponsorshipInterests ?? [], ...(player.shirtSponsor ? { shirtSponsor: player.shirtSponsor } : {}), ...(player.sandbagSponsor ? { sandbagSponsor: player.sandbagSponsor } : {}), ...(player.retrieverSponsor ? { retrieverSponsor: player.retrieverSponsor } : {}),
     ...(player.interestedInWorlds !== undefined ? { interestedInWorlds: player.interestedInWorlds } : {}),
     ...(player.favoriteBrands ? { favoriteBrands: player.favoriteBrands } : {}),
     ...(player.favoriteBrandsByItem ? { favoriteBrandsByItem: player.favoriteBrandsByItem } : {}),
@@ -432,7 +432,7 @@ export async function publishProfile(profile: PlayerProfile, userId?: string) {
     contactEmail: keptContactEmail(profile.contactEmail, current.contactEmail),
     socials: profile.socials,
     socialFollowers: profile.socialFollowers,
-    sponsorshipInterests: profile.sponsorshipInterests, shirtSponsor: typeof profile.shirtSponsor === "string" ? profile.shirtSponsor.trim().slice(0, 40) : current.shirtSponsor, sandbagSponsor: typeof profile.sandbagSponsor === "string" ? profile.sandbagSponsor.trim().slice(0, 40) : current.sandbagSponsor,
+    sponsorshipInterests: profile.sponsorshipInterests, shirtSponsor: typeof profile.shirtSponsor === "string" ? profile.shirtSponsor.trim().slice(0, 40) : current.shirtSponsor, sandbagSponsor: typeof profile.sandbagSponsor === "string" ? profile.sandbagSponsor.trim().slice(0, 40) : current.sandbagSponsor, retrieverSponsor: typeof profile.retrieverSponsor === "string" ? profile.retrieverSponsor.trim().slice(0, 40) : current.retrieverSponsor,
     interestedInWorlds: profile.interestedInWorlds ?? current.interestedInWorlds,
     favoriteBrands: profile.favoriteBrands ?? current.favoriteBrands,
     favoriteBrandsByItem: profile.favoriteBrandsByItem ?? current.favoriteBrandsByItem,

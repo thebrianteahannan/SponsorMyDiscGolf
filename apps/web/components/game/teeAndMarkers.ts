@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { holeBounds, type Hole, type Point } from "@/lib/game/holes";
 import { terrainHeight } from "@/lib/game/terrain";
+import { addTeeMulch } from "./teeMulch";
 
 const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 
@@ -12,6 +13,7 @@ export function addTeeAndMarkers(scene: THREE.Scene, tee: Point, bounds: ReturnT
   pad.position.copy(vec(tee.x, 0.04, tee.z));
   pad.receiveShadow = shadows;
   scene.add(pad);
+  addTeeMulch(scene, tee, shadows);
   // Boundary markers show where the playable area ends.
   const markerGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6);
   const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xf4f1ea });

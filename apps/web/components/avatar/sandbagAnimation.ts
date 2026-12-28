@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { AvatarModel } from "./avatarModel";
 import type { createThrowRig } from "./throwAnimation";
 import type { SceneState } from "@/components/game/gameScene";
-import type { Hole } from "@/lib/game/holes";
+import { teeOf, type Hole } from "@/lib/game/holes";
+import { applyDirtRub, DIRT_DURATION } from "./dirtAnimation";
 import { terrainHeight } from "@/lib/game/terrain";
 import { createSandbagModel, SANDBAG_SIZE } from "./sandbagModel";
 
@@ -22,7 +23,7 @@ const DONE = TOSS + TOSS_TIME * TOSSES;
 const RETURN = DONE + 0.8;
 export const SANDBAG_DURATION = RETURN + 0.35;
 
-export type SandbagControl = { start: () => void; active: () => boolean; elapsed: () => number };
+export type SandbagControl = { start: (dirt?: boolean) => void; active: () => boolean; elapsed: () => number; dirt: () => boolean };
 
 export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hole?: Hole) {
   const sandbag = createSandbagModel(shadows);
@@ -38,9 +39,12 @@ export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hol
   const focus = new THREE.Vector3();
   let height = 1;
 
+  let dirt = false;
   const control: SandbagControl = {
-    start: () => {
+    dirt: () => dirt,
+    start: (useDirt = false) => {
       if (elapsed >= 0) return;
+      dirt = useDirt && Boolean(hole);
       elapsed = 0;
       lie = null;
       lastToss = -1;
@@ -101,12 +105,31 @@ export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hol
         else {
           lie ??= { ...state.lie };
           elapsed += delta;
-          if (elapsed >= SANDBAG_DURATION) stop();
+          if (elapsed >= (dirt ? DIRT_DURATION : SANDBAG_DURATION)) stop();
         }
       }
       if (elapsed < 0) {
         stow(bag, side);
         return false;
+      }
+
+      if (dirt && hole) {
+        stow(bag, side);
+        height = model.height;
+        const elevation = terrainHeight(hole, state.lie);
+        const rub = applyDirtRub(model, rig, teeOf(hole), bag, elapsed, view, focus);
+        focus.y += elevation;
+        const beat = Math.floor(elapsed * 4);
+        if ((rub.rubbing || rub.together) && beat !== lastToss) {
+          lastToss = beat;
+          sandbag.puff(rub.hand.clone().add(new THREE.Vector3(0, elevation + 0.03, 0)), rub.rubbing ? 12 : 6, "#b08a62");
+        }
+        sandbag.updateDust(delta);
+        if (!state.settings?.needsDisc) {
+          hidden = disc;
+          disc.visible = false;
+        }
+        return true;
       }
 
       const t = elapsed;
@@ -210,8 +233,10 @@ export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hol
     },
     camera(desired: THREE.Vector3, look: THREE.Vector3, aspect: number, state: SceneState) {
       if (elapsed < 0 || !lie || Math.hypot(lie.x - state.lie.x, lie.z - state.lie.z) > 0.01) return false;
-      const close = smooth(elapsed / 0.6) * (1 - smooth((elapsed - DONE - 0.2) / (SANDBAG_DURATION - DONE - 0.2)));
-      const distance = (aspect < 1 ? 2.6 : 2.5) * Math.max(0.9, height);
+      const close = dirt
+        ? smooth(elapsed / 0.5) * (1 - smooth((elapsed - DIRT_DURATION + 0.6) / 0.6))
+        : smooth(elapsed / 0.6) * (1 - smooth((elapsed - DONE - 0.2) / (SANDBAG_DURATION - DONE - 0.2)));
+      const distance = (aspect < 1 ? (dirt ? 3.4 : 2.6) : 2.5) * Math.max(0.9, height);
       const eye = focus.clone().addScaledVector(view, distance);
       const floor = terrainHeight(hole, { x: eye.x, z: -eye.z });
       eye.y = Math.max(focus.y + 0.25, floor + 0.8);

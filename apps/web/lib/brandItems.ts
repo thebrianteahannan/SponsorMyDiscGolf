@@ -1,6 +1,6 @@
 import type { SponsorshipInterest } from "@/lib/types";
 
-export const BRAND_ITEMS = ["discs", "discbags", "towels", "sandbags", "shoes", "shirts", "shorts", "skirts", "pants", "socks", "minis"] as const satisfies readonly SponsorshipInterest[];
+export const BRAND_ITEMS = ["discs", "discbags", "towels", "sandbags", "retrievers", "shoes", "shirts", "shorts", "skirts", "pants", "socks", "minis"] as const satisfies readonly SponsorshipInterest[];
 
 export type BrandItem = (typeof BRAND_ITEMS)[number];
 export type FavoriteBrandsByItem = Partial<Record<BrandItem, string[]>>;
@@ -54,6 +54,10 @@ export const BRANDS_BY_ITEM: Record<BrandItem, string[]> = {
     "Innova", "Discraft", "Discmania", "Axiom Discs", "MVP Disc Sports", "Latitude 64", "Kastaplast", "Dynamic Discs", "Westside Discs",
     "Streamline Discs", "Prodigy Disc", "Mint Discs", "Doomsday Discs", "Gateway Disc Sports", "Handeye Supply Co", "Hooligan Discs",
     "True Par Disc Golf", "Circle 1 Disc", "DryV Bagz", "Mitten Bags", "Whale Sacs", "Tacky Sak",
+  ],
+  retrievers: [
+    "Innova", "Discraft", "Dynamic Discs", "MVP Disc Sports", "Discmania", "Latitude 64", "Prodigy Disc", "Disc Golf Association (DGA)",
+    "Kwik-Stik", "Golden Retriever",
   ],
   shoes: [
     "IDIO Sports", "Skyzer", "Salomon", "Merrell", "Keen", "Nike", "Adidas", "New Balance", "Vans",

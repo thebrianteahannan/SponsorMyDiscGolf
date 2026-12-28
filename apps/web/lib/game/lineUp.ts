@@ -4,7 +4,7 @@ import type { PlayerSkill } from "./skills";
 import { recommendLine } from "./recommendLine";
 import type { ThrowHandler } from "./shortGame";
 import { recommendDisc, type DiscRecommendation } from "./recommendDisc";
-import { basketOf, distance } from "./holes";
+import { basketOf, distance, teeOf } from "./holes";
 import { recommendThrowType, type ThrowTypeRecommendation } from "./recommendThrowType";
 import { canChoosePutt } from "./upshots";
 import { directLongPutt } from "./directLongPutt";
@@ -14,6 +14,7 @@ export type ThrowGuide = {
   wind: Wind;
   settings: ThrowSettings;
   remaining: number;
+  onTee: boolean;
   recommend: () => DiscRecommendation;
   recommendType: () => ThrowTypeRecommendation;
   change: (patch: Partial<ThrowSettings>) => void;
@@ -48,6 +49,7 @@ export function withLineUp(
   handler.guide = {
     lie, wind, settings,
     remaining: distance(lie, basketOf(hole)),
+    onTee: distance(lie, teeOf(hole)) < 0.1,
     recommend: () => recommendDisc(hole, lie, settings, wind, skill),
     recommendType: () => recommendThrowType(hole, lie, settings, wind, skill),
     change,

@@ -1,10 +1,10 @@
 import { BASKET_SCALE, FT, MPH, scaledMove, basketOf, clamp, distance, headingTo, holeBounds, inWater, type Hole, type Point } from "./holes";
-import { hitsCeiling, terrainHeight } from "./terrain";
-import { canopyRadius, nearbyTrees, treeShape } from "./treeCollision";
+import { hitsCeiling, terrainHeight } from "./terrain"; import { basketClearance, basketLift, hitsBasketSupport } from "./raisedBasket";
+import { canopyRadius, nearbyTrees, treeShape } from "./treeCollision"; import { bounceOffSign, hitSponsorSign, obstacleMessage } from "./sponsorSigns";
 import { planUpshot, upshotPoint } from "./upshots";
 import { isPutting, realisticPutt } from "./puttingFlight"; import { windLiftForce, withChainCatch } from "./chainCatch";
 import { intentionalRoller, startRoller, stepRoller, type Roller } from "./rollers";
-import { isTombstone } from "./tombstones"; import { skipLanding } from "./skips";
+import { isTombstone } from "./tombstones"; import { skipLanding } from "./skips"; import { checkMandos } from "./mandos";
 import type { SpinDye } from "../spinDye"; import { getStraddle, type StraddleChoice } from "./straddle"; import { getLowBranches } from "./lowBranches";
 
 export type DiscType = "Putter" | "Approach" | "Midrange" | "Fairway" | "Driver";
@@ -43,7 +43,7 @@ export function flightLabel(f: Flight) {
 
 export type ThrowStyle = "backhand" | "forehand";
 export type ThrowSettings = {
-  discId: string; needsDisc?: boolean; linedUp?: boolean; sandbag?: boolean;
+  discId: string; needsDisc?: boolean; linedUp?: boolean; sandbag?: boolean; dirt?: boolean;
   stability: Stability;
   /** Degrees; positive aims right. */
   aim: number;
@@ -76,7 +76,7 @@ export type Simulation = {
   treeHits: number;
   carried: number;
   message: string;
-  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit; chainHit?: import("./chainCatch").ChainHit; misfire?: { rating: number; chance: number; reason: string };
+  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit; chainHit?: import("./chainCatch").ChainHit; misfire?: { rating: number; chance: number; reason: string }; stuck?: import("./stuckDisc").StuckDisc; mando?: boolean;
 };
 
 const RAD = Math.PI / 180;
@@ -111,9 +111,9 @@ export { treeShape } from "./treeCollision";
 export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
   const flight = simulateFlight(hole, start, settings, wind);
   const sim = settings.throwType === "skip" ? skipLanding(hole, start, settings, flight) : flight; const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
-  return isPutting(distance(start, basketOf(hole)), settings, disc.type)
+  return checkMandos(hole, start, isPutting(distance(start, basketOf(hole)), settings, disc.type)
     ? realisticPutt(hole, start, settings, sim, wind)
-    : withChainCatch(hole, start, settings, sim, wind);
+    : withChainCatch(hole, start, settings, sim, wind));
 }
 
 function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
@@ -132,7 +132,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
   let nose = settings.nose * RAD;
   const spin = clamp(settings.spin / 100, 0.1, 1);
   const rated = 10 + f.speed * 1.35;
-  const basket = basketOf(hole), basketBase = terrainHeight(hole, basket);
+  const basket = basketOf(hole), basketBase = terrainHeight(hole, basket) + basketLift(hole);
   const bounds = holeBounds(hole);
   const startDistance = distance(start, basket);
   const startFeet = startDistance / FT;
@@ -227,9 +227,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
         fy = -9.81;
       }
 
-      vx += fx * STEP;
-      vy += fy * STEP;
-      vz += fz * STEP;
+      vx += fx * STEP; vy += fy * STEP; vz += fz * STEP;
 
       if (assistedPutt && treeHits === 0) {
         const dx = basket.x - x;
@@ -247,7 +245,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
         }
       }
 
-      if (upshot && treeHits === 0) {
+      const from = { x, z }; if (upshot && treeHits === 0) {
         const p = upshotPoint(release, under ? { ...upshot, startHeight: under.height, under } : upshot, t);
         const py = p.y + terrainHeight(hole, p);
         vx = (p.x - x) / STEP;
@@ -262,6 +260,8 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       }
 
       cooldown -= STEP;
+      const sign = bounceOffSign(hole, from, x, y, z, vx, vz);
+      if (sign) { if (!hitTrees.has(sign.id)) { hitTrees.add(sign.id); treeHits++; } ({ x, z, vx, vz } = sign); bank *= 0.5; }
       if (hole.canopy && hitsCeiling(hole, { x, y, z })) {
         if (!hitTrees.has(-1)) { hitTrees.add(-1); treeHits++; }
         const slow = Math.exp(-7.5 * STEP);
@@ -336,7 +336,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
           record();
           break;
         }
-      } else if (!guided && bd < 0.12 * s && y - basketBase < 0.5 * s) {
+      } else if (!guided && hitsBasketSupport(hole, bd, y - basketBase)) {
         vx *= -0.2;
         vz *= -0.2;
       }
@@ -401,7 +401,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       vz *= slow;
         const [moveX, moveZ] = scaledMove(vx * STEP, vz * STEP, aim, settings.flightScale);
         const nx = x + moveX, nz = z + moveZ;
-      const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine, tr).trunk);
+      const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine, tr).trunk) || hitSponsorSign(hole, { x, z }, { x: nx, y, z: nz }) !== null;
       if (!blocked) {
         x = nx;
         z = nz;
@@ -442,16 +442,16 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
   } else {
     // Keep the next lie clear of the basket itself.
     const bd = distance(rest, basket);
-    if (bd < 0.8) {
+    if (bd < basketClearance(hole)) {
       const h = bd > 0.001 ? headingTo(basket, rest) : aim + Math.PI;
-      next = { x: basket.x + Math.sin(h) * 0.8, z: basket.z + Math.cos(h) * 0.8 };
+      next = { x: basket.x + Math.sin(h) * basketClearance(hole), z: basket.z + Math.cos(h) * basketClearance(hole) };
     }
     if (!message && tombstone) {
       message = `Tombstone! The disc stuck upright in the ground ${Math.round(distance(next, basket) / FT)} ft from the basket.`;
     }
     if (!message) {
       message = treeHits
-        ? `Hit ${treeHits === 1 ? "a tree" : `${treeHits} trees`}. ${Math.round(distance(next, basket) / FT)} ft to the basket.`
+        ? `${obstacleMessage(hitTrees, treeHits)} ${Math.round(distance(next, basket) / FT)} ft to the basket.`
         : roller
           ? `Rolled ${Math.round(rolled / FT)} ft. ${Math.round(distance(next, basket) / FT)} ft to the basket.`
           : `Landed ${Math.round(distance(next, basket) / FT)} ft from the basket.`;
@@ -487,7 +487,7 @@ export function solvePutt(hole: Hole, start: Point, current: ThrowSettings, wind
       if (sim.outcome === "holed") return candidate;
       let closest = Infinity;
       for (const fr of sim.frames) {
-        closest = Math.min(closest, Math.hypot(fr.x - basket.x, fr.z - basket.z, fr.y - terrainHeight(hole, basket) - 0.9 * BASKET_SCALE));
+        closest = Math.min(closest, Math.hypot(fr.x - basket.x, fr.z - basket.z, fr.y - terrainHeight(hole, basket) - basketLift(hole) - 0.9 * BASKET_SCALE));
       }
       if (closest < bestScore) {
         bestScore = closest;

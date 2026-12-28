@@ -3,6 +3,8 @@
 import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { FullscreenMenuContext } from "./FullscreenGame";
 import styles from "./gamePopups.module.css";
+import { RadioButton } from "./RadioPanel";
+import { ShotClockToggle } from "./ShotClock";
 
 export default function GamePopups({
   root, fullscreen, map, actions, ads,
@@ -56,6 +58,7 @@ export default function GamePopups({
   return (
     <>
           <div ref={links} data-game="menu-links" className={`${styles.links} ${fullscreen ? styles.fullscreenLinks : ""}`}>
+            <RadioButton />
             {([["map", "Map & score"], ["menu", "Game menu"]] as const).map(([id, label]) => (
               <button
                 key={id}
@@ -104,6 +107,7 @@ export default function GamePopups({
                     >
                       {root.current?.querySelector('[data-game="scene"]')?.hasAttribute("data-show-signs") ? "Hide tee signs and disc bag" : "Show tee signs and disc bag"}
                     </button>
+                    <ShotClockToggle />
                     {fullscreen ? ads : null}
                   </>
                 )}

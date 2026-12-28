@@ -1,4 +1,6 @@
 import { isTreeType, parseTerrain } from "./terrain";
+import { parseRaisedBasket, type RaisedBasket } from "./raisedBasket";
+import { parseMandos, type Mando } from "./mandos";
 
 export const FT = 0.3048;
 export const MPH = 0.44704;
@@ -27,6 +29,8 @@ export type Hole = {
   terrain?: Terrain;
   canopy?: { height: number };
   forest?: TreeType | "mixed";
+  raisedBasket?: RaisedBasket;
+  mandos?: Mando[];
 };
 
 export type GameCourse = {
@@ -300,6 +304,8 @@ export function parseHole(v: unknown): Hole | null {
     ...(parseTerrain(v.terrain) ? { terrain: parseTerrain(v.terrain) } : {}),
     ...(obj(v.canopy) && num(v.canopy.height, 1.5, 8) ? { canopy: { height: v.canopy.height } } : {}),
     ...(v.forest === "mixed" || isTreeType(v.forest) ? { forest: v.forest } : {}),
+    ...(parseRaisedBasket(v.raisedBasket) ? { raisedBasket: parseRaisedBasket(v.raisedBasket) } : {}),
+    ...(parseMandos(v.mandos) ? { mandos: parseMandos(v.mandos) } : {}),
   };
 }
 

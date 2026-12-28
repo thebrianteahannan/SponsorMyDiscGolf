@@ -16,6 +16,7 @@ export const SPONSORSHIP_INTERESTS = [
   "discbags",
   "towels",
   "sandbags",
+  "retrievers",
   "shoes",
   "shirts",
   "shorts",
@@ -137,6 +138,7 @@ export type PlayerProfile = {
   sponsorshipOther?: string;
   shirtSponsor?: string;
   sandbagSponsor?: string;
+  retrieverSponsor?: string;
   interestedInWorlds?: boolean;
   favoriteBrands?: string[];
   favoriteBrandsByItem?: import("@/lib/brandItems").FavoriteBrandsByItem;

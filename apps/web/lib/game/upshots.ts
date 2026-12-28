@@ -5,6 +5,7 @@ import {
 import type { DiscType, ThrowSettings, Wind } from "./physics";
 import { underBranchHeight } from "./lowBranches";
 import { noseTilt, windArc } from "./chainCatch";
+import { basketClearance, basketLift, pedestalRadius } from "./raisedBasket";
 
 const RAD = Math.PI / 180;
 export const UPSHOT_RANGE = 60;
@@ -84,6 +85,8 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
   if (closeRoll < closeChance) missFeet = 2.7 + spread * 2.1;
   else missFeet = 5.5 + spread * 12.5;
   if (forced) missFeet = forced.miss;
+  const pedestal = pedestalRadius(hole);
+  if (pedestal) missFeet = Math.max(missFeet, basketClearance(hole) / FT);
 
   let target: Point = { ...basket };
   if (!make) {
@@ -93,7 +96,7 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
         x: basket.x + Math.sin(a) * missFeet * FT,
         z: basket.z + Math.cos(a) * missFeet * FT,
       };
-      const blocked = segmentDistance(basket, start, candidate) < 0.5 * BASKET_SCALE ||
+      const blocked = segmentDistance(basket, start, candidate) < Math.max(0.5 * BASKET_SCALE, pedestal + 0.2) ||
         hole.water.some((w) => inWater(candidate, w, 0.2)) ||
         hole.trees.some((tree) => distance(candidate, tree) < 0.4 * tree.scale);
       target = candidate;
@@ -153,10 +156,11 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
   const styledArc = isPutt
     ? arc * (settings.puttingStance === "turbo" ? 1.6 : 1) * (settings.puttingRelease === "spin" ? 0.65 : 1) * (1 + noseTilt(settings) * 0.3)
     : arc;
-  const adjustedArc = Math.max(0.05, styledArc + windArc(wind, heading, d));
+  const lift = basketLift(hole);
+  const adjustedArc = Math.max(0.05, styledArc + windArc(wind, heading, d) + (holed ? lift * 0.35 : 0));
   return {
     target,
-    endHeight: holed ? 0.92 * BASKET_SCALE : 0.04,
+    endHeight: holed ? 0.92 * BASKET_SCALE + lift : 0.04,
     duration: clamp(d / (putting ? 15 : 13), 0.9, 3.6) * (isPutt && settings.puttingRelease === "spin" ? 0.85 : 1),
     arc: hole.canopy && settings.launch <= 3
       ? Math.min(adjustedArc, Math.max(0.05, hole.canopy.height - 1.7))

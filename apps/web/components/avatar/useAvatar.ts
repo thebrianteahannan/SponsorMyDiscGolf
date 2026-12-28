@@ -24,6 +24,7 @@ export default function useAvatar() {
   const [shirtName, setShirtName] = useState("");
   const [shirtSponsor, setShirtSponsor] = useState("");
   const [sandbagSponsor, setSandbagSponsor] = useState("");
+  const [retrieverSponsor, setRetrieverSponsor] = useState("");
 
   useEffect(() => {
     const sync = () => {
@@ -31,13 +32,14 @@ export default function useAvatar() {
       setShirtName(print.shirtName);
       setShirtSponsor(print.shirtSponsor);
       setSandbagSponsor(print.sandbagSponsor ?? "");
+      setRetrieverSponsor(print.retrieverSponsor ?? "");
     };
     void Promise.resolve().then(sync);
     const events = ["focus", "storage", "smdg-user"];
     events.forEach((e) => window.addEventListener(e, sync));
     return () => events.forEach((e) => window.removeEventListener(e, sync));
   }, []);
-  const shirtPrint = useMemo(() => ({ shirtName, shirtSponsor, sandbagSponsor }), [shirtName, shirtSponsor, sandbagSponsor]);
+  const shirtPrint = useMemo(() => ({ shirtName, shirtSponsor, sandbagSponsor, retrieverSponsor }), [shirtName, shirtSponsor, sandbagSponsor, retrieverSponsor]);
 
   useEffect(() => {
     let active = true;

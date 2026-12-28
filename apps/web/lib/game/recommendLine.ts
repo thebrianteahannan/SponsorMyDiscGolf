@@ -8,6 +8,7 @@ import { discMaxDistance, type PlayerSkill } from "./skills";
 import { isPutting } from "./puttingFlight";
 import { intentionalRoller } from "./rollers";
 import { getLowBranches } from "./lowBranches";
+import { gateTarget, nextGate } from "./mandos";
 
 const DEG = 180 / Math.PI;
 
@@ -102,6 +103,9 @@ export function recommendLine(
       }
     }
   }
+
+  const gate = nextGate(hole, lie);
+  if (gate) headings.push(headingTo(lie, gateTarget(gate)) * DEG);
 
   if (putting) {
     const solved = solvePutt(hole, lie, base, wind);

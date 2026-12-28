@@ -12,6 +12,7 @@ const INTEREST_LABELS: Record<string, string> = {
   discbags: "Disc bags",
   towels: "Towels",
   sandbags: "Sand bags",
+  retrievers: "Disc retrievers",
   shoes: "Shoes",
   shirts: "Shirts",
   shorts: "Shorts",

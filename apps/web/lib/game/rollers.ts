@@ -1,4 +1,6 @@
-import { BASKET_SCALE, basketOf, clamp, pathDistance, type Hole } from "./holes";
+import { basketOf, clamp, pathDistance, type Hole } from "./holes";
+import { basketFootprint } from "./raisedBasket";
+import { hitSponsorSign, signHitId } from "./sponsorSigns";
 import { hasTerrain, terrainHeight } from "./terrain";
 import { treeShape, type Flight, type ThrowSettings } from "./physics";
 
@@ -79,8 +81,12 @@ export function stepRoller(
       break;
     }
   }
+  if (treeHit === null) {
+    const sign = hitSponsorSign(hole, r, { x: nx, y: r.y + terrainHeight(hole, { x: nx, z: nz }), z: nz });
+    if (sign) treeHit = signHitId(sign.index);
+  }
   const basket = basketOf(hole);
-  const pole = Math.hypot(nx - basket.x, nz - basket.z) < 0.12 * BASKET_SCALE;
+  const pole = Math.hypot(nx - basket.x, nz - basket.z) < basketFootprint(hole);
   if (treeHit !== null || pole) {
     r.speed = 0;
   } else {

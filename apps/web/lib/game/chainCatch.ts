@@ -1,6 +1,7 @@
 import { BASKET_DISC_SCALE, BASKET_SCALE, FT, MPH, basketOf, clamp, distance, headingTo, type Hole, type Point } from "./holes";
 import type { Frame, Simulation, ThrowSettings, Wind } from "./physics";
 import { terrainHeight } from "./terrain";
+import { basketLift } from "./raisedBasket";
 
 const RAD = Math.PI / 180;
 const S = BASKET_SCALE;
@@ -97,7 +98,7 @@ export function chainCatchFrames(
   hole: Hole, entry: Frame, settings: ThrowSettings, dt: number, wind?: Wind,
 ): Frame[] {
   const basket = basketOf(hole);
-  const base = terrainHeight(hole, basket);
+  const base = terrainHeight(hole, basket) + basketLift(hole);
   const heading = entry.heading;
   const dx = Math.sin(heading), dz = Math.cos(heading);
   const rx = entry.x - basket.x, rz = entry.z - basket.z;
@@ -198,7 +199,7 @@ export function chainHitFor(hole: Hole, entry: Frame, frame: number, settings: T
 export function withChainCatch(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation, wind: Wind): Simulation {
   if (sim.outcome !== "holed" || sim.chainHit || sim.frames.length < 2) return sim;
   const basket = basketOf(hole);
-  const base = terrainHeight(hole, basket);
+  const base = terrainHeight(hole, basket) + basketLift(hole);
   const frames = sim.frames.slice(0, -1);
   const last = frames[frames.length - 1];
   const heading = last.heading;

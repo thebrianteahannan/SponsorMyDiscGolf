@@ -9,6 +9,7 @@ import { applyIdleStance } from "./idleStance";
 import { applyPickDiscStance, resetBagDiscs } from "./pickDiscStance";
 import { atBasket, createRetrieveDisc } from "./retrieveDisc";
 import { createSandbagAnimation } from "./sandbagAnimation";
+import { createMarshalAnimation } from "./marshalAnimation";
 import { applyPutting } from "./puttingAnimation";
 import { createGripHand } from "./gripHand";
 import { holdBackhandDisc } from "./backhandGrip";
@@ -39,6 +40,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
   let previousIdle = "";
   const retrieve = createRetrieveDisc(scene, basket, hole);
   const sandbag = createSandbagAnimation(scene, shadows, hole);
+  const marshal = createMarshalAnimation(scene, shadows, hole);
 
   function remove() {
     if (!model) return;
@@ -86,7 +88,8 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       const gimme = Math.hypot(tee.x - state.lie.x, tee.z - state.lie.z) >= 0.1 &&
         Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z) <= 5 * FT + 0.0001;
       const picking = Boolean(bag && !flying && !motion && state.settings?.needsDisc && !gimme);
-      if (!picking || sandbag.active()) resetBagDiscs(bag);
+      marshal.remember(model);
+      if (!picking || sandbag.active() || marshal.active()) resetBagDiscs(bag);
       if (motion || flying || atBasket(state, basket)) sandbag.update(model, rig, state, disc, bag, true, delta);
       if (motion) {
         motion.time += delta;
@@ -135,6 +138,12 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       }
       retrieve.stop();
       if (!flying) disc.scale.setScalar(1);
+      if (!flying && !motion && marshal.update(model, rig, state, disc, bag, delta)) {
+        gripHand?.hide();
+        rigged = true;
+        previousIdle = "";
+        return;
+      }
       if (!flying && !motion && sandbag.update(model, rig, state, disc, bag, false, delta)) {
         gripHand?.hide();
         rigged = true;
@@ -225,7 +234,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       if (rig) holdBackhandDisc(disc, rig.rightHand, preferred, 0.4);
     },
     position: () => model?.group.position ?? null,
-    dispose: () => { sandbag.dispose(); remove(); },
+    dispose: () => { sandbag.dispose(); marshal.dispose(); remove(); },
   };
   if (hasTerrain(hole)) {
     const update = api.update;
@@ -258,5 +267,5 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       }
     };
   }
-  return Object.assign(api, { playback: createThrowPlayback(api, disc, basket, tee), retrieve, sandbag });
+  return Object.assign(api, { playback: createThrowPlayback(api, disc, basket, tee), retrieve, sandbag, marshal });
 }

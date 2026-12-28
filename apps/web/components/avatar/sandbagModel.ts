@@ -1,27 +1,29 @@
 import * as THREE from "three";
 
-export const SANDBAG_SIZE = 0.2;
+export const SANDBAG_SIZE = 0.14;
+const SANDBAG_WIDTH = 0.22;
 
 /** Draws the face of the sand bag, including the sponsor's name when there is one. */
 export function drawSandbag(canvas: HTMLCanvasElement, sponsor: string) {
-  canvas.width = 256;
-  canvas.height = 256;
+  const w = 400, h = 256;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.fillStyle = "#c9a66b";
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = "rgba(90, 60, 25, 0.18)";
-  for (let i = 0; i < 900; i++) ctx.fillRect((i * 97) % 256, (i * 61 + (i >> 3) * 13) % 256, 2, 2);
+  for (let i = 0; i < 1400; i++) ctx.fillRect((i * 97) % w, (i * 61 + (i >> 3) * 13) % 256, 2, 2);
   ctx.strokeStyle = "#7a5a2e";
   ctx.lineWidth = 5;
   ctx.setLineDash([10, 8]);
-  ctx.strokeRect(22, 22, 212, 212);
+  ctx.strokeRect(20, 20, w - 40, h - 40);
   ctx.setLineDash([]);
   if (!sponsor) return;
 
   const words = sponsor.split(/\s+/);
   let rows = [sponsor];
-  if (sponsor.length > 9 && words.length > 1) {
+  if (sponsor.length > 14 && words.length > 1) {
     let best = 1;
     let gap = Infinity;
     for (let i = 1; i < words.length; i++) {
@@ -33,32 +35,32 @@ export function drawSandbag(canvas: HTMLCanvasElement, sponsor: string) {
   const font = (px: number) => `800 ${px}px Arial, Helvetica, sans-serif`;
   ctx.font = font(100);
   const widest = Math.max(...rows.map((row) => ctx.measureText(row).width));
-  const px = Math.min(72, 19000 / widest);
+  const px = Math.min(72, 32000 / widest);
   const tall = px * 1.1 * rows.length;
   ctx.fillStyle = "#1f2933";
   ctx.beginPath();
-  ctx.roundRect(30, 128 - tall / 2 - 16, 196, tall + 32, 14);
+  ctx.roundRect(32, h / 2 - tall / 2 - 16, w - 64, tall + 32, 14);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = font(px);
-  rows.forEach((row, i) => ctx.fillText(row, 128, 128 + (i - (rows.length - 1) / 2) * px * 1.1));
+  rows.forEach((row, i) => ctx.fillText(row, w / 2, h / 2 + (i - (rows.length - 1) / 2) * px * 1.1));
 }
 
-/** A soft, square sand bag whose front faces local +Z. */
+/** A flat, rectangular sand bag whose front faces local +Z. */
 export function createSandbagModel(shadows: boolean) {
   const group = new THREE.Group();
   group.name = "sandbag";
-  const geometry = new THREE.BoxGeometry(1, 1, 1, 10, 10, 6);
+  const geometry = new THREE.BoxGeometry(1, 1, 1, 12, 8, 2);
   const pos = geometry.getAttribute("position");
   const p = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     p.fromBufferAttribute(pos, i).multiplyScalar(2);
-    // Puff out the middle like a filled cloth pouch.
-    const edge = Math.max(0, 1 - Math.max(Math.abs(p.x), Math.abs(p.y)) ** 2);
-    const corner = 1 - 0.12 * (Math.abs(p.x) * Math.abs(p.y)) ** 2;
-    pos.setXYZ(i, p.x * corner * SANDBAG_SIZE / 2, p.y * corner * SANDBAG_SIZE / 2, p.z * (0.018 + 0.035 * edge));
+    // A thin cloth pouch with sewn edges and a slight fill in the middle.
+    const edge = Math.max(0, 1 - Math.max(Math.abs(p.x), Math.abs(p.y)) ** 3);
+    const corner = 1 - 0.06 * (Math.abs(p.x) * Math.abs(p.y)) ** 2;
+    pos.setXYZ(i, p.x * corner * SANDBAG_WIDTH / 2, p.y * corner * SANDBAG_SIZE / 2, p.z * (0.004 + 0.012 * edge));
   }
   geometry.computeVertexNormals();
   const canvas = document.createElement("canvas");
@@ -104,7 +106,8 @@ export function createSandbagModel(shadows: boolean) {
       drawSandbag(canvas, value);
       texture.needsUpdate = true;
     },
-    puff(at: THREE.Vector3, amount: number) {
+    puff(at: THREE.Vector3, amount: number, color = "#fff1d0") {
+      dustMaterial.color.set(color);
       for (let i = 0; i < amount; i++) {
         const particle = particles[next++ % count];
         particle.p.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.12));

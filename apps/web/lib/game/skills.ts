@@ -1,4 +1,5 @@
 import type { PlayerProfile } from "../types";
+import { applyBalance, parseBalance, type StatBalance } from "./statBalance";
 
 export type PlayerSkill = {
   id: string;
@@ -13,12 +14,12 @@ export type PlayerSkill = {
 };
 
 export const SKILL_LEVELS: Array<PlayerSkill & { price: number; holes: number }> = [
-  { id: "base", name: "Beginner", rating: 800, maxDrive: 250, c1: 60, c2: 15, accuracy: 55, consistency: 60, price: 0, holes: 0 },
-  { id: "recreational", name: "Recreational", rating: 850, maxDrive: 310, c1: 70, c2: 22, accuracy: 65, consistency: 69, price: 40, holes: 3 },
-  { id: "intermediate", name: "Intermediate", rating: 900, maxDrive: 380, c1: 78, c2: 30, accuracy: 74, consistency: 77, price: 100, holes: 8 },
-  { id: "advanced", name: "Advanced", rating: 950, maxDrive: 450, c1: 85, c2: 40, accuracy: 83, consistency: 84, price: 200, holes: 15 },
-  { id: "pro", name: "Pro", rating: 1000, maxDrive: 525, c1: 91, c2: 52, accuracy: 91, consistency: 91, price: 350, holes: 30 },
-  { id: "elite", name: "Elite pro", rating: 1050, maxDrive: 600, c1: 96, c2: 65, accuracy: 97, consistency: 96, price: 500, holes: 50 },
+  { id: "base", name: "Beginner", rating: 800, maxDrive: 250, c1: 60, c2: 5, accuracy: 55, consistency: 60, price: 0, holes: 0 },
+  { id: "recreational", name: "Recreational", rating: 850, maxDrive: 310, c1: 70, c2: 8, accuracy: 65, consistency: 69, price: 40, holes: 3 },
+  { id: "intermediate", name: "Intermediate", rating: 900, maxDrive: 380, c1: 78, c2: 12, accuracy: 74, consistency: 77, price: 100, holes: 8 },
+  { id: "advanced", name: "Advanced", rating: 950, maxDrive: 450, c1: 85, c2: 18, accuracy: 83, consistency: 84, price: 200, holes: 15 },
+  { id: "pro", name: "Pro", rating: 1000, maxDrive: 525, c1: 91, c2: 25, accuracy: 91, consistency: 91, price: 350, holes: 30 },
+  { id: "elite", name: "Elite pro", rating: 1050, maxDrive: 600, c1: 96, c2: 32, accuracy: 97, consistency: 96, price: 500, holes: 50 },
 ];
 
 // Distances for a 950-rated player; other skill levels scale with their maximum drive.
@@ -81,11 +82,13 @@ export type GameProgress = {
   unlocked: string[];
   selected: string;
   recent: string[];
+  balance?: Record<string, StatBalance>;
 };
 
 export type ProgressAction =
   | { action: "complete"; id: string; strokes: number; par: number }
-  | { action: "buy" | "select"; player: string };
+  | { action: "buy" | "select"; player: string }
+  | { action: "balance"; player: string; balance: StatBalance };
 
 export function emptyProgress(): GameProgress {
   return { coins: 0, completed: 0, unlocked: [], selected: "own", recent: [] };
@@ -101,6 +104,10 @@ export function parseProgress(value: unknown): GameProgress {
     unlocked: Array.isArray(v.unlocked) ? v.unlocked.filter((id) => SKILL_LEVELS.some((s) => s.id === id)) : [],
     selected: typeof v.selected === "string" ? v.selected : "own",
     recent: Array.isArray(v.recent) ? v.recent.filter((id): id is string => typeof id === "string").slice(-30) : [],
+    ...(v.balance && typeof v.balance === "object" ? { balance: Object.fromEntries(["own", ...SKILL_LEVELS.map((s) => s.id)].flatMap((id) => {
+      const b = parseBalance(v.balance![id]);
+      return b && Object.keys(b).length ? [[id, b]] : [];
+    })) } : {}),
   };
 }
 
@@ -109,10 +116,15 @@ export function ownsPlayer(progress: GameProgress, id: string) {
   return Boolean(level && (id === "base" || progress.unlocked.includes(id) || progress.completed >= level.holes));
 }
 
-export function activeSkill(progress: GameProgress, own: PlayerSkill | null): PlayerSkill {
+export function baseSkill(progress: GameProgress, own: PlayerSkill | null): PlayerSkill {
   if (progress.selected === "own") return own ?? BASE_SKILL;
   const level = SKILL_LEVELS.find((s) => s.id === progress.selected);
   return level && ownsPlayer(progress, level.id) ? level : own ?? BASE_SKILL;
+}
+
+export function activeSkill(progress: GameProgress, own: PlayerSkill | null): PlayerSkill {
+  const base = baseSkill(progress, own);
+  return applyBalance(base, progress.balance?.[base.id]);
 }
 
 export function holeReward(strokes: number, par: number) {
@@ -137,6 +149,15 @@ export function applyProgress(progress: GameProgress, action: ProgressAction): G
         next.unlocked.push(level.id);
       }
     }
+    return next;
+  }
+  if (action.action === "balance") {
+    if (action.player !== "own" && !ownsPlayer(next, action.player)) throw new Error("Earn or buy this player first.");
+    const balance = parseBalance(action.balance);
+    if (!balance) throw new Error("Lower another stat before raising this one.");
+    next.balance = { ...next.balance };
+    if (Object.keys(balance).length) next.balance[action.player] = balance;
+    else delete next.balance[action.player];
     return next;
   }
   if (action.action === "buy" || action.action === "select") {

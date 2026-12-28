@@ -32,22 +32,26 @@ export type Avatar = {
   shirtName?: string;
   shirtSponsor?: string;
   sandbagSponsor?: string;
+  retrieverSponsor?: string;
 };
 
-export type ShirtPrint = { shirtName: string; shirtSponsor: string; sandbagSponsor?: string };
+export type ShirtPrint = { shirtName: string; shirtSponsor: string; sandbagSponsor?: string; retrieverSponsor?: string };
 
-export function shirtPrintFor(profile?: { name?: string; sponsorshipInterests?: readonly string[]; shirtSponsor?: string; sandbagSponsor?: string } | null): ShirtPrint {
+export function shirtPrintFor(profile?: { name?: string; sponsorshipInterests?: readonly string[]; shirtSponsor?: string; sandbagSponsor?: string; retrieverSponsor?: string } | null): ShirtPrint {
   const sponsor = profile?.sponsorshipInterests?.includes("shirts") && typeof profile.shirtSponsor === "string"
     ? profile.shirtSponsor.trim().slice(0, 40)
     : "";
   const sandbagSponsor = profile?.sponsorshipInterests?.includes("sandbags") && typeof profile.sandbagSponsor === "string"
     ? profile.sandbagSponsor.trim().slice(0, 40)
     : "";
-  return { shirtName: profile?.name?.trim() ?? "", shirtSponsor: sponsor, sandbagSponsor };
+  const retrieverSponsor = profile?.sponsorshipInterests?.includes("retrievers") && typeof profile.retrieverSponsor === "string"
+    ? profile.retrieverSponsor.trim().slice(0, 40)
+    : "";
+  return { shirtName: profile?.name?.trim() ?? "", shirtSponsor: sponsor, sandbagSponsor, retrieverSponsor };
 }
 
 export function withShirtPrint(avatar: Avatar | null | undefined, print: ShirtPrint): Avatar | null {
-  if (!print.shirtName && !print.shirtSponsor && !print.sandbagSponsor) return avatar ?? null;
+  if (!print.shirtName && !print.shirtSponsor && !print.sandbagSponsor && !print.retrieverSponsor) return avatar ?? null;
   return { ...(avatar ?? DEFAULT_AVATAR), ...print };
 }
 

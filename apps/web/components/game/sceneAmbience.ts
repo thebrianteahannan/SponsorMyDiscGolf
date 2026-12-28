@@ -1,0 +1,70 @@
+import type * as THREE from "three";
+import type { Hole } from "@/lib/game/holes";
+import type { Simulation, Wind } from "@/lib/game/physics";
+import { weatherFor } from "@/lib/game/weather";
+import type { createGameAvatar } from "@/components/avatar/gameAvatar";
+import { createGameAudio } from "./gameAudio";
+import { createWildlife } from "./wildlife";
+import { marshalLine } from "@/lib/game/marshal";
+
+/** Wildlife, sound effects, and the marshal scene for a mounted hole. */
+export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTMLCanvasElement, shadows: boolean, avatar: ReturnType<typeof createGameAvatar>) {
+  const wildlife = createWildlife(scene, hole, shadows);
+  const audio = createGameAudio(canvas);
+  const parent = canvas.parentElement;
+  let flight: Simulation | null = null;
+  let seen = -1;
+  let line = "";
+
+  const callMarshal = (e: Event) => {
+    if ((e as CustomEvent<boolean>).detail === false) { avatar.marshal.stop(); return; }
+    avatar.sandbag.stop();
+    avatar.marshal.start();
+    line = "";
+    audio.whistle();
+  };
+  parent?.addEventListener("smdg:marshal", callMarshal);
+
+  return {
+    update(delta: number, time: number, wind: Wind, animation: { sim: Simulation; elapsed: number } | null) {
+      const kind = weatherFor(hole.id)?.kind;
+      const stormy = kind === "rain" || kind === "storm" || kind === "snow";
+      wildlife.update(delta, time, kind === "storm");
+      audio.update(delta, Math.hypot(wind.x, wind.z), stormy);
+
+      if (animation) {
+        if (flight !== animation.sim) { flight = animation.sim; seen = -1; }
+        const { sim } = animation;
+        const index = animation.elapsed > 0 ? Math.floor(animation.elapsed / sim.dt) : -1;
+        if (index >= 0 && seen < 0) audio.whoosh();
+        const crossed = (frame?: number) => frame !== undefined && seen < frame && index >= frame;
+        if (crossed(sim.chainHit?.frame)) audio.chains();
+        if (sim.basketHit && crossed(sim.basketHit.frame)) {
+          if (sim.basketHit.part === "chains") { if (!sim.chainHit) audio.chains(); } else audio.clank();
+        }
+        if (crossed(sim.frames.length - 1)) {
+          if (sim.outcome === "holed" && !sim.chainHit) audio.chains();
+          else if (sim.outcome !== "holed") audio.thud();
+        }
+        seen = Math.max(seen, index);
+      } else if (flight) {
+        if (flight.outcome === "holed" && !flight.chainHit && seen < flight.frames.length - 1) audio.chains();
+        else if (flight.outcome !== "holed" && seen < flight.frames.length - 1) audio.thud();
+        flight = null;
+      }
+
+      if (avatar.marshal.active()) {
+        const next = marshalLine(avatar.marshal.elapsed());
+        if (next !== line) { line = next; parent?.dispatchEvent(new CustomEvent("smdg:marshal-line", { detail: next })); }
+      } else if (line) {
+        line = "";
+        parent?.dispatchEvent(new CustomEvent("smdg:marshal-line", { detail: "" }));
+      }
+    },
+    dispose() {
+      parent?.removeEventListener("smdg:marshal", callMarshal);
+      wildlife.dispose();
+      audio.dispose();
+    },
+  };
+}

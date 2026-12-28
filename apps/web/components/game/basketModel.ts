@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RAISED_POLE_BOTTOM } from "@/lib/game/raisedBasket";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
@@ -176,7 +177,7 @@ function linkGeometry(detail: boolean) {
   return geometry.scale(1, 1.65, 1);
 }
 
-export function createBasketModel(shadows: boolean) {
+export function createBasketModel(shadows: boolean, raised = false) {
   const group = new THREE.Group();
   group.name = "basket";
   const detail = shadows;
@@ -220,9 +221,14 @@ export function createBasketModel(shadows: boolean) {
   const parts: THREE.BufferGeometry[] = [];
 
   // Pole, ground sleeve, and collars.
-  parts.push(cylinder(poleR, poleR, 1.28, 0.64));
-  parts.push(cylinder(0.03, 0.032, 0.22, 0.01));
-  parts.push(hoop(0.031, 0.005, 0.12, 24));
+  if (raised) {
+    parts.push(cylinder(poleR, poleR, 1.28 - RAISED_POLE_BOTTOM, (1.28 + RAISED_POLE_BOTTOM) / 2));
+    parts.push(cylinder(0.04, 0.04, 0.03, RAISED_POLE_BOTTOM + 0.015));
+  } else {
+    parts.push(cylinder(poleR, poleR, 1.28, 0.64));
+    parts.push(cylinder(0.03, 0.032, 0.22, 0.01));
+    parts.push(hoop(0.031, 0.005, 0.12, 24));
+  }
   parts.push(cylinder(0.036, 0.036, 0.06, trayFloor - 0.01));
   parts.push(cylinder(0.032, 0.032, 0.06, bandY));
 
@@ -279,7 +285,7 @@ export function createBasketModel(shadows: boolean) {
   add(new THREE.SphereGeometry(0.026, 16, 8, 0, TAU, 0, Math.PI / 2).translate(0, 1.28, 0), dark);
   const patch = new THREE.Mesh(new THREE.CircleGeometry(0.32, 32).rotateX(-Math.PI / 2).translate(0, 0.02, 0), dirt);
   patch.receiveShadow = shadows;
-  group.add(patch);
+  if (!raised) group.add(patch);
 
   // Two staggered rows of hanging chains.
   const links: THREE.Matrix4[] = [];

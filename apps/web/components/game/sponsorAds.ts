@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { basketOf, teeOf, headingTo, segmentDistance, holeLength, inWater, pointAlong, type Hole, type Point } from "@/lib/game/holes";
+import type { Hole, Point } from "@/lib/game/holes";
+import { sponsorSigns } from "@/lib/game/sponsorSigns";
 import type { PublicAd } from "@/lib/game/ads";
 import { loadGameAds, shuffledAds, trackAds } from "@/lib/game/adsClient";
 import { sponsorUrl, type SignInfo } from "./signHover";
@@ -122,7 +123,7 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
 
   void loadGameAds().then(async (ads) => {
     if (disposed) return;
-    const basket = basketOf(hole);
+    const signs = sponsorSigns(hole);
     const placementAds = (placement: "basket" | "ob"): PublicAd[] => {
       const available = shuffledAds(ads, placement);
       return available.length ? available : [{
@@ -145,15 +146,8 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
     if (basketTexture) textures.push(basketTexture);
 
     if (basketAd && basketTexture) {
-      const count = 8;
-      const radius = 1.35;
-      const start = headingTo(basket, hole.path.length > 1 ? hole.path[hole.path.length - 2] : teeOf(hole));
-      for (let i = 0; i < count; i++) {
-        const a = start + i * Math.PI * 2 / count;
-        const p = { x: basket.x + Math.sin(a) * radius, z: basket.z + Math.cos(a) * radius };
-        const outward = { x: basket.x + Math.sin(a) * 3, z: basket.z + Math.cos(a) * 3 };
-        const width = 2 * radius * Math.tan(Math.PI / count);
-        panel(basketTexture, width, width / 2, p, width / 4 + 0.03, outward, basketAd).userData.basketAd = true;
+      for (const s of signs.filter((s) => s.basket)) {
+        panel(basketTexture, s.width, s.height, s.p, s.y, s.toward, basketAd).userData.basketAd = true;
       }
       used.push(basketAd.id);
     }
@@ -161,44 +155,11 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
     if (wallAds.length) {
       const wallTextures = await Promise.all(wallAds.slice(0, 6).map((ad) => makeTexture(ad, "Out of bounds", 4)));
       textures.push(...wallTextures);
-      const length = holeLength(hole);
-      let index = 0;
-      for (const fraction of [0.16, 0.36, 0.56, 0.76, 0.94]) {
-        for (const side of [-1, 1]) {
-          const candidates = [0, -4, 4, -8, 8].flatMap((shift) =>
-            [1.5, 0, -1.5, -3].map((edge) => {
-              const position = Math.min(fraction, Math.max(0, 1 - 3 / length)) + shift / Math.max(1, length);
-              const along = pointAlong(hole.path, Math.max(0.05, Math.min(0.98, position)));
-              const offset = Math.max(2, hole.fairwayWidth / 2 + edge);
-              const p = {
-                x: along.x + Math.cos(along.heading) * offset * side,
-                z: along.z - Math.sin(along.heading) * offset * side,
-              };
-              const inward = {
-                x: p.x - Math.cos(along.heading) * side * 10 - Math.sin(along.heading) * 12,
-                z: p.z + Math.sin(along.heading) * side * 10 - Math.cos(along.heading) * 12,
-              };
-              const angle = headingTo(p, inward);
-              const a = { x: p.x + Math.cos(angle) * 4, z: p.z - Math.sin(angle) * 4 };
-              const b = { x: p.x - Math.cos(angle) * 4, z: p.z + Math.sin(angle) * 4 };
-              const trees = hole.trees.filter((tree) => segmentDistance(tree, a, b) < tree.scale * 1.6).length;
-              const water = [a, p, b].some((q) => hole.water.some((w) => inWater(q, w, 1)));
-              return { along, p, inward, water, score: trees * 10 + Math.abs(shift) * 0.1 + Math.abs(1.5 - edge) * 0.3 };
-            }),
-          );
-          const chosen = candidates.filter((c) => !c.water).sort((a, b) => a.score - b.score)[0];
-          if (!chosen) continue;
-          const { along, p } = chosen;
-          // Angle each wall inward and toward players coming down the fairway.
-          const inward = {
-            x: p.x - Math.cos(along.heading) * side * 10 - Math.sin(along.heading) * 12,
-            z: p.z + Math.sin(along.heading) * side * 10 - Math.cos(along.heading) * 12,
-          };
-          const i = index++ % wallTextures.length;
-          panel(wallTextures[i], 8, 2, p, 1.05, inward, wallAds[i]);
-          used.push(wallAds[i].id);
-        }
-      }
+      signs.filter((s) => !s.basket).forEach((s, index) => {
+        const i = index % wallTextures.length;
+        panel(wallTextures[i], s.width, s.height, s.p, s.y, s.toward, wallAds[i]);
+        used.push(wallAds[i].id);
+      });
     }
 
     if (disposed) {

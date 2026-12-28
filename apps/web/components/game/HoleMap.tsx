@@ -4,6 +4,7 @@ import { useRef, type PointerEvent } from "react";
 import { basketOf, holeBounds, pointAlong, teeOf, type Hole, type Point } from "@/lib/game/holes";
 import { TREE_TYPES, canopyWidth, hasTerrain, terrainHeight } from "@/lib/game/terrain";
 import type { Frame } from "@/lib/game/physics";
+import MandoMap from "./MandoMap";
 
 export function mapBounds(hole: Hole) {
   const b = holeBounds(hole);
@@ -106,6 +107,7 @@ export default function HoleMap({
           </text>
         </g>
       ))}
+      <MandoMap hole={hole} unit={unit} />
       {sampled.length > 1 ? (
         <polyline points={sampled.map((p) => `${p.x},${-p.z}`).join(" ")} fill="none" stroke="#fff" strokeWidth={0.65 * unit} strokeDasharray={`${1.5 * unit} ${unit}`} />
       ) : null}
@@ -120,6 +122,7 @@ export default function HoleMap({
         />
       ) : null}
       <rect x={tee.x - 1.5 * unit} y={-tee.z - 2 * unit} width={3 * unit} height={4 * unit} fill="#e5e0d2" />
+      {hole.raisedBasket ? <circle cx={basket.x} cy={-basket.z} r={3.6 * unit} fill="none" stroke="#ffd23f" strokeWidth={0.6 * unit} strokeDasharray={`${unit} ${unit}`} /> : null}
       <circle cx={basket.x} cy={-basket.z} r={2.2 * unit} fill="#ffd23f" stroke="#111" strokeWidth={0.5 * unit} />
       {lie ? <circle cx={lie.x} cy={-lie.z} r={1.7 * unit} fill="#ff5c8a" stroke="#fff" strokeWidth={0.5 * unit} /> : null}
     </svg>

@@ -22,7 +22,12 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
   style.textContent = `
     [data-context-hide-controls] [aria-label="Launch angle and power"],
     [data-context-hide-circles] [data-putting-circles],
-    [data-context-hide-hint] [data-game="hint"] { display: none !important; }
+    [data-context-hide-hint] [data-game="hint"],
+    [data-game="scene"]:has([data-marshal]) [data-camera-tilt] { display: none !important; }
+    @media (max-width: 639px) {
+      [data-game="camera"]:has([aria-label="Full screen"]) [data-shot-timer] { position: absolute; right: 0; top: 48px; }
+      [data-game="scene"]:has([data-game="camera"] [aria-label="Full screen"]):has([data-shot-timer]) [data-putting-circles] { top: 100px; }
+    }
   `;
   parent.appendChild(style);
 
@@ -117,7 +122,7 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
       }
       if (bag) bag.visible = scenic || Boolean(settings?.needsDisc) || Boolean(bagMenu && !bagMenu.hidden) || Boolean(bag.userData.sandbag?.active());
 
-      toggle("data-context-hide-controls", Boolean(settings?.needsDisc || bag?.userData.sandbag?.active()));
+      toggle("data-context-hide-controls", Boolean(settings?.needsDisc || bag?.userData.sandbag?.active() || scene.getObjectByName("marshal")?.visible));
       toggle("data-context-hide-circles", distance(state.lie, basketOf(hole)) > 30);
       toggle("data-context-hide-hint", !linedUp || !(hintHover || Date.now() < hintUntil));
 

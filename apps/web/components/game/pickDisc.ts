@@ -155,7 +155,9 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
       const direction = edge.x >= anchor.x ? 1 : -1;
       let x = edge.x + direction * (half + 6);
       let y = anchor.y + prompt.offsetHeight / 2;
+      prompt.dataset.side = String(direction);
       if (x - half < 4 || x + half > canvas.clientWidth - 4) {
+        prompt.dataset.side = "0";
         // Sit below the bag when there is no room beside it.
         const below = project(bag.position.clone().setY(bag.position.y - 0.15));
         x = Math.max(half + 4, Math.min(canvas.clientWidth - half - 4, anchor.x));

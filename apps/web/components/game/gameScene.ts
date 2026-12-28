@@ -15,7 +15,12 @@ import { createCanopyVisibility } from "./canopyVisibility";
 import { createTombstoneCelebration } from "./tombstoneCelebration";
 import { createBasketHitEffect } from "./basketHitEffect";
 import { createBasketModel } from "./basketModel";
+import { addRaisedBasketSupport } from "./raisedBasketModel";
+import { basketLift } from "@/lib/game/raisedBasket";
 import { createMisfireEffect } from "./misfireEffect";
+import { createSceneWeather } from "./sceneWeather";
+import { createSceneAmbience } from "./sceneAmbience";
+import { addMandos } from "./mandoModel";
 import { addTeeAndMarkers } from "./teeAndMarkers";
 import { createCameraTilt } from "./cameraTilt";
 import { createSceneTrees } from "./sceneTrees";
@@ -157,11 +162,12 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   const canopyVisibility = createCanopyVisibility(scene, hole, leaves, pines, extra);
   const basket = basketOf(hole);
-  const basketModel = createBasketModel(shadows);
+  const basketModel = createBasketModel(shadows, Boolean(hole.raisedBasket));
   const pin = basketModel.group;
   pin.scale.setScalar(BASKET_SCALE);
-  pin.position.copy(vec(basket.x, terrainHeight(hole, basket), basket.z));
+  pin.position.copy(vec(basket.x, terrainHeight(hole, basket) + basketLift(hole), basket.z));
   scene.add(pin);
+  addRaisedBasketSupport(scene, hole, shadows, bark, leaves);
 
   const beacon = new THREE.Group();
   const beaconMaterial = new THREE.MeshBasicMaterial({ color: 0xffdc45, transparent: true, opacity: 0.85 });
@@ -175,6 +181,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   beam.position.y = 2.9;
   beacon.add(beam);
   beacon.position.copy(pin.position);
+  if (hole.raisedBasket?.style === "tree") beacon.position.y += 4.5;
   scene.add(beacon);
 
   const puttingCircles = createPuttingCircles(scene, canvas, hole);
@@ -183,6 +190,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   scene.add(disc);
   const avatar = createGameAvatar(scene, shadows, disc, basketOf(hole), tee, hole);
   const sponsorAds = createSponsorAds(scene, hole);
+  const disposeMandos = addMandos(scene, hole, shadows);
 
   const lieRing = new THREE.Mesh(
     new THREE.RingGeometry(0.55, 0.7, 32),
@@ -226,6 +234,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const desired = new THREE.Vector3();
   const desiredLook = new THREE.Vector3();
 
+  const weather = createSceneWeather({ scene, hole, sky: sky.mesh, sun, ground: [ground.material, fairwayMaterial], canvas, low: !shadows });
+  const ambience = createSceneAmbience(scene, hole, canvas, shadows, avatar);
   const celebration = createTombstoneCelebration(scene, canvas, disc, hole);
   const basketHitEffect = createBasketHitEffect(canvas);
   const misfireEffect = createMisfireEffect(canvas);
@@ -267,7 +277,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     canvas,
     camera,
     getState: () => state,
-    disabled: () => !aimHandler || Boolean(animation) || disposed,
+    disabled: () => !aimHandler || Boolean(animation) || disposed || avatar.marshal.active(),
     onAim: (aim, launch) => aimHandler?.(aim, launch),
     onTilt: (deltaY, deltaX) => cameraTilt.drag(deltaY, state.camera === "overview", deltaX),
     exploring: () => cameraTilt.exploring(),
@@ -275,7 +285,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   const angleHover = attachAngleHover({
     canvas, camera, disc, previewLine, scene, hole, getState: () => state,
-    disabled: () => !aimHandler || Boolean(animation) || disposed,
+    disabled: () => !aimHandler || Boolean(animation) || disposed || avatar.marshal.active(),
     dragging: () => aimDrag.active(),
   });
 
@@ -356,6 +366,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
     cameraTilt.apply(desired, desiredLook, state, focus, celebration.active(), delta, Boolean(animation));
     if (!animation && state.camera !== "overview") avatar.sandbag.camera(desired, desiredLook, camera.aspect, state);
+    if (!animation) avatar.marshal.camera(desired, desiredLook, camera.aspect, state);
     const blend = cameraTilt.exploring() || snap ? 1 : aimDrag.aiming() && !animation ? 0 : 1 - Math.exp(-delta * (animation ? 5 : 7));
     camera.position.lerp(desired, blend);
     look.lerp(desiredLook, blend);
@@ -364,7 +375,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     sky.mesh.position.copy(camera.position);
     diamond.rotation.y += delta * 1.5;
 
-    puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie, avatar.retrieve.cheering() || avatar.sandbag.active());
+    puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie, avatar.retrieve.cheering() || avatar.sandbag.active() || avatar.marshal.active());
     angleHover.render();
     if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
     if (!animation) anchorPreview(state.aim);
@@ -372,9 +383,11 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     canopyVisibility.update(camera, state, focus, cameraTilt.exploring());
     basketHitEffect.update(delta, camera, animation);
     basketModel.update(delta);
+    weather.update(delta, time, camera, state.wind);
+    ambience.update(delta, time, state.wind, animation);
     misfireEffect.update(delta, animation, celebration.active());
     const previewShown = previewLine.visible;
-    if (avatar.sandbag.active()) previewLine.visible = false;
+    if (avatar.sandbag.active() || avatar.marshal.active()) previewLine.visible = false;
     renderer.render(scene, camera);
     previewLine.visible = previewShown;
     frameId = requestAnimationFrame(tick);
@@ -428,6 +441,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       angleHover.dispose();
       puttingCircles.dispose();
       celebration.dispose();
+      weather.dispose();
+      ambience.dispose();
       basketHitEffect.dispose();
       misfireEffect.dispose();
       cameraTilt.dispose();
@@ -447,6 +462,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       sponsorAds.dispose();
+      disposeMandos();
       discModel.dispose();
       basketModel.dispose();
       avatar.dispose();

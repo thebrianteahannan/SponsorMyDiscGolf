@@ -1,11 +1,17 @@
 import type { Hole } from "./holes";
 import type { ThrowSettings } from "./physics";
+import { weatherFor } from "./weather";
 
 export type Conditions = "mild" | "hot" | "wet";
 
 const session = Math.floor(Math.random() * 1000);
 
 export function holeConditions(hole: Hole): Conditions {
+  const weather = weatherFor(hole.id);
+  if (weather) {
+    if (weather.kind === "rain" || weather.kind === "storm" || weather.kind === "snow") return "wet";
+    return weather.temperature >= 29 ? "hot" : "mild";
+  }
   let hash = session;
   for (const ch of hole.id) hash = (hash * 31 + ch.charCodeAt(0)) % 9973;
   return (["mild", "hot", "wet"] as const)[hash % 3];

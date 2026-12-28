@@ -8,6 +8,7 @@ import { attachSignHover } from "./signHover";
 import { createContextualView } from "./contextualView";
 import { attachPickDisc } from "./pickDisc";
 import { attachSandbag } from "./sandbagControl";
+import { attachRetriever } from "./retriever";
 import type { Hole } from "@/lib/game/holes";
 
 type Options = {
@@ -30,6 +31,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging });
   const pickDisc = attachPickDisc({ scene, hole, canvas, camera, getState, disabled });
   sandbag = attachSandbag({ scene, hole, canvas, getState, disabled: blocked });
+  const retriever = attachRetriever({ scene, canvas, getState });
   discAngleDrag = attachDiscAngleDrag({
     canvas, camera, disc, getState, disabled,
     overDisc: discHover.overDisc,
@@ -133,6 +135,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     discHover.render();
     pickDisc.render();
     sandbag?.render();
+    retriever.render();
     contextualView.render();
     discAngleDrag?.render();
     discBag.render();
@@ -298,6 +301,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
       discBag.dispose();
       pickDisc.dispose();
       sandbag?.dispose();
+      retriever.dispose();
       signHover.dispose();
       parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);

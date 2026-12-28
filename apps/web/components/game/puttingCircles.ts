@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { FT, basketOf, type Hole, type Point } from "@/lib/game/holes";
 import { formatDistance } from "@/lib/game/units";
 import { hasTerrain, terrainHeight } from "@/lib/game/terrain";
+import { basketLift } from "@/lib/game/raisedBasket";
 
 export const PUTTING_CIRCLES = [
   { name: "Circle 2", label: "66 ft / 20 m", radius: 20, color: "#4cc9f0" },
@@ -183,7 +184,7 @@ export function createPuttingCircles(scene: THREE.Scene, canvas: HTMLCanvasEleme
 
     const basketBase = new THREE.Vector3(basket.x, terrainHeight(hole, basket), -basket.z);
     const basketTop = basketBase.clone();
-    basketTop.y += 1.5;
+    basketTop.y += 1.5 + basketLift(hole);
     basketBase.project(camera);
     basketTop.project(camera);
     if (basketBase.z >= -1 && basketBase.z <= 1) {

@@ -3,6 +3,9 @@
 import { useState } from "react";
 import HoleMap from "./HoleMap";
 import HoleTerrainControls, { changeTreeType } from "./HoleTerrainControls";
+import RaisedBasketControls from "./RaisedBasketControls";
+import MandoControls, { withMandos } from "./MandoControls";
+import { clearMandoTrees, mandoPlacement } from "@/lib/game/mandos";
 import { TREE_TYPES } from "@/lib/game/terrain";
 import { Slider } from "./ThrowControls";
 import {
@@ -10,7 +13,7 @@ import {
   type Density, type Hole, type HoleSettings, type Point, type TreeType,
 } from "@/lib/game/holes";
 
-type Tool = "basket" | "dogleg" | "tree" | "water" | "remove" | "hill" | "dip";
+type Tool = "basket" | "dogleg" | "tree" | "water" | "remove" | "hill" | "dip" | "mando";
 
 export default function HoleEditor({
   initial,
@@ -32,6 +35,7 @@ export default function HoleEditor({
     : createHole("custom-draft", DEFAULT_SETTINGS));
   const [tool, setTool] = useState<Tool>("tree");
   const [error, setError] = useState("");
+  const [mando, setMando] = useState(0);
   const [treeType, setTreeType] = useState<TreeType | "">("");
 
   function regenerate(patch: Partial<HoleSettings>) {
@@ -44,6 +48,8 @@ export default function HoleEditor({
       ...generated,
       ...(hole.terrain ? { terrain: hole.terrain } : {}),
       ...(hole.canopy ? { canopy: hole.canopy } : {}),
+      ...(hole.raisedBasket ? { raisedBasket: hole.raisedBasket } : {}),
+      ...(hole.mandos ? { mandos: hole.mandos } : {}),
       trees: clearance ? generated.trees.map((t) => t.kind === "overhanging" ? { ...t, clearance } : t) : generated.trees,
     });
     setError("");
@@ -53,7 +59,12 @@ export default function HoleEditor({
     setError("");
     const tee = hole.path[0];
     const basket = hole.path[hole.path.length - 1];
-    if (tool === "basket") {
+    if (tool === "mando") {
+      const mandos = hole.mandos ?? [];
+      if (!mandos.length) { setError("Add a mando first."); return; }
+      const index = Math.min(mando, mandos.length - 1);
+      setHole(withMandos(hole, mandos.map((m, i) => i === index ? { ...m, ...mandoPlacement(hole, p) } : m)));
+    } else if (tool === "basket") {
       if (distance(p, tee) < 50 * FT) {
         setError("Place the basket at least 50 ft from the tee.");
         return;
@@ -201,6 +212,8 @@ export default function HoleEditor({
             <option value="dense">Very wooded</option>
           </select>
         </label>
+        <RaisedBasketControls hole={hole} onChange={setHole} />
+        <MandoControls hole={hole} onChange={setHole} selected={mando} onSelect={(i) => { setMando(i); setTool("mando"); }} />
         <HoleTerrainControls hole={hole} onChange={setHole} showClearance={treeType === "overhanging"} />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={settings.water} onChange={(e) => regenerate({ water: e.target.checked })} className="accent-[#3dff6e]" />
@@ -222,7 +235,7 @@ export default function HoleEditor({
             type="button"
             onClick={() => {
               const id = initial?.id ?? `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-              onSave({ ...hole, id, name: hole.name.trim() || "Custom hole" });
+              onSave({ ...clearMandoTrees(hole), id, name: hole.name.trim() || "Custom hole" });
             }}
             className="rounded-full bg-neon px-5 py-2 font-semibold text-desk"
           >
@@ -238,6 +251,7 @@ export default function HoleEditor({
             ["remove", "Remove obstacle"],
             ["dogleg", "Move dogleg"],
             ["basket", "Move basket"],
+            ...(hole.mandos?.length ? [["mando", "Move mando"]] : []),
           ] as Array<[Tool, string]>).map(([id, label]) => (
             <button
               type="button"

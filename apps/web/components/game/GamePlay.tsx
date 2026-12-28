@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import HoleMap from "./HoleMap";
+import HoleMap from "./HoleMap"; import WeatherBadge from "./WeatherBadge";
 import { CourseAdLinks, ScoreAd } from "./GameAdBanner";
 import GamePopups from "./GamePopups"; import QuickThrowControls from "./QuickThrowControls";
 import FullscreenGame, { useGameFullscreen } from "./FullscreenGame";
@@ -14,7 +14,7 @@ const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
 import { throwHandler } from "@/lib/game/shortGame"; import { updateThrowSettings, withLineUp } from "@/lib/game/lineUp"; import { isPutting } from "@/lib/game/puttingFlight";
 import { limitThrow } from "@/lib/game/skillThrows"; import { resetThrowSettings } from "@/lib/game/autoDisc"; import useAutoDisc from "./useAutoDisc";
 import useGimme from "./useGimme"; import SignupReminder from "./SignupReminder"; import { convertDistanceText, formatDistance, useDistanceUnit } from "@/lib/game/units";
-import WaterChoice, { WATER_MESSAGE, waterDecision, type WaterDecision } from "./WaterChoice";
+import WaterChoice, { WATER_MESSAGE, waterDecision, type WaterDecision } from "./WaterChoice"; import StuckDiscGame from "./StuckDiscGame"; import ShotClock from "./ShotClock"; import { stickInTree, type StuckDisc } from "@/lib/game/stuckDisc";
 import { PlayerSkillsContext, PlayerSkillsPanel, SkillReward, usePlayerSkills } from "./PlayerSkills";
 import { getCurrentUser } from "@/lib/storage";
 import {
@@ -33,7 +33,7 @@ type Round = {
   finished: boolean;
   wind: Wind;
   history: string[];
-  water?: WaterDecision;
+  water?: WaterDecision; stuck?: StuckDisc; marshal?: boolean;
 };
 
 const DEG = 180 / Math.PI;
@@ -184,7 +184,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     const shortPutt = !finished && distance(sim.next, basketOf(hole)) <= 10;
     setRound((r) => ({
       ...r,
-      water,
+      water, stuck: sim.stuck,
       lie: finished ? { ...basketOf(hole) } : sim.next,
       strokes,
       penalties: r.penalties + penalty,
@@ -210,12 +210,12 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   }, [hole, round.strokes, awardCoins, skills.skill]);
 
   function throwDisc() {
-    if (flyingRef.current || round.finished || round.water || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage(remaining <= 10 ? "Choose your putting style." : "Choose a disc before throwing."); return; } if (!settings.linedUp && !sceneError) { setMessage("Line up your throw before throwing."); return; }
+    if (flyingRef.current || round.finished || round.water || round.stuck || round.marshal || skills.stateRef.current.loading || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage(remaining <= 10 ? "Choose your putting style." : "Choose a disc before throwing."); return; } if (!settings.linedUp && !sceneError) { setMessage("Line up your throw before throwing."); return; }
     flyingRef.current = true;
     setFlying(true);
     setMessage("Disc in flight…");
     const actual = skills.execute();
-    const sim = actual.sim;
+    const sim = stickInTree(hole, round.lie, actual.sim, disc.color);
     if (round.strokes === 0 && sim.outcome === "holed") {
       const userId = getCurrentUser()?.id ?? null;
       const replay = { hole, settings: { ...actual.settings }, wind: { ...round.wind }, avatar: avatar ?? null };
@@ -240,9 +240,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     else complete(sim);
   }
 
-  useGimme({ hole, lie: round.lie, strokes: round.strokes, finished: round.finished || Boolean(round.water), flying, settings, sceneRef, flyingRef, setSettings, setFlying, setMessage, complete });
+  useGimme({ hole, lie: round.lie, strokes: round.strokes, finished: round.finished || Boolean(round.water || round.stuck || round.marshal), flying, settings, sceneRef, flyingRef, setSettings, setFlying, setMessage, complete });
   useEffect(() => {
-    sceneRef.current?.onThrow(round.finished || round.water ? null : withLineUp(throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text), skills.skill), { hole, lie: round.lie, settings, wind: round.wind, skill: skills.skill, change, setMessage: (text) => setMessage(text), showPreview: () => { if (previewMode === "off") setPreviewMode("full"); } }));
+    sceneRef.current?.onThrow(round.finished || round.water || round.stuck || round.marshal ? null : withLineUp(throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text), skills.skill), { hole, lie: round.lie, settings, wind: round.wind, skill: skills.skill, change, setMessage: (text) => setMessage(text), showPreview: () => { if (previewMode === "off") setPreviewMode("full"); } }));
   });
 
   function restart() {
@@ -320,7 +320,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             <button
               type="button"
               onClick={throwDisc}
-              disabled={round.finished || settings.needsDisc || (!settings.linedUp && !sceneError)}
+              disabled={round.finished || Boolean(round.stuck || round.marshal) || settings.needsDisc || (!settings.linedUp && !sceneError)}
               className="rounded-full bg-neon px-7 py-2.5 font-sport text-lg font-bold uppercase tracking-wider text-desk disabled:opacity-40"
             >
               {putting ? "Putt" : "Throw disc"}
@@ -387,6 +387,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
             <div>
               <div className="text-sm font-semibold">Wind {wind.speed} mph</div>
               <div className="text-xs text-muted">{wind.label}</div>
+              <WeatherBadge holeId={hole.id} />
             </div>
           </div>
           <div data-game="camera" className="absolute right-3 top-3 flex gap-2">
@@ -403,13 +404,13 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
           </button> : null}
           </div>
 
-          {!flying && !round.finished && !sceneError ? (
+          {!flying && !round.finished && !round.stuck && !round.marshal && !sceneError ? (
             <div data-game="hint" className="pointer-events-none absolute top-16 left-[214px] max-w-[calc(100%-226px)] max-sm:top-auto max-sm:bottom-28 max-sm:left-2 max-sm:max-w-[calc(100%-16px)] rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
               Drag the trajectory line left or right to aim, up or down to change launch angle · Hover {unit === "m" ? "3–4.5 m" : "10–15 ft"} along it to adjust hyzer or anhyzer
             </div>
           ) : null}
 
-          {!flying && !round.finished && !round.water && !showReplay ? <QuickThrowControls hole={hole} lie={round.lie} settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
+          {!flying && !round.finished && !round.water && !round.stuck && !round.marshal && !showReplay ? <QuickThrowControls hole={hole} lie={round.lie} settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
           <GamePopups root={gameRoot} fullscreen={fs.active} actions={actions} ads={<CourseAdLinks />} map={
         <div data-game="maps" className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="rounded-xl border border-line bg-card p-3">
@@ -449,7 +450,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
                 {previewMode === "full"
                   ? simulation.outcome === "holed"
                     ? "Predicted flight: into the basket."
-                    : `Predicted flight: ${formatDistance(simulation.carried, unit)}${simulation.treeHits ? " · hits a tree" : ""}${simulation.outcome === "water" ? " · water hazard" : simulation.outcome === "ob" ? " · out of bounds" : ""}`
+                    : `Predicted flight: ${formatDistance(simulation.carried, unit)}${simulation.treeHits ? (simulation.message.includes("sponsor sign") ? " · hits a sponsor sign" : " · hits a tree") : ""}${simulation.outcome === "water" ? " · water hazard" : simulation.mando ? " · misses the mando" : simulation.outcome === "ob" ? " · out of bounds" : ""}`
                   : settings.needsDisc ? "No disc selected" : `Selected: ${disc.type}`}
               </p>
             ) : null}
@@ -466,7 +467,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         </div>
           } />
           {!showReplay ? <fieldset data-game="skills" disabled={flying} className="absolute bottom-3 left-3 z-[32] m-0 min-w-0 w-fit max-w-[calc(100%-16px)] max-h-[calc(100%-140px)] overflow-y-auto rounded-lg border-0 bg-desk/95 p-0 text-ink shadow-lg" style={fs.active ? { bottom: "calc(12px + env(safe-area-inset-bottom, 0px))", left: "calc(10px + env(safe-area-inset-left, 0px))" } : undefined} onPointerDown={(e) => e.stopPropagation()}><PlayerSkillsPanel /></fieldset> : null}
-          <SignupReminder paused={flying || round.finished || Boolean(round.water) || showReplay} /><WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
+          <ShotClock round={round} setRound={setRound} setMessage={setMessage} paused={flying || showReplay || (!sceneReady && !sceneError) || (round.strokes > 0 && remaining <= 5 * FT)} noScene={sceneError} /><SignupReminder paused={flying || round.finished || Boolean(round.water || round.stuck || round.marshal) || showReplay} />{round.stuck && !showReplay ? <StuckDiscGame stuck={round.stuck} sponsor={avatar?.retrieverSponsor} onDone={(text) => { setRound((r) => ({ ...r, stuck: undefined })); setMessage(text); }} /> : null}<WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
             <div data-game="result" className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
               <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>
               <p className="mt-1">

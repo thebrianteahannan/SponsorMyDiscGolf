@@ -5,6 +5,7 @@ import type { createGripHand } from "./gripHand";
 import type { SceneState } from "@/components/game/gameScene";
 import { BASKET_DISC_SCALE, BASKET_SCALE, type Hole, type Point } from "@/lib/game/holes";
 import { terrainHeight } from "@/lib/game/terrain";
+import { basketClearance, basketLift } from "@/lib/game/raisedBasket";
 
 const smooth = (x: number) => {
   const t = THREE.MathUtils.clamp(x, 0, 1);
@@ -39,6 +40,8 @@ export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hol
   }
 
   let carried: THREE.Group | null = null;
+  const raised = basketLift(hole);
+  const standoff = hole?.raisedBasket ? Math.max(0.95, basketClearance(hole) + 0.2) : 0.95;
 
   function stop() {
     if (!active) return;
@@ -58,7 +61,7 @@ export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hol
     right.set(Math.cos(aim), 0, Math.sin(aim));
     // Leave toward the side of the view and a little down the course.
     away.copy(right).addScaledVector(forward, -0.2).normalize();
-    player.copy(center).addScaledVector(away, 0.95);
+    player.copy(center).addScaledVector(away, standoff);
   }
 
   const shortest = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -96,7 +99,7 @@ export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hol
 
     const exit = right.clone().addScaledVector(forward, 0.3).normalize();
     const step = celebrate ? 0.35 * smooth((t - 1.9) / 0.6) : 0;
-    player.copy(center).addScaledVector(away, 0.95 + step).addScaledVector(exit, Math.max(0, travelled));
+    player.copy(center).addScaledVector(away, standoff + step).addScaledVector(exit, Math.max(0, travelled));
     player.y = ground(player);
 
     const faceBasket = Math.atan2(away.x, away.z);
@@ -117,11 +120,11 @@ export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hol
     model.group.position.copy(player);
     model.group.rotation.set(0, yaw, 0);
     const phase = Math.max(0, travelled) / 0.62 * Math.PI;
-    const bend = reach * (1 - lift);
+    const bend = raised ? 0 : reach * (1 - lift);
     model.body.position.set(0, -0.03 - 0.06 * bend + Math.abs(Math.cos(phase)) * 0.025 * walking + hop - 0.03 * cheer, 0);
     model.body.quaternion.identity();
     model.torso.rotation.set(-0.32 * bend - 0.05 * walking + 0.06 * cheer, Math.sin(phase) * 0.08 * walking, Math.sin(beat * 0.5) * 0.05 * cheer, "YXZ");
-    model.head.rotation.set(-0.25 * bend + 0.12 * cheer, 0, 0);
+    model.head.rotation.set(-0.25 * bend + 0.12 * cheer + (raised ? 0.35 * reach * (1 - lift) : 0), 0, 0);
     model.group.updateMatrixWorld(true);
 
     const point = (x: number, f: number, y: number) => {
@@ -140,8 +143,19 @@ export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hol
     const tray = center.clone().addScaledVector(away, 0.24).addScaledVector(forward, -0.08);
     // Lift the disc up to the rim as the player takes hold of it.
     tray.y = THREE.MathUtils.lerp(0.58, 0.74, smooth((t - 0.9) / 0.35)) * BASKET_SCALE;
+    if (raised) {
+      // Lift the disc out of the raised basket and let it drop into the player's hand.
+      const out = smooth((t - 0.3) / 0.4);
+      const drop = smooth((t - 0.7) / 0.55);
+      const catchAt = point(0.12, 0.38 * model.height, 0.1 + 1.15 * model.height);
+      tray.addScaledVector(away, 0.45 * out);
+      tray.y = raised + THREE.MathUtils.lerp(0.58, 0.95, out) * BASKET_SCALE;
+      tray.lerp(catchAt.clone().addScaledVector(away, -(0.27 * BASKET_DISC_SCALE + 0.03)), drop);
+    }
     const resting = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, -aim, 0, "YXZ"));
-    const restHand = tray.clone().addScaledVector(away, 0.27 * BASKET_DISC_SCALE + 0.03).setY(tray.y + 0.02);
+    const restHand = raised
+      ? point(0.12, 0.38 * model.height, 0.1 + 1.15 * model.height)
+      : tray.clone().addScaledVector(away, 0.27 * BASKET_DISC_SCALE + 0.03).setY(tray.y + 0.02);
 
     const idleHand = point(0.3 * width, 0.04, 0.92 * model.height);
     const carryHand = point(0.3 * width, 0.12 + swing * 0.08, 1.02 * model.height);
@@ -209,10 +223,11 @@ export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hol
       const distance = aspect < 1 ? 8.5 : 6.2;
       const eye = focus.clone().addScaledVector(forward, -distance).addScaledVector(right, -0.6);
       const eyeGround = terrainHeight(hole, { x: eye.x, z: -eye.z });
-      desired.set(eye.x, Math.max(base + 2.4, eyeGround + 1.5), eye.z);
+      if (raised) eye.addScaledVector(forward, -raised * 1.2);
+      desired.set(eye.x, Math.max(base + 2.4 + raised * 0.5, eyeGround + 1.5), eye.z);
       if (hole?.canopy) desired.y = Math.min(desired.y, Math.max(eyeGround + 1.5, base + hole.canopy.height - 0.45));
       // Look below the basket so the player stays above the results panel.
-      look.set(focus.x, base + (aspect < 1 ? -0.6 : 0.35), focus.z);
+      look.set(focus.x, base + (aspect < 1 ? -0.6 : 0.35) + raised * 0.45, focus.z);
       if (celebrate) {
         // Move in on the celebrating player so the front of the shirt is visible.
         const close = smooth((elapsed - 1.7) / 0.8) * (1 - smooth((elapsed - (1.9 + CELEBRATION)) / 0.9));

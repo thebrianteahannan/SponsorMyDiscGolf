@@ -270,7 +270,9 @@
   text-align: left;
 }
 
-.root:has([data-exploring]) .message {
+.root:has([data-exploring]) .message,
+.root:has([data-stuck-disc]) .message,
+.root:has([data-marshal]) .message {
   visibility: hidden;
 }
 

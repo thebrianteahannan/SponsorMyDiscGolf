@@ -1,10 +1,12 @@
 import {
-  BASKET_SCALE, FT, basketOf, clamp, distance, headingTo, holeBounds, inWater, pathDistance,
+  FT, basketOf, clamp, distance, headingTo, holeBounds, inWater, pathDistance,
   type Hole, type Point,
 } from "./holes";
 import { DISCS, flightFor, type Frame, type Outcome, type Simulation, type ThrowSettings } from "./physics";
 import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
 import { treeShape } from "./treeCollision";
+import { basketClearance, basketFootprint } from "./raisedBasket";
+import { hitSponsorSign } from "./sponsorSigns";
 
 export function skipLanding(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation): Simulation {
   if (!hasTerrain(hole)) return skip(hole, start, settings, sim);
@@ -46,6 +48,7 @@ function skip(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation
   let y = 0.04;
   let outcome: Outcome = "landed";
   let treeHits = sim.treeHits;
+  let signHit = sim.message.includes("sponsor sign");
   let bounces = 1;
   let skipped = 0;
   const fairway = (p: Point) => pathDistance(p, hole.path) <= hole.fairwayWidth / 2;
@@ -65,7 +68,12 @@ function skip(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation
       treeHits++;
       break;
     }
-    if (Math.hypot(nx - basket.x, nz - basket.z) < 0.12 * BASKET_SCALE) break;
+    if (hitSponsorSign(hole, { x, z }, { x: nx, y: ny + terrainHeight(hole, { x: nx, z: nz }), z: nz })) {
+      treeHits++;
+      signHit = true;
+      break;
+    }
+    if (Math.hypot(nx - basket.x, nz - basket.z) < basketFootprint(hole)) break;
 
     x = nx;
     z = nz;
@@ -108,11 +116,11 @@ function skip(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation
       : "Out of bounds. One penalty stroke; throw again from your previous lie.";
   } else {
     const bd = distance(rest, basket);
-    if (bd < 0.8) {
+    if (bd < basketClearance(hole)) {
       const h = bd > 0.001 ? headingTo(basket, rest) : settings.aim * Math.PI / 180;
-      next = { x: basket.x + Math.sin(h) * 0.8, z: basket.z + Math.cos(h) * 0.8 };
+      next = { x: basket.x + Math.sin(h) * basketClearance(hole), z: basket.z + Math.cos(h) * basketClearance(hole) };
     }
-    message = `${treeHits ? `Hit ${treeHits === 1 ? "a tree" : `${treeHits} trees`}. ` : ""}Skipped ${Math.round(skipped / FT)} ft. ${Math.round(distance(next, basket) / FT)} ft to the basket.`;
+    message = `${signHit ? "Hit a sponsor sign. " : treeHits ? `Hit ${treeHits === 1 ? "a tree" : `${treeHits} trees`}. ` : ""}Skipped ${Math.round(skipped / FT)} ft. ${Math.round(distance(next, basket) / FT)} ft to the basket.`;
   }
   return { ...sim, frames, outcome, rest, next, treeHits, carried: distance(start, rest), message };
 }

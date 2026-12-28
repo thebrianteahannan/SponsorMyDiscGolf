@@ -6,6 +6,7 @@ import { DISCS, type Simulation, type ThrowSettings } from "@/lib/game/physics";
 import { realisticPutt } from "@/lib/game/puttingFlight";
 import type { GameScene } from "./gameScene";
 import { terrainHeight } from "@/lib/game/terrain";
+import { basketLift } from "@/lib/game/raisedBasket";
 
 export default function useGimme({
   hole, lie, strokes, finished, flying, settings, sceneRef, flyingRef, setSettings, setFlying, setMessage, complete,
@@ -62,7 +63,7 @@ export default function useGimme({
       const heading = headingTo(lie, basket);
       const frame = (p: Point, y: number) => ({ x: p.x, y: y + terrainHeight(hole, p), z: p.z, bank: 0, nose: 0, heading });
       const sim = realisticPutt(hole, lie, putt, {
-        frames: [frame(lie, 1.5), frame(basket, 0.72 * BASKET_SCALE)],
+        frames: [frame(lie, 1.5), frame(basket, 0.72 * BASKET_SCALE + basketLift(hole))],
         dt: 1 / 30,
         outcome: "holed",
         rest: { ...basket },

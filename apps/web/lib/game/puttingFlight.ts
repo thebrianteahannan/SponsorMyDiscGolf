@@ -5,6 +5,8 @@ import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
 import { hitsTree, nearbyTrees } from "./treeCollision";
 import { getStraddle } from "./straddle";
 import { getLowBranches, underBranchHeight } from "./lowBranches";
+import { basketLift } from "./raisedBasket";
+import { hitSponsorSign } from "./sponsorSigns";
 
 export function isPutting(remaining: number, settings: ThrowSettings | undefined, discType: string | undefined) {
   if (settings?.throwType === "roller" || settings?.throwType === "skip") return false;
@@ -35,13 +37,14 @@ export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings,
     const count = Math.max(2, Math.ceil(duration / dt));
     const under = getLowBranches(hole, lie, settings);
     const startY = under?.height ?? 1.5;
-    const endY = impact.y;
+    const lift = basketLift(hole);
+    const endY = impact.y + lift;
     const arc = ((d <= 10 ? 0.06 + d * 0.025 : 0.25 + d * 0.025)
       + clamp(settings.launch, -10, 30) * 0.005)
       * (settings.puttingStance === "turbo" ? 1.6 : 1)
       * (settings.puttingRelease === "spin" ? 0.65 : 1)
       * (1 + tilt * 0.35);
-    const lifted = Math.max(0.02, arc + windArc(wind, heading, d));
+    const lifted = Math.max(0.02, arc + windArc(wind, heading, d) + lift * 0.35);
     frames = [];
     for (let i = 0; i <= count; i++) {
       const u = i / count;
@@ -65,7 +68,7 @@ export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings,
         return { ...f, y: Math.max(terrainHeight(hole, f) + 0.04, f.y + from + (to - from) * u) };
       });
     }
-    const blocked = frames.some((f) => hitsCeiling(hole, f) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], f)));
+    const blocked = frames.some((f, i) => hitsCeiling(hole, f) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], f)) || (i > 0 && hitSponsorSign(hole, frames[i - 1], f)));
     if (blocked) return withChainCatch(hole, start, settings, sim, wind ?? { x: 0, z: 0 });
   } else {
     return withChainCatch(hole, start, settings, sim, wind ?? { x: 0, z: 0 });

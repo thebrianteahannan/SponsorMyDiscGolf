@@ -9,6 +9,7 @@ import { getStraddle, lockStraddle } from "./straddle";
 import { closePuttMiss } from "./closePuttMiss";
 import { terrainHeight } from "./terrain";
 import { gripAccuracy, gripFactor } from "./sandbag";
+import { basketLift } from "./raisedBasket";
 
 const RAD = Math.PI / 180;
 
@@ -173,7 +174,8 @@ export function executeSkillThrow(
     }
     const loss = powerLoss(settings.velocity);
     chance *= 1 - 0.75 * loss;
-    if (straddling) chance *= 0.8;
+      if (straddling) chance *= 0.8;
+    chance *= 1 - basketLift(hole) / FT * 0.015;
     const make = rand() < chance;
     const mistake = !make && rand() < mistakeChance(hole, start, settings, wind, skill);
     const spread = 2.7 + (2 + rand() * 10) * (0.25 + inaccuracy * 1.8) + loss * 15 + (straddling ? 2 : 0);

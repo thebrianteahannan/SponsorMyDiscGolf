@@ -172,6 +172,7 @@ export function createExploreCamera(canvas: HTMLCanvasElement, hole: Hole, camer
   const style = document.createElement("style");
   style.textContent = `
     [data-exploring] [aria-label="Launch angle and power"],
+    [data-exploring] [data-throw-panel-toggle],
     [data-exploring] [data-game="skills"],
     [data-exploring] [data-disc-choices],
     [data-exploring] [data-disc-throw],

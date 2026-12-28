@@ -21,6 +21,8 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
   const style = document.createElement("style");
   style.textContent = `
     [data-context-hide-controls] [aria-label="Launch angle and power"],
+    [data-context-hide-controls] [data-throw-panel-toggle],
+    [data-game="scene"]:has([data-disc-choices]:not([hidden])) [data-throw-panel-toggle],
     [data-context-hide-circles] [data-putting-circles],
     [data-context-hide-hint] [data-game="hint"],
     [data-game="scene"]:has(> [data-disc-bag]:not([hidden])) > [data-game="camera"] > :not([data-shot-timer]),

@@ -57,6 +57,12 @@ export default function SignupReminder({ paused }: { paused: boolean }) {
       const scene = el?.parentElement;
       if (!scene || document.hidden || scene.getClientRects().length === 0) return;
 
+      const throwControls = scene.querySelector<HTMLElement>("[data-throw-panel-toggle]");
+      if (scene.clientWidth < 640 && throwControls && throwControls.getClientRects().length) {
+        if (showing) hide();
+        return;
+      }
+
       if (showing) {
         shownFor++;
         if (shownFor >= DISPLAY_TIME) hide();

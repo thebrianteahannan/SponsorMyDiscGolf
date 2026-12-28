@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { DISCS, flightFor, flightLabel, type ThrowSettings } from "@/lib/game/physics";
 import { powerPercent } from "@/lib/game/flightScale";
 import { clamp, type Hole, type Point } from "@/lib/game/holes";
@@ -22,6 +22,8 @@ export default function QuickThrowControls({
   const power = powerPercent(settings.velocity);
   const unit = useDistanceUnit();
   const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
+  const [open, setOpen] = useState(false);
+  const panelTop = `calc(${fullscreen ? "52px + env(safe-area-inset-top, 0px) + 78px" : "76px"} + var(--weather-offset, 0px))`;
 
   function adjust(delta: number) {
     onChange({ launch: clamp(settings.launch + delta, -15, 45) });
@@ -43,13 +45,27 @@ export default function QuickThrowControls({
   const arrow = "flex h-9 w-10 items-center justify-center rounded-lg border border-line bg-card text-xl font-bold text-ink hover:border-neon hover:text-neon disabled:opacity-40";
 
   return (
+    <>
+    <button
+      type="button"
+      data-throw-panel-toggle=""
+      aria-expanded={open}
+      aria-controls="throw-controls-panel"
+      className="absolute left-2 z-10 hidden max-sm:flex min-h-10 items-center rounded-lg border border-line bg-desk/90 px-3 text-sm font-semibold text-ink shadow-lg backdrop-blur"
+      style={{ top: panelTop }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={() => setOpen((value) => !value)}
+    >
+      {open ? "Hide controls" : "Controls"}
+    </button>
     <div
+      id="throw-controls-panel"
       role="group"
       aria-label="Launch angle and power"
-      className="absolute left-3 z-10 w-[190px] overflow-y-auto overscroll-contain rounded-xl border border-line bg-desk/90 p-2 text-ink shadow-lg backdrop-blur max-sm:left-2 max-sm:w-[172px]"
+      className={`absolute left-3 z-10 w-[190px] overflow-y-auto overscroll-contain rounded-xl border border-line bg-desk/90 p-2 text-ink shadow-lg backdrop-blur max-sm:left-2 max-sm:w-[172px] ${open ? "" : "max-sm:hidden"}`}
       style={{
-        top: `calc(${fullscreen ? "52px + env(safe-area-inset-top, 0px) + 78px" : "76px"} + var(--weather-offset, 0px))`,
-        maxHeight: fullscreen ? "calc(100% - 230px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))" : "calc(100% - 142px)",
+        top: open ? `calc(${panelTop} + 46px)` : panelTop,
+        maxHeight: fullscreen ? `calc(100% - ${open ? 276 : 230}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))` : `calc(100% - ${open ? 188 : 142}px)`,
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -167,5 +183,6 @@ export default function QuickThrowControls({
       <StraddleControls hole={hole} lie={lie} settings={settings} onChange={onChange} />
       <DistanceUnitControl compact />
     </div>
+    </>
   );
 }

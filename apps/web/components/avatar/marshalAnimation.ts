@@ -5,7 +5,7 @@ import { basketOf, inWater, type Hole } from "@/lib/game/holes";
 import { marshalLine, type MarshalHud, type MarshalPhase } from "@/lib/game/marshal";
 import { terrainHeight } from "@/lib/game/terrain";
 import { createAvatarModel, type AvatarModel } from "./avatarModel";
-import { createFight, fightAct, fightPose, fightTick } from "./marshalFight";
+import { createFight, fightAct, fightHold, fightPose, fightTick } from "./marshalFight";
 import { poseMarshal } from "./marshalPose";
 import { createThrowRig } from "./throwAnimation";
 
@@ -123,7 +123,12 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
         if (action === "fight") fight = createFight();
         return;
       }
-      if (phase === "fight") { fightAct(fight, action); return; }
+      if (phase === "fight") {
+        const hold = /^(back|forward|down|block)-(down|up)$/.exec(action);
+        if (hold) fightHold(fight, hold[1], hold[2] === "down");
+        else fightAct(fight, action);
+        return;
+      }
       if (phase === "finishPick" && (action === "slam" || action === "tiny" || action === "pose" || action === "leave")) {
         finish = action;
         phase = action === "leave" ? "leave" : "finish";
@@ -165,6 +170,10 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
 
       let marshalDist = 7 - 3.55 * arrive - 0.32 * stare - 0.5 * kiss - 0.18 * squared + 4.2 * leave;
       let playerDist = (1.35 * approach + 0.38 * stare + 0.52 * kiss + 0.22 * squared) * (1 - leave);
+      if (phase === "fight" || phase === "lose") {
+        marshalDist += fight.foe.x;
+        playerDist += fight.you.x;
+      }
       if (phase === "finish" && finish === "slam") marshalDist += 0.15 * smooth(branch / 0.4);
       const marshalAt = home.clone().addScaledVector(toward, marshalDist);
       const facePlayer = yawOf(toward.clone().negate());
@@ -179,7 +188,7 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
       const slam = phase === "finish" && finish === "slam" ? smooth(branch / 0.45) : 0;
       const tiny = phase === "finish" && finish === "tiny" ? 1 : 0;
       poseMarshal(marshal, marshalRig, marshalAt, marshalYaw, ground, foePose ? {
-        walk: 0, phase: t * 8, ...foePose,
+        phase: t * 9, ...foePose,
       } : {
         walk: marshalWalk, phase: t * 8,
         lean: 0.04 * stare + 0.18 * kiss - 0.8 * slam,
@@ -202,7 +211,7 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
       const poseWin = phase === "finish" && finish === "pose" ? 1 : 0;
       const swingSlam = phase === "finish" && finish === "slam" ? Math.sin(Math.min(1, branch / 0.55) * Math.PI) : 0;
       poseMarshal(model, rig, playerAt, yaw, ground, youPose ? {
-        walk: 0, phase: t * 10, ...youPose,
+        phase: t * 11, ...youPose,
       } : {
         walk: playerWalk, phase: t * 10,
         lean: 0.05 * stare + 0.22 * kiss + 0.2 * swingSlam,
@@ -226,13 +235,13 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
       if (elapsed < 0 || !started) return false;
       const close = smooth(elapsed / 0.6) * (phase === "leave" ? 1 - smooth(branch / 0.8) : 1);
       const fightCam = phase === "fight" || phase === "finishPick" || phase === "finish" || phase === "lose";
-      const dist = fightCam ? (aspect < 1 ? 5.6 : 5.3) : (aspect < 1 ? 5.1 : 4.9);
+      const dist = fightCam ? (aspect < 1 ? 6.2 : 5.6) : (aspect < 1 ? 5.1 : 4.9);
       const eye = focus.clone().addScaledVector(view, dist);
       const floor = terrainHeight(hole, { x: eye.x, z: -eye.z });
-      eye.y = Math.max(focus.y + 0.55, floor + 1.2);
+      eye.y = Math.max(focus.y + (fightCam ? 0.35 : 0.55), floor + 1.2);
       if (hole?.canopy) eye.y = Math.min(eye.y, Math.max(floor + 1.2, terrainHeight(hole, state.lie) + hole.canopy.height - 0.45));
       desired.lerp(eye, close);
-      look.lerp(focus.clone().add(new THREE.Vector3(0, aspect < 1 ? -0.45 : -0.15, 0)), close);
+      look.lerp(focus.clone().add(new THREE.Vector3(0, fightCam ? -0.12 : aspect < 1 ? -0.45 : -0.15, 0)), close);
       return true;
     },
     dispose() {

@@ -1,6 +1,6 @@
 export type MarshalPhase = "intro" | "choose" | "accept" | "stare" | "kiss" | "fight" | "lose" | "finishPick" | "finish" | "leave";
 export type MarshalChoice = "accept" | "stare" | "fight" | "kiss";
-export type MarshalMove = "jab" | "kick" | "block";
+export type MarshalMove = "jab" | "kick" | "block" | "crouchPunch" | "crouchKick" | "jumpKick";
 export type MarshalFinish = "slam" | "tiny" | "pose";
 
 export type MarshalHud = {
@@ -31,7 +31,7 @@ export function marshalLine(phase: MarshalPhase, detail = "") {
   if (phase === "accept") return "You: Fine. Write it up.";
   if (phase === "stare") return "You: I'm not backing up.";
   if (phase === "kiss") return "Marshal: That does not change the call.";
-  if (phase === "fight") return "Fight! Jab, kick, or block.";
+  if (phase === "fight") return "Fight! Move in, punch, kick, jump, or crouch.";
   if (phase === "lose") return "Marshal: Nice try. The penalty stands.";
   if (phase === "finishPick") return "You won. Pick a finisher, or walk away.";
   if (phase === "finish") return "The marshal is down. No penalty.";

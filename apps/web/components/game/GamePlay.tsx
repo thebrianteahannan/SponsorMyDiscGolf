@@ -315,11 +315,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
 
   const actions = (
         <div data-game="actions" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card p-3">
-          {flying ? (
-            <button type="button" onClick={() => sceneRef.current?.skip()} className="rounded-full border border-neon px-5 py-2.5 font-semibold text-neon">
-              Skip animation
-            </button>
-          ) : (
+          {flying ? null : (
             <button
               type="button"
               onClick={throwDisc}
@@ -492,7 +488,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         {!fs.active ? <><CourseAdLinks />{actions}</> : null}
       </div>
 
-      <FullscreenGame fs={fs} flying={flying} finished={round.finished} message={convertDistanceText(message, unit)} onSkip={() => sceneRef.current?.skip()} />
+      <FullscreenGame fs={fs} finished={round.finished} message={convertDistanceText(message, unit)} />
       {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
     </div></PlayerSkillsContext.Provider>
   );

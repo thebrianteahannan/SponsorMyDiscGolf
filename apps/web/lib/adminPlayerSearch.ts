@@ -4,6 +4,7 @@ import { rowToBacklog, type PlayerRow } from "@/lib/playerMap";
 import { hometownParts, matchesFilters, type PlayerSort } from "@/lib/playerRank";
 import { sponsorScore, totalFollowers } from "@/lib/sponsorScore";
 import { supabaseRest } from "@/lib/supabaseRest";
+import { PLAYER_CACHE_MS, playerQueryCachedAt } from "@/lib/playerQueryCache";
 import type { PlayerFilters, PlayerProfile } from "@/lib/types";
 import { stateFromHometown } from "@/lib/usStates";
 import { matchesLocation } from "@/lib/regions";
@@ -28,7 +29,7 @@ type Cache = {
   ranks: Map<string, Map<string, number>>;
 };
 
-const REFRESH_MS = 5 * 60 * 1000;
+const REFRESH_MS = PLAYER_CACHE_MS;
 const globalCache = globalThis as typeof globalThis & { __adminPlayerSearch?: Cache };
 const cache: Cache = (globalCache.__adminPlayerSearch ??= {
   entries: null,
@@ -124,7 +125,10 @@ function refresh(): Promise<void> {
     for (const row of cache.writes.values()) applyWrite(entries, row);
     cache.writes.clear();
     cache.entries = entries;
-    cache.at = Date.now();
+    const cachedAt = playerQueryCachedAt(
+      "/rest/v1/players?select=pdga_number,slug,user_id,email,has_profile,complete,socials_searched,data,updated_at&order=pdga_number.asc&limit=1000&offset=0",
+    ) ?? Date.now();
+    cache.at = Date.now() - cachedAt < REFRESH_MS ? cachedAt : Date.now() - REFRESH_MS + 60 * 60 * 1000;
     cache.sorted.clear();
     cache.ranks.clear();
     getRanks(entries, null, "ranking");
@@ -187,7 +191,7 @@ function getRanks(entries: Map<string, Entry>, filters: PlayerFilters | null, so
 export function warmAdminPlayerSearch() {
   if (!cache.loading && (!cache.entries || Date.now() - cache.at >= REFRESH_MS)) {
     void refresh().catch((error) => {
-      cache.at = Date.now() - REFRESH_MS + 15000;
+      cache.at = Date.now() - REFRESH_MS + 60 * 60 * 1000;
       console.error("Could not refresh admin player search:", error);
     });
   }

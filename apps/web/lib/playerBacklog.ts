@@ -272,9 +272,9 @@ export async function listBacklogPlayersForState(state: string, query = ""): Pro
 export async function writeQuickPlayers(players: BacklogPlayer[]) {
   for (let index = 0; index < players.length; index += 100) {
     const rows = players.slice(index, index + 100).map((player) => backlogToRow(player, player.userId));
-    await supabaseRest("/rest/v1/players?on_conflict=pdga_number", {
+    await supabaseRest("/rest/v1/players?on_conflict=pdga_number&select=pdga_number", {
       method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
       body: JSON.stringify(rows),
     });
   }

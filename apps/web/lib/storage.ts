@@ -123,7 +123,9 @@ export async function loginUser(email: string, password: string, code?: string) 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ login: email, password, code }),
   });
-  const data = (await response.json()) as {
+  const data = (await response.json().catch(() => {
+    throw new Error("Login is temporarily unavailable. Please try again later.");
+  })) as {
     user?: UserAccount;
     session?: { access_token?: string };
     error?: string;

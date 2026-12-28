@@ -83,16 +83,12 @@ export function useGameFullscreen(root: RefObject<HTMLDivElement | null>) {
 
 export default function FullscreenGame({
   fs,
-  flying,
   finished,
   message,
-  onSkip,
 }: {
   fs: ReturnType<typeof useGameFullscreen>;
-  flying: boolean;
   finished: boolean;
   message: string;
-  onSkip: () => void;
 }) {
   const { active } = fs;
 
@@ -119,9 +115,6 @@ export default function FullscreenGame({
       <div className={styles.bottom}>
         {!finished ? <div className={styles.message} style={message === "Choose a disc before throwing." || message === "Choose your putting style." ? { visibility: "hidden" } : undefined}>{message}</div> : null}
         <div className={styles.bar}>
-          {!finished && flying ? (
-            <button type="button" className={styles.throw} onClick={onSkip}>Skip animation</button>
-          ) : null}
         </div>
       </div>
     </>

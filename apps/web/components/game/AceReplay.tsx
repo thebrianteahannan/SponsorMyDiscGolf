@@ -135,11 +135,6 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
           ) : null}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {status === "playing" ? (
-            <button type="button" onClick={() => sceneRef.current?.skip()} className="rounded-full border border-neon px-5 py-2 font-semibold text-neon">
-              Skip animation
-            </button>
-          ) : null}
           {status === "done" || status === "error" ? (
             <button
               type="button"

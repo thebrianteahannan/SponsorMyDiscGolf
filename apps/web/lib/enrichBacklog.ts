@@ -131,9 +131,8 @@ export function finishBacklogJob(message: string) {
 }
 
 export async function enrichOnePlayer(pdgaNumber: string, force = false) {
-  const players = await listBacklogPlayers();
-  const player = players.find((item) => item.pdgaNumber === pdgaNumber.replace(/\D/g, ""));
-  if (!player) throw new Error("That player is not in the backlog.");
+  const player = await getBacklogPlayer(pdgaNumber);
+  if (!player?.name) throw new Error("That player is not in the backlog.");
 
   status.current = `${player.name} #${player.pdgaNumber}`;
   status.message = "Updating PDGA data…";
@@ -141,7 +140,7 @@ export async function enrichOnePlayer(pdgaNumber: string, force = false) {
     await scrapePlayer(player.pdgaNumber);
   }
 
-  const latest = (await listBacklogPlayers()).find((item) => item.pdgaNumber === player.pdgaNumber) ?? player;
+  const latest = (await getBacklogPlayer(player.pdgaNumber)) ?? player;
   if ((force || !latest.socialsSearched) && playedThisYear(latest)) {
     status.message = "Searching for social accounts…";
     await searchAndSaveSocials(latest.pdgaNumber, latest.name, latest.hometown);

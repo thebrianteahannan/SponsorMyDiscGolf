@@ -1,3 +1,5 @@
+import { cachedPlayerQuery, isCacheablePlayerQuery, updatePlayerQueryCache } from "./playerQueryCache";
+
 function supabaseConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -5,7 +7,14 @@ function supabaseConfig() {
   return { url: url.replace(/\/$/, ""), key };
 }
 
-export async function supabaseRest<T>(path: string, init: RequestInit = {}) {
+export async function supabaseRest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (isCacheablePlayerQuery(path, init)) {
+    return cachedPlayerQuery(path, () => request<T>(path, init));
+  }
+  return request<T>(path, init);
+}
+
+async function request<T>(path: string, init: RequestInit) {
   const { url, key } = supabaseConfig();
   const headers = new Headers(init.headers);
   headers.set("apikey", key);
@@ -26,7 +35,23 @@ export async function supabaseRest<T>(path: string, init: RequestInit = {}) {
     const shared = globalThis as typeof globalThis & {
       __updateAdminPlayerSearch?: (body: unknown) => void;
     };
-    shared.__updateAdminPlayerSearch?.(init.method.toUpperCase() === "POST" ? init.body : null);
+    const method = init.method.toUpperCase();
+    let body: unknown = method === "POST" ? init.body
+      : method === "PATCH" && Array.isArray(data) && data.length ? JSON.stringify(data)
+      : null;
+    if (method === "POST" && headers.get("Prefer")?.includes("resolution=ignore-duplicates") && typeof init.body === "string") {
+      const inserted = new Set((Array.isArray(data) ? data : []).map((row: { pdga_number: string }) => String(row.pdga_number)));
+      const parsed = JSON.parse(init.body);
+      body = JSON.stringify((Array.isArray(parsed) ? parsed : [parsed]).filter((row) => inserted.has(String(row.pdga_number))));
+    }
+    if (body && typeof body === "string") {
+      try {
+        updatePlayerQueryCache(JSON.parse(body));
+      } catch (error) {
+        console.error("Could not update player cache:", error);
+      }
+    }
+    shared.__updateAdminPlayerSearch?.(body);
   }
   return data;
 }

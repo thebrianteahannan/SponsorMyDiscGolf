@@ -4,7 +4,22 @@ import { rawAuthUser, verifiedFactor, verifyTotp } from "@/lib/securityAuth";
 import { rateLimit, readRecord, requestIp, securityLock, type Claim } from "@/lib/securityStore";
 import { signInWithPassword } from "@/lib/supabaseAuth";
 
+const unavailable = "Login is temporarily unavailable. Please try again later.";
+
+function isServiceRestricted(error: unknown) {
+  return error instanceof Error && /exceed_egress_quota|Service for this project is restricted/i.test(error.message);
+}
+
 export async function POST(request: Request) {
+  try {
+    return await login(request);
+  } catch (error) {
+    console.error("Login failed:", error);
+    return Response.json({ error: unavailable }, { status: 503 });
+  }
+}
+
+async function login(request: Request) {
   const body = (await request.json()) as { login?: string; password?: string; code?: string };
   const login = body.login?.trim() ?? "";
   const password = body.password ?? "";
@@ -59,6 +74,9 @@ export async function POST(request: Request) {
     }
     return Response.json({ user, session });
   } catch (error) {
+    if (isServiceRestricted(error)) {
+      return Response.json({ error: unavailable }, { status: 503 });
+    }
     if (error instanceof Error && /email not confirmed/i.test(error.message)) {
       return Response.json({ error: "Confirm your email before logging in.", confirmationRequired: true, email }, { status: 403 });
     }

@@ -38,7 +38,6 @@ export type GameScene = {
   onAim: (handler: (aim: number, launch?: number) => void) => void;
   onAngle: (handler: (delta: number) => void) => void;
   onThrow: (handler: (() => void) | null) => void;
-  skip: () => void;
   dispose: () => void;
 };
 
@@ -432,7 +431,6 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     },
     onAngle(handler) { angleHover.onChange(handler); },
     onThrow: angleHover.onThrow,
-    skip: finish,
     dispose() {
       if (disposed) return;
       disposed = true;

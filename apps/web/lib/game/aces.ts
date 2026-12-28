@@ -3,6 +3,7 @@ import type { StraddleChoice } from "./straddle";
 import { parseSpinDye } from "../spinDye";
 import { parseHole, type Hole } from "./holes";
 import { parseStrike, type Strike, type StrikeTarget } from "./lightning";
+import { parseAnimalHit, type AnimalHit, type AnimalKind } from "./animals";
 import { DISCS, flightFor, flightLabel, type ThrowSettings, type Wind } from "./physics";
 
 export type AceReplay = {
@@ -11,6 +12,7 @@ export type AceReplay = {
   wind: Wind;
   avatar: Avatar | null;
   lightning?: Strike;
+  animal?: AnimalHit;
 };
 
 function parseSkillResult(value: unknown): ThrowSettings["skillResult"] | null {
@@ -65,6 +67,7 @@ export function parseAceReplay(value: unknown): AceReplay | null {
     wind: { x: w.x as number, z: w.z as number },
     avatar: parseAvatar(v.avatar),
     ...(parseStrike(v.lightning) ? { lightning: parseStrike(v.lightning)! } : {}),
+    ...(parseAnimalHit(v.animal) ? { animal: parseAnimalHit(v.animal)! } : {}),
   };
 }
 
@@ -79,6 +82,7 @@ export type Ace = {
   disc: string;
   createdAt: string;
   lightning?: StrikeTarget;
+  animal?: AnimalKind;
 };
 
 export function parseAce(value: unknown): Ace | null {
@@ -103,6 +107,7 @@ export function parseAce(value: unknown): Ace | null {
     disc: v.disc,
     createdAt: new Date(v.createdAt).toISOString(),
     ...(v.lightning === "disc" || v.lightning === "player" ? { lightning: v.lightning } : {}),
+    ...(v.animal === "bird" || v.animal === "squirrel" ? { animal: v.animal } : {}),
   };
 }
 

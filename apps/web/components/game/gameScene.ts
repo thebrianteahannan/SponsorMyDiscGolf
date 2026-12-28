@@ -22,7 +22,7 @@ import { createSceneWeather } from "./sceneWeather";
 import { createSceneAmbience } from "./sceneAmbience";
 import { addMandos } from "./mandoModel";
 import { createGlowScene } from "./glowScene";
-import { createLightningStrike } from "./lightningStrike";
+import { createLightningStrike } from "./lightningStrike"; import { createAnimalHit, withAnimalHit } from "./animalHit";
 import { createRemotePlayers } from "./remotePlayers";
 import { addTeeAndMarkers } from "./teeAndMarkers";
 import { createCameraTilt } from "./cameraTilt";
@@ -240,12 +240,12 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const weather = createSceneWeather({ scene, hole, sky: sky.mesh, sun, ground: [ground.material, fairwayMaterial], canvas, low: !shadows });
   const ambience = createSceneAmbience(scene, hole, canvas, shadows, avatar);
   const celebration = createTombstoneCelebration(scene, canvas, disc, hole);
-  const lightning = createLightningStrike(scene, canvas, hole, disc, avatar);
+  const lightning = withAnimalHit(createLightningStrike(scene, canvas, hole, disc, avatar), createAnimalHit(scene, canvas, hole, disc, ambience.wildlife));
   const remotes = createRemotePlayers(scene, canvas, hole, shadows);
   const basketHitEffect = createBasketHitEffect(canvas);
   const misfireEffect = createMisfireEffect(canvas);
   const cameraTilt = createCameraTilt(canvas, hole, camera);
-  const glow = createGlowScene({ scene, hole, sky: sky.mesh, sun, disc, basket: pin, beacon, trail: trailLine, canvas, resetWeather: weather.reapply });
+  const glow = createGlowScene({ scene, hole, sky: sky.mesh, sun, disc, basket: pin, beacon, trail: trailLine, canvas, resetWeather: weather.reapply, flash: weather.flash });
   function placeDisc(f: Frame) {
     disc.position.copy(vec(f.x, f.tombstone ? f.y : Math.max(terrainHeight(hole, f) + 0.08, f.y), f.z));
     disc.rotation.set(f.nose, -f.heading, -f.bank, "YXZ");
@@ -313,7 +313,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     } else if (animation && avatar.playback.advance(animation, state, delta, time)) {
       const { sim } = animation;
       const index = Math.min(Math.floor(animation.elapsed / sim.dt), sim.frames.length - 1);
-      if (sim.lightning && index >= sim.lightning.frame) {
+      if (index >= (lightning.frame(sim) ?? Infinity)) {
         setLine(trailLine, []);
         focus = lightning.update(animation, state, delta, desired, desiredLook, camera.aspect, finish);
         struck = Boolean(focus);
@@ -400,12 +400,12 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     basketHitEffect.update(delta, camera, animation);
     basketModel.update(delta);
     weather.update(delta, time, camera, state.wind);
-    ambience.update(delta, time, state.wind, animation);
+    ambience.update(delta, time, state.wind, animation); lightning.follow(animation, state, delta, time);
     glow.update(delta, camera, state, Boolean(animation), avatar.position());
     lightning.tint();
     misfireEffect.update(delta, animation, celebration.active());
     const previewShown = previewLine.visible;
-    if (avatar.sandbag.active() || avatar.marshal.active()) previewLine.visible = false;
+    if (avatar.sandbag.active() || avatar.marshal.active() || scene.userData.bagPicking) previewLine.visible = false;
     renderer.render(scene, camera);
     previewLine.visible = previewShown;
     frameId = requestAnimationFrame(tick);

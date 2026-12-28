@@ -91,6 +91,7 @@ export default function ProfileDashboard() {
       <ProfileAvatar key={`avatar-${user.id}`} />
       <ProfileAces key={`aces-${user.id}`} userId={user.id} />
       <ProfileLightning key={`lightning-${user.id}`} userId={user.id} />
+      <ProfileLightning key={`animal-${user.id}`} kind="animal" userId={user.id} />
       <AccountSecurity key={`security-${user.id}`} />
       {verification === "approved" ? (
         <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">

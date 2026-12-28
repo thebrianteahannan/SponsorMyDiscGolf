@@ -64,7 +64,8 @@ export function attachRetriever({ scene, canvas, getState }: { scene: THREE.Scen
   hook.position.set(0.05, 0.38, 0);
   hook.rotation.z = Math.PI;
   stick.add(pole, grip, hook);
-  stick.position.set(-0.43, 0.45, 0.08);
+  stick.position.set(-0.27, 0.27, -0.06);
+  stick.scale.setScalar(0.6);
   stick.rotation.z = 0.08;
   stick.visible = false;
   bag?.add(stick);
@@ -83,7 +84,7 @@ export function attachRetriever({ scene, canvas, getState }: { scene: THREE.Scen
   detail.className = "block text-[11px] text-muted";
   text.append(title, detail);
   item.append(icon, text);
-  parent.querySelector("[data-disc-bag]")?.appendChild(item);
+  parent.querySelector("[data-disc-bag-panel]")?.appendChild(item);
 
   let sponsor: string | null = null;
   let packed = false;

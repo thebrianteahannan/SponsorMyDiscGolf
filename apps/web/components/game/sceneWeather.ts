@@ -4,7 +4,7 @@ import type { Wind } from "@/lib/game/physics";
 import { courseOfHole, loadWeather, setWeather, type Weather, type WeatherKind } from "@/lib/game/weather";
 import { createWeatherSound } from "./weatherSound";
 
-const LOOKS: Record<Exclude<WeatherKind, "clear">, { zenith: number; horizon: number; sun: number; sky: number; near: number; far: number }> = {
+export const WEATHER_LOOKS: Record<Exclude<WeatherKind, "clear">, { zenith: number; horizon: number; sun: number; sky: number; near: number; far: number }> = {
   cloudy: { zenith: 0x8a96a3, horizon: 0xc3cad1, sun: 0.45, sky: 0.9, near: 140, far: 560 },
   fog: { zenith: 0xb4bcc3, horizon: 0xc9cfd4, sun: 0.35, sky: 0.9, near: 15, far: 170 },
   rain: { zenith: 0x5d6875, horizon: 0x8f9aa5, sun: 0.3, sky: 0.8, near: 50, far: 320 },
@@ -26,7 +26,7 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
   low: boolean;
 }) {
   const replayStorm = canvas.hasAttribute("data-lightning-replay");
-  const course = replayStorm ? null : courseOfHole(hole.id);
+  const course = replayStorm || canvas.hasAttribute("data-animal-replay") ? null : courseOfHole(hole.id);
   const uniforms = (sky.material as THREE.ShaderMaterial).uniforms;
   const fog = scene.fog as THREE.Fog;
   const hemi = scene.children.find((c): c is THREE.HemisphereLight => c instanceof THREE.HemisphereLight);
@@ -59,7 +59,7 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
   let drops = new Float32Array(0);
   let count = 0;
   let nextStrike = 4;
-  let flash = -1;
+  let flash = -1, flashLevel = 0;
   const boltGeometry = new THREE.BufferGeometry();
   boltGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 240), 3));
   const bolt = new THREE.LineSegments(boltGeometry, new THREE.LineBasicMaterial({ color: 0xf2f6ff, fog: false, transparent: true }));
@@ -109,10 +109,11 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
   function apply(w: Weather | null) {
     weather = w;
     flash = -1;
+    flashLevel = 0;
     bolt.visible = false;
     setWeather(hole.id, w);
     const kind = w?.kind ?? "clear";
-    const l = kind === "clear" ? null : LOOKS[kind];
+    const l = kind === "clear" ? null : WEATHER_LOOKS[kind];
     look.zenith.copy(l ? new THREE.Color(l.zenith) : base.zenith);
     look.horizon.copy(l ? new THREE.Color(l.horizon) : base.horizon);
     (uniforms.zenith.value as THREE.Color).copy(look.zenith);
@@ -180,6 +181,7 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
 
   return {
     reapply: () => apply(weather),
+    flash: () => flashLevel,
     update(delta: number, time: number, camera: THREE.Camera, wind: Wind) {
       if (!weather) return;
       const shown = canvas.clientWidth > 0;
@@ -191,6 +193,7 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
       const kind = weather.kind;
       if (particles) {
         const snow = kind === "snow";
+        (particles.material as THREE.PointsMaterial).color.set(canvas.hasAttribute("data-night") ? 0x56627a : snow ? 0xffffff : 0xc9d6e2);
         const fall = snow ? 1.3 : 16;
         const wx = wind.x * (snow ? 0.5 : 0.6), wz = -wind.z * (snow ? 0.5 : 0.6);
         const pos = particles.geometry.attributes.position as THREE.BufferAttribute;
@@ -223,18 +226,20 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
       if (flash >= 0) {
         flash += delta;
         const a = flash < 0.08 ? 1 : flash < 0.14 ? 0.2 : flash < 0.24 ? 0.8 : Math.max(0, 0.8 - (flash - 0.24) * 2.5);
+        flashLevel = a;
         bolt.visible = flash < 0.3;
         (uniforms.zenith.value as THREE.Color).copy(look.zenith).lerp(flashColor, a * 0.6);
         (uniforms.horizon.value as THREE.Color).copy(look.horizon).lerp(flashColor, a * 0.5);
         fog.color.copy(skyFog(uniforms.horizon.value as THREE.Color));
-        if (hemi) hemi.intensity = base.hemi * LOOKS.storm.sky + a * 1.8;
+        if (hemi) hemi.intensity = base.hemi * WEATHER_LOOKS.storm.sky + a * 1.8;
         if (flash > 0.6) {
           flash = -1;
+          flashLevel = 0;
           bolt.visible = false;
           (uniforms.zenith.value as THREE.Color).copy(look.zenith);
           (uniforms.horizon.value as THREE.Color).copy(look.horizon);
           fog.color.copy(skyFog(look.horizon));
-          if (hemi) hemi.intensity = base.hemi * LOOKS.storm.sky;
+          if (hemi) hemi.intensity = base.hemi * WEATHER_LOOKS.storm.sky;
         }
       }
     },

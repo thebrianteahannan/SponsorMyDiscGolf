@@ -89,6 +89,12 @@
   right: calc(8px + var(--right-safe));
 }
 
+@media (orientation: portrait), (min-height: 541px) {
+  .root [data-game="scene"]:has(> [data-game="camera"]:empty) [data-putting-circles] {
+    top: calc(var(--score-height) + 8px);
+  }
+}
+
 .root [data-game="hint"] {
   display: none;
 }
@@ -299,7 +305,8 @@
   }
 }
 
-.root:has([data-game-popup]) .bottom {
+.root:has([data-game-popup]) .bottom,
+.root:has([data-disc-bag]:not([hidden])) .bottom {
   visibility: hidden;
 }
 

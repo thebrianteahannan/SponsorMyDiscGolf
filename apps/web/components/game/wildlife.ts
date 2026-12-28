@@ -5,6 +5,8 @@ import { treeShape } from "@/lib/game/treeCollision";
 
 const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 
+export type Animal = { kind: "bird" | "squirrel"; index: number; body: THREE.Group; wings?: THREE.Mesh[]; tail?: THREE.Group; color: string };
+
 export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean) {
   const rand = randomGenerator(hashString(hole.id) + 7);
   const group = new THREE.Group();
@@ -47,11 +49,11 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
     body.scale.setScalar(1.8);
     group.add(body);
     const along = pointAlong(hole.path, 0.15 + (i / 5) * 0.8);
-    return { body, wings, center: along, radius: 10 + rand() * 14, height: 7 + rand() * 6, speed: (0.18 + rand() * 0.15) * (i % 2 ? 1 : -1), phase: rand() * 6 };
+    return { body, wings, color, center: along, radius: 10 + rand() * 14, height: i % 2 ? 3.5 + rand() * 2 : 7 + rand() * 6, speed: (0.18 + rand() * 0.15) * (i % 2 ? 1 : -1), phase: rand() * 6 };
   });
 
   const candidates = hole.trees.filter((t) => t.scale > 0.6 && !hole.water.some((w) => inWater(t, w, 3)));
-  const squirrels: { body: THREE.Group; tail: THREE.Group; tree: Tree; toward: Point; from: Point; to: Point; t: number; wait: number; climb: number; mode: "run" | "sit" | "climb" }[] = [];
+  const squirrels: { fur: string; body: THREE.Group; tail: THREE.Group; tree: Tree; toward: Point; from: Point; to: Point; t: number; wait: number; climb: number; mode: "run" | "sit" | "climb" }[] = [];
   const near = (tree: Tree, toward: Point): Point => {
     const a = Math.atan2(toward.z - tree.z, toward.x - tree.x) + (rand() - 0.5) * 1.8;
     const r = Math.min(Math.hypot(toward.x - tree.x, toward.z - tree.z), 2 + rand() * 6);
@@ -82,14 +84,63 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
     body.scale.setScalar(2.2);
     group.add(body);
     const start = near(tree, along);
-    squirrels.push({ body, tail, tree, toward: along, from: start, to: start, t: 1, wait: rand() * 2, climb: 0, mode: "sit" });
+    squirrels.push({ fur, body, tail, tree, toward: along, from: start, to: start, t: 1, wait: rand() * 2, climb: 0, mode: "sit" });
   }
 
+  let held: THREE.Group | null = null;
+  let clock = 0;
+  const animals: Animal[] = [
+    ...birds.map((b, index): Animal => ({ kind: "bird", index, body: b.body, wings: b.wings, color: b.color })),
+    ...squirrels.map((q, index): Animal => ({ kind: "squirrel", index, body: q.body, tail: q.tail, color: q.fur })),
+  ];
+  const birdAt = (b: (typeof birds)[number], ahead: number) => {
+    const phase = b.phase + ahead * b.speed;
+    return {
+      x: b.center.x + Math.cos(phase) * b.radius,
+      y: terrainHeight(hole, b.center) + b.height + Math.sin((clock + ahead) * 0.7 + b.radius) * 1.2,
+      z: b.center.z + Math.sin(phase) * b.radius,
+    };
+  };
+
   return {
+    animals,
+    visible: () => group.visible,
+    /** Where an animal's body center is expected to be after `ahead` seconds. */
+    predict(a: Animal, ahead: number) {
+      if (a.kind === "bird") return birdAt(birds[a.index], ahead);
+      const q = squirrels[a.index];
+      if (q.mode === "run") {
+        const dist = Math.hypot(q.to.x - q.from.x, q.to.z - q.from.z) || 1;
+        const t = Math.min(1, q.t + ahead * 3.5 / dist);
+        const p = { x: q.from.x + (q.to.x - q.from.x) * t, z: q.from.z + (q.to.z - q.from.z) * t };
+        return { ...p, y: terrainHeight(hole, p) + 0.35 };
+      }
+      return { x: q.body.position.x, y: q.body.position.y + 0.35, z: -q.body.position.z };
+    },
+    hold(a: Animal) { held = a.body; },
+    release(a: Animal) {
+      if (held !== a.body) return;
+      held = null;
+      a.body.visible = true;
+      a.body.scale.setScalar(a.kind === "bird" ? 1.8 : 2.2);
+      if (a.kind === "bird") {
+        const b = birds[a.index];
+        b.phase = Math.atan2(-a.body.position.z - b.center.z, a.body.position.x - b.center.x);
+      }
+      if (a.kind === "squirrel") {
+        const q = squirrels[a.index];
+        const p = { x: a.body.position.x, z: -a.body.position.z };
+        const ok = !hole.water.some((w) => inWater(p, w, 0.5));
+        q.from = q.to = ok ? p : near(q.tree, q.toward);
+        q.mode = "sit"; q.t = 1; q.wait = 1; q.climb = 0;
+      }
+    },
     update(delta: number, time: number, hiding: boolean) {
-      group.visible = !hiding;
-      if (hiding) return;
+      clock = time;
+      group.visible = !hiding || held !== null;
+      if (!group.visible) return;
       for (const b of birds) {
+        if (b.body === held) continue;
         b.phase += delta * b.speed;
         const x = b.center.x + Math.cos(b.phase) * b.radius;
         const z = b.center.z + Math.sin(b.phase) * b.radius;
@@ -104,6 +155,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
         b.wings[1].rotation.z = flap;
       }
       for (const s of squirrels) {
+        if (s.body === held) continue;
         s.tail.rotation.x = Math.sin(time * 6 + s.tree.x) * 0.15;
         const shape = treeShape(s.tree.scale, s.tree.pine, s.tree);
         if (s.mode === "climb") {

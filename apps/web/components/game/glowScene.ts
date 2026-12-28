@@ -5,6 +5,7 @@ import { mandoGates } from "@/lib/game/mandos";
 import { terrainHeight } from "@/lib/game/terrain";
 import { weatherFor } from "@/lib/game/weather";
 import type { SceneState } from "./gameScene";
+import { createDaylightScene } from "./daylightScene";
 
 const skyFog = (c: THREE.Color) => new THREE.Color().setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
 const NIGHT_ZENITH = new THREE.Color(0x0b1430);
@@ -26,9 +27,9 @@ function haloTexture() {
 }
 
 /** Night glow golf: glowing discs, a lit basket, and glow guides along the fairway. */
-export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, trail, canvas, resetWeather }: {
+export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, trail, canvas, resetWeather, flash }: {
   scene: THREE.Scene; hole: Hole; sky: THREE.Mesh; sun: THREE.DirectionalLight; disc: THREE.Group;
-  basket: THREE.Object3D; beacon: THREE.Object3D; trail: THREE.Line; canvas: HTMLCanvasElement; resetWeather: () => void;
+  basket: THREE.Object3D; beacon: THREE.Object3D; trail: THREE.Line; canvas: HTMLCanvasElement; resetWeather: () => void; flash: () => number;
 }) {
   const parent = canvas.parentElement;
   const skyMat = sky.material as THREE.ShaderMaterial;
@@ -38,6 +39,7 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
   const fog = scene.fog as THREE.Fog;
   const hemi = scene.children.find((c): c is THREE.HemisphereLight => c instanceof THREE.HemisphereLight);
   const day = { sun: sun.color.clone(), hemi: hemi?.color.clone(), ground: hemi?.groundColor.clone(), trail: (trail.material as THREE.LineBasicMaterial).color.clone() };
+  const daylight = createDaylightScene({ scene, hole, sky, sun, canvas, flash });
   const halo = haloTexture();
   const root = new THREE.Group();
   root.name = "glow-golf";
@@ -196,7 +198,7 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
   }
 
   function apply() {
-    const forced = canvas.getAttribute("data-lightning-replay");
+    const forced = canvas.getAttribute("data-lightning-replay") ?? (canvas.hasAttribute("data-animal-replay") ? "off" : null);
     const next = forced ? (forced === "glow" || forced === "white" ? forced : "off") : glowMode();
     if (next === mode) return;
     const was = mode;
@@ -206,6 +208,7 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
     beacon.visible = !on;
     uniforms.cloudsOn.value = on ? 0.04 : 1;
     if (on) {
+      daylight.release();
       const c = mode === "white" ? 0xffffff : 0x7dff5a;
       lampMat.color.set(c);
       lampLight.color.set(c);
@@ -241,7 +244,7 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
       const on = mode !== "off";
       const ready = on && !flying && Boolean(state.settings && !state.settings.needsDisc) && disc.visible && state.camera !== "overview" && !parent?.hasAttribute("data-exploring") && !parent?.querySelector("[data-game=result]");
       button.hidden = !ready;
-      if (!on) return;
+      if (!on) { daylight.update(delta, state.camera === "overview"); return; }
       const kind = weatherFor(hole.id)?.kind ?? "clear";
       const flash = kind === "storm" && hemi && canvas.clientWidth > 0 ? Math.max(0, (hemi.intensity - 1.19) / 1.8) : 0;
       (uniforms.zenith.value as THREE.Color).copy(NIGHT_ZENITH).lerp(FLASH, flash * 0.5);

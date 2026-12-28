@@ -62,6 +62,7 @@ export function createGuidedThrowMenu({
   }
 
   const quick = createQuickThrow(close, throwDisc);
+  menu.addEventListener("smdg:guided-action", (e) => { render(); [...root.querySelectorAll("button")].find((b) => b.firstChild?.textContent === (e as CustomEvent<string>).detail)?.click(); });
   function sync(next: ThrowHandler | null) {
     handler = next;
     const guide = next?.guide;
@@ -416,6 +417,7 @@ export function createGuidedThrowMenu({
         g.change({ needsDisc: true, linedUp: false });
         lastKey = "";
         render();
+        if (g.remaining > 10) window.setTimeout(openBag, 0);
       } else if (step === "putt") {
         setStep("type");
       } else if (step === "line") {

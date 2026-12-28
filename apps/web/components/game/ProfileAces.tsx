@@ -14,6 +14,7 @@ export default function ProfileAces({ userId, slug, shirtPrint }: { userId?: str
   const [aces, setAces] = useState<Ace[] | null>(null);
   const [error, setError] = useState("");
   const [replay, setReplay] = useState<AceReplayData | null>(null);
+  const [replayAt, setReplayAt] = useState("");
   const [loadingReplay, setLoadingReplay] = useState<string | null>(null);
   const [replayError, setReplayError] = useState("");
   const closeReplay = useCallback(() => setReplay(null), []);
@@ -33,6 +34,7 @@ export default function ProfileAces({ userId, slug, shirtPrint }: { userId?: str
       const parsed = response.ok ? parseAceReplay(data.replay) : null;
       if (!parsed) throw new Error("Could not load this replay.");
       const print = shirtPrint ?? shirtPrintFor(userId ? getCurrentUser()?.profile : null);
+      setReplayAt(ace.createdAt);
       setReplay({ ...parsed, avatar: withShirtPrint(parsed.avatar, print) });
     } catch {
       setReplayError("Could not load this replay. Please try again.");
@@ -89,7 +91,7 @@ export default function ProfileAces({ userId, slug, shirtPrint }: { userId?: str
       </h2>
       {error ? <p role="alert" className="mb-3 text-sm text-[#ff8f8f]">{error}</p> : null}
       {replayError ? <p role="alert" className="mb-3 text-sm text-[#ff8f8f]">{replayError}</p> : null}
-      {replay ? <AceReplay replay={replay} onClose={closeReplay} /> : null}
+      {replay ? <AceReplay replay={replay} onClose={closeReplay} at={replayAt} /> : null}
       {!aces && !error ? <p className="text-sm text-muted">Loading aces…</p> : null}
       {aces?.length === 0 ? (
         <p className="text-sm text-muted">

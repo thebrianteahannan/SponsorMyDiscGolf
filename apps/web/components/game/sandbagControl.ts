@@ -108,7 +108,7 @@ export function attachSandbag({ scene, hole, canvas, getState, disabled }: {
   itemDetail.className = "block text-[11px] text-muted";
   itemText.append(itemTitle, itemDetail);
   item.append(itemIcon, itemText);
-  parent.querySelector("[data-disc-bag]")?.appendChild(item);
+  parent.querySelector("[data-disc-bag-panel]")?.appendChild(item);
 
   const card = document.createElement("div");
   card.setAttribute("data-sandbag-card", "");
@@ -196,7 +196,7 @@ export function attachSandbag({ scene, hole, canvas, getState, disabled }: {
       const active = Boolean(control()?.active());
       if (wasActive && !active && reopen) {
         reopen = false;
-        window.setTimeout(() => parent.dispatchEvent(new CustomEvent("smdg:show-throw-menu")), 350);
+        window.setTimeout(() => parent.dispatchEvent(new CustomEvent(handler?.discSettings?.needsDisc && (handler.guide?.remaining ?? 0) > 10 ? "smdg:open-disc-bag" : "smdg:show-throw-menu")), 350);
       }
       wasActive = active;
       item.hidden = !available();

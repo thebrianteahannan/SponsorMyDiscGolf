@@ -3,6 +3,7 @@ import { FT, basketOf, distance, headingTo, teeOf, type Hole, type Point } from 
 import { terrainHeight } from "@/lib/game/terrain";
 import type { ThrowHandler } from "@/lib/game/shortGame";
 import type { SceneState } from "./gameScene";
+import { BAG } from "./discBagModel";
 
 export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled }: {
   scene: THREE.Scene;
@@ -74,7 +75,7 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     const pad = e.pointerType === "touch" ? 12 : 6;
     const points: ReturnType<typeof project>[] = [];
-    for (const [origin, height, radius] of [[avatar.position, 1.45, 0.35], [bag.position, 0.95, 0.5]] as const) {
+    for (const [origin, height, radius] of [[avatar.position, 1.45, 0.35], [bag.position, BAG.height, BAG.halfWidth]] as const) {
       for (const dx of [-radius, radius]) for (const dz of [-radius, radius]) for (const dy of [0, height]) {
         points.push(project(new THREE.Vector3(origin.x + dx, origin.y + dy, origin.z + dz)));
       }
@@ -85,7 +86,9 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
   }
 
   function open() {
-    if (available()) parent.dispatchEvent(new CustomEvent("smdg:show-throw-menu"));
+    if (!available()) return;
+    if ((handler?.guide?.remaining ?? 0) > 10) prompt.dispatchEvent(new CustomEvent("smdg:open-disc-bag", { bubbles: true }));
+    else parent.dispatchEvent(new CustomEvent("smdg:show-throw-menu"));
   }
 
   function down(e: PointerEvent) {
@@ -148,7 +151,7 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
         return;
       }
       const outward = bag.position.clone().sub(avatar.position).setY(0).normalize();
-      const edge = project(bag.position.clone().addScaledVector(outward, 0.55).setY(bag.position.y + 0.45));
+      const edge = project(bag.position.clone().addScaledVector(outward, BAG.halfWidth + 0.05).setY(bag.position.y + 0.45));
       prompt.hidden = false;
       prompt.style.opacity = hovered ? "1" : "0.92";
       const half = prompt.offsetWidth / 2;

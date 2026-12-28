@@ -28,7 +28,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   const disabled = () => blocked() || Boolean(sandbag?.active());
   let discAngleDrag: ReturnType<typeof attachDiscAngleDrag> | null = null;
   const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging: () => dragging() || Boolean(discAngleDrag?.active()) });
-  const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging });
+  const discBag = attachDiscBag({ scene, hole, canvas, camera, disc, disabled, dragging });
   const pickDisc = attachPickDisc({ scene, hole, canvas, camera, getState, disabled });
   sandbag = attachSandbag({ scene, hole, canvas, getState, disabled: blocked });
   const retriever = attachRetriever({ scene, canvas, getState });

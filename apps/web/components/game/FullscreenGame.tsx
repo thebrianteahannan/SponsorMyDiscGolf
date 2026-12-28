@@ -102,7 +102,7 @@ export default function FullscreenGame({
   useEffect(() => {
     if (!active) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector('[aria-label="Ace replay"], [aria-label="Lightning replay"]')) return;
+      if (event.key !== "Escape" || document.querySelector('[aria-label="Ace replay"], [aria-label="Lightning replay"], [aria-label="Animal bonk replay"]')) return;
       fs.exit();
     };
     window.addEventListener("keydown", key);

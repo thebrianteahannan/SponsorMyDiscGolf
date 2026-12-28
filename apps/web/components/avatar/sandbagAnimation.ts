@@ -6,6 +6,7 @@ import { teeOf, type Hole } from "@/lib/game/holes";
 import { applyDirtRub, DIRT_DURATION } from "./dirtAnimation";
 import { terrainHeight } from "@/lib/game/terrain";
 import { createSandbagModel, SANDBAG_SIZE } from "./sandbagModel";
+import { BAG, BAG_POCKET } from "@/components/game/discBagModel";
 
 const smooth = (x: number) => {
   const t = THREE.MathUtils.clamp(x, 0, 1);
@@ -55,7 +56,7 @@ export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hol
 
   function pocket(bag: THREE.Object3D, side: number) {
     // Sit in the front pocket on the side nearest the player.
-    return bag.localToWorld(new THREE.Vector3(side * 0.16, 0.47, 0.33));
+    return bag.localToWorld(new THREE.Vector3(side * BAG_POCKET.x, BAG_POCKET.y, BAG_POCKET.z));
   }
 
   function layout(bag: THREE.Object3D, state: SceneState) {
@@ -64,7 +65,7 @@ export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hol
     const toLie = new THREE.Vector3(state.lie.x - bag.position.x, 0, -state.lie.z - bag.position.z);
     const side = toLie.dot(bagRight) > 0 ? -1 : 1;
     toward.copy(bagRight).multiplyScalar(side);
-    stand.copy(bag.position).addScaledVector(toward, -0.98);
+    stand.copy(bag.position).addScaledVector(toward, -BAG.stand - 0.14);
     // Watch from the player's open side, keeping the bag in view beside them.
     const a = state.aim * Math.PI / 180;
     const back = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
@@ -77,6 +78,7 @@ export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hol
   function stow(bag: THREE.Object3D, side: number) {
     sandbag.group.position.copy(pocket(bag, side));
     sandbag.group.quaternion.setFromEuler(new THREE.Euler(-0.15, bag.rotation.y, 0, "YXZ"));
+    sandbag.group.scale.setScalar(0.75);
     sandbag.group.visible = bag.visible;
   }
 
@@ -217,6 +219,7 @@ export function createSandbagAnimation(scene: THREE.Scene, shadows: boolean, hol
         at.addScaledVector(facing, 0.05);
         sandbag.group.position.copy(at);
         sandbag.group.rotation.set(0, Math.atan2(facing.x, facing.z), wobble, "YXZ");
+        sandbag.group.scale.setScalar(1);
         sandbag.group.visible = true;
       } else {
         stow(bag, side);

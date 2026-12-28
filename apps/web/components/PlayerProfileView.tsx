@@ -202,6 +202,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
         <PublicProfileAvatar key={player.slug} slug={player.slug} shirtPrint={shirtPrintFor(player)} />
         <ProfileAces key={`aces-${player.slug}`} slug={player.slug} shirtPrint={shirtPrintFor(player)} />
         <ProfileLightning key={`lightning-${player.slug}`} slug={player.slug} shirtPrint={shirtPrintFor(player)} />
+        <ProfileLightning key={`animal-${player.slug}`} kind="animal" slug={player.slug} shirtPrint={shirtPrintFor(player)} />
         <Section title="Sponsorship">
           {player.sponsorshipInterests.length ? (
             <>

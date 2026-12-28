@@ -6,6 +6,7 @@ import { supabaseRest } from "@/lib/supabaseRest";
 
 const KIND = "game-ace";
 const LIGHTNING = "game-lightning";
+const ANIMAL = "game-animal";
 
 async function authenticate(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
@@ -42,7 +43,8 @@ export async function GET(request: Request) {
       userId = user.id;
     }
     const aceId = new URL(request.url).searchParams.get("ace");
-    const kind = new URL(request.url).searchParams.get("kind") === "lightning" ? LIGHTNING : KIND;
+    const asked = new URL(request.url).searchParams.get("kind");
+    const kind = asked === "lightning" ? LIGHTNING : asked === "animal" ? ANIMAL : KIND;
     if (aceId) {
       const rows = userId
         ? await supabaseRest<Array<{ replay: Ace["replay"] | null }>>(
@@ -87,7 +89,7 @@ export async function POST(request: Request) {
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({
         id,
-        kind: ace.lightning ? LIGHTNING : KIND,
+        kind: ace.lightning ? LIGHTNING : ace.animal ? ANIMAL : KIND,
         status: "done",
         message: "",
         payload: { userId: user.id, ...(replay ? { replay, hasReplay: true } : {}) },

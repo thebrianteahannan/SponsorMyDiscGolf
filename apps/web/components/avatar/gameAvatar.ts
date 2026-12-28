@@ -6,7 +6,7 @@ import { createAvatarModel, type AvatarModel } from "./avatarModel";
 import { createThrowRig, throwDuration, type ThrowMode } from "./throwAnimation";
 import { createThrowPlayback, getThrowMode } from "@/components/game/throwPlayback";
 import { applyIdleStance } from "./idleStance";
-import { applyPickDiscStance, resetBagDiscs } from "./pickDiscStance";
+import { applyPickDiscStance, resetBagDiscs, type BagPick } from "./pickDiscStance";
 import { atBasket, createRetrieveDisc } from "./retrieveDisc";
 import { createSandbagAnimation } from "./sandbagAnimation";
 import { createMarshalAnimation } from "./marshalAnimation";
@@ -87,9 +87,11 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       const bag = remote ? undefined : scene.getObjectByName("disc-bag");
       const gimme = Math.hypot(tee.x - state.lie.x, tee.z - state.lie.z) >= 0.1 &&
         Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z) <= 5 * FT + 0.0001;
-      const picking = Boolean(bag && !flying && !motion && state.settings?.needsDisc && !gimme);
+      const pick = bag?.userData.pick as BagPick | undefined;
+      const picking = Boolean(bag && !flying && !motion && ((state.settings?.needsDisc && !gimme) || pick?.pull));
+      model.group.visible = !pick?.browsing;
       marshal.remember(model);
-      if (!picking || sandbag.active() || marshal.active()) resetBagDiscs(bag);
+      if (!picking || sandbag.active() || marshal.active()) resetBagDiscs(bag, state.settings && !state.settings.needsDisc ? state.settings.discId : undefined);
       if (motion || flying || atBasket(state, basket)) sandbag.update(model, rig, state, disc, bag, true, delta);
       if (motion) {
         motion.time += delta;

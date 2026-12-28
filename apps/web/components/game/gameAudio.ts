@@ -165,6 +165,16 @@ export function createGameAudio(canvas: HTMLCanvasElement) {
     thud() {
       if (ready()) burst(ctx!.currentTime, 0.15, 0.15, "lowpass", 600, 150);
     },
+    bonk(bird: boolean) {
+      if (!ready()) return;
+      const at = ctx!.currentTime;
+      tone(at, 520, 180, 0.25, 0.18, "triangle");
+      for (let i = 0; i < 4; i++) {
+        const s = at + 0.9 + i * 0.16;
+        if (bird) tone(s, 2200, 3000, 0.1, 0.05);
+        else tone(s, 1400, 1900, 0.06, 0.05, "square");
+      }
+    },
     zap() {
       if (!ready()) return;
       const at = ctx!.currentTime;

@@ -6,21 +6,23 @@ import type { AceReplay as ReplayData } from "@/lib/game/aces";
 import { basketOf, teeOf } from "@/lib/game/holes";
 import { DISCS, describeWind, simulateThrow } from "@/lib/game/physics";
 import { applyStrike, strikeTitle } from "@/lib/game/lightning";
+import { animalIcon, animalTitle, applyAnimalHit } from "@/lib/game/animals";
 import type { GameScene } from "./gameScene";
 
-export default function AceReplay({ replay, onClose }: { replay: ReplayData; onClose: () => void }) {
+export default function AceReplay({ replay, onClose, at }: { replay: ReplayData; onClose: () => void; at?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<GameScene | null>(null);
   const [portalContainer] = useState<Element>(() => document.fullscreenElement ?? document.body);
   const [run, setRun] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "playing" | "done" | "error">("loading");
   const strike = replay.lightning;
-  const label = strike ? "Lightning replay" : "Ace replay";
+  const animal = replay.animal;
+  const label = strike ? "Lightning replay" : animal ? "Animal bonk replay" : "Ace replay";
   const simulation = useMemo(() => {
-    const start = strike?.lie ?? teeOf(replay.hole);
+    const start = strike?.lie ?? animal?.lie ?? teeOf(replay.hole);
     const sim = simulateThrow(replay.hole, start, replay.settings, replay.wind);
-    return strike ? applyStrike(replay.hole, start, sim, strike) : sim;
-  }, [replay, strike]);
+    return strike ? applyStrike(replay.hole, start, sim, strike) : animal ? applyAnimalHit(replay.hole, start, sim, animal) : sim;
+  }, [replay, strike, animal]);
   const wind = describeWind(replay.wind, replay.settings.aim);
 
   useEffect(() => {
@@ -51,6 +53,8 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
         if (cancelled || !canvasRef.current) return;
         try {
           if (replay.lightning) canvasRef.current.setAttribute("data-lightning-replay", replay.lightning.glow ?? "off");
+          if (replay.animal) canvasRef.current.setAttribute("data-animal-replay", "");
+          canvasRef.current.setAttribute("data-sky-time", String(at ? Date.parse(at) : Date.now()));
           mounted = mountGameScene(canvasRef.current, replay.hole);
           if (!mounted && attempts++ < 20) {
             timer = window.setTimeout(start, 150);
@@ -63,7 +67,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
           sceneRef.current = mounted;
           const disc = DISCS.find((d) => d.id === replay.settings.discId) ?? DISCS[0];
           mounted.update({
-            lie: replay.lightning?.lie ?? teeOf(replay.hole),
+            lie: replay.lightning?.lie ?? replay.animal?.lie ?? teeOf(replay.hole),
             aim: replay.settings.aim,
             preview: [],
             color: disc.color,
@@ -78,7 +82,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
             setStatus("playing");
             mounted.play(simulation, disc.color, () => {
               if (cancelled || !mounted) return;
-              if (replay.lightning) { setStatus("done"); return; }
+              if (replay.lightning || replay.animal) { setStatus("done"); return; }
               mounted.update({
                 lie: basketOf(replay.hole),
                 aim: replay.settings.aim,
@@ -107,7 +111,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
       mounted?.dispose();
       sceneRef.current = null;
     };
-  }, [replay, run, simulation]);
+  }, [replay, run, simulation, at]);
 
   return createPortal(
     <div
@@ -126,7 +130,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
           </button>
         </div>
         <div className="relative overflow-hidden rounded-xl border border-line bg-[#23452b]">
-          <canvas key={run} ref={canvasRef} className="block h-[55vh] min-h-[280px] w-full sm:h-[60vh]" aria-label={strike ? "3D lightning replay" : "3D ace replay"} />
+          <canvas key={run} ref={canvasRef} className="block h-[55vh] min-h-[280px] w-full sm:h-[60vh]" aria-label={strike ? "3D lightning replay" : animal ? "3D animal bonk replay" : "3D ace replay"} />
           <div className="pointer-events-none absolute left-3 top-3 rounded-lg bg-desk/85 px-3 py-2 text-sm">
             Replay · Wind {wind.speed} mph · {wind.label}
           </div>
@@ -137,7 +141,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
           ) : null}
           {status === "done" ? (
             <div className="pointer-events-none absolute inset-x-3 bottom-3 text-center">
-              <span className="inline-block rounded-xl bg-desk/95 px-5 py-2 font-display text-3xl text-neon">{strike ? `⚡ ${strikeTitle(strike.target)}` : "Ace!"}</span>
+              <span className="inline-block rounded-xl bg-desk/95 px-5 py-2 font-display text-3xl text-neon">{strike ? `⚡ ${strikeTitle(strike.target)}` : animal ? `${animalIcon(animal.kind)} ${animalTitle(animal.kind)}` : "Ace!"}</span>
             </div>
           ) : null}
         </div>

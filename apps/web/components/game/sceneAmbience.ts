@@ -27,16 +27,22 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
   parent?.addEventListener("smdg:marshal", callMarshal);
   const zap = () => audio.zap();
   parent?.addEventListener("smdg:lightning", zap);
+  const bonk = (e: Event) => audio.bonk((e as CustomEvent<string>).detail === "bird");
+  parent?.addEventListener("smdg:animal", bonk);
+  const animalReplay = canvas.hasAttribute("data-animal-replay");
 
   return {
+    wildlife,
     update(delta: number, time: number, wind: Wind, animation: { sim: Simulation; elapsed: number } | null) {
       const kind = weatherFor(hole.id)?.kind;
       const stormy = kind === "rain" || kind === "storm" || kind === "snow";
-      const night = (canvas.getAttribute("data-lightning-replay") ?? glowMode()) !== "off";
-      wildlife.update(delta, time, kind === "storm" || night);
+      const night = !animalReplay && ((canvas.getAttribute("data-lightning-replay") ?? glowMode()) !== "off" || canvas.hasAttribute("data-night"));
+      wildlife.update(delta, time, !animalReplay && (kind === "storm" || night));
       audio.update(delta, Math.hypot(wind.x, wind.z), stormy, night);
 
-      if (animation?.sim.lightning) {
+      if (animation?.sim.animal) {
+        if (flight !== animation.sim && animation.elapsed > 0) { flight = animation.sim; audio.whoosh(); }
+      } else if (animation?.sim.lightning) {
         if (animation.sim.lightning.target === "disc" && flight !== animation.sim && animation.elapsed > 0) { flight = animation.sim; audio.whoosh(); }
       } else if (animation) {
         if (flight !== animation.sim) { flight = animation.sim; seen = -1; }
@@ -53,7 +59,7 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
           else if (sim.outcome !== "holed") audio.thud();
         }
         seen = Math.max(seen, index);
-      } else if (flight?.lightning) {
+      } else if (flight?.lightning || flight?.animal) {
         flight = null;
       } else if (flight) {
         if (flight.outcome === "holed" && !flight.chainHit && seen < flight.frames.length - 1) audio.chains();
@@ -72,6 +78,7 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
     dispose() {
       parent?.removeEventListener("smdg:marshal", callMarshal);
       parent?.removeEventListener("smdg:lightning", zap);
+      parent?.removeEventListener("smdg:animal", bonk);
       wildlife.dispose();
       audio.dispose();
     },

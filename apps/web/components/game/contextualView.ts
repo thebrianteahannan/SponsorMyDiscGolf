@@ -23,8 +23,11 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
     [data-context-hide-controls] [aria-label="Launch angle and power"],
     [data-context-hide-circles] [data-putting-circles],
     [data-context-hide-hint] [data-game="hint"],
+    [data-game="scene"]:has(> [data-disc-bag]:not([hidden])) > [data-game="camera"] > :not([data-shot-timer]),
+    [data-game="scene"]:has(> [data-disc-bag]:not([hidden])) > :not(canvas, [data-disc-bag], style, [data-game="camera"], [data-shot-clock]),
     [data-game="scene"]:has([data-marshal]) [data-camera-tilt],
     :has(> [data-lightning]:not([hidden])) [data-camera-tilt] { display: none !important; }
+    [data-game="scene"]:has(> [data-disc-bag]:not([hidden])) > [data-game="camera"] { right: 64px; z-index: 31; }
     @media (max-width: 639px) {
       [data-game="camera"]:has([aria-label="Full screen"]) [data-shot-timer] { position: absolute; right: 0; top: 48px; }
       [data-game="scene"]:has([data-game="camera"] [aria-label="Full screen"]):has([data-shot-timer]) [data-putting-circles] { top: 100px; }

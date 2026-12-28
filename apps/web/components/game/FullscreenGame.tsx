@@ -5,9 +5,15 @@ import styles from "./fullscreen.module.css";
 
 export const FullscreenMenuContext = createContext<{ visible: boolean; items: ReactNode }>({ visible: true, items: null });
 
+let keepWindowed = false;
+/** Keeps the next hole in the windowed layout when the player has left full screen. */
+export function carryFullscreen(from: HTMLElement) {
+  keepWindowed = !from.closest(`.${styles.root}`);
+}
+
 export function useGameFullscreen(root: RefObject<HTMLDivElement | null>) {
   const menu = useContext(FullscreenMenuContext);
-  const [enabled, setActive] = useState(true);
+  const [enabled, setActive] = useState(() => !keepWindowed);
   const active = enabled && menu.visible;
   const activeRef = useRef(true);
   const visibleRef = useRef(menu.visible);
@@ -45,7 +51,8 @@ export function useGameFullscreen(root: RefObject<HTMLDivElement | null>) {
 
   useEffect(() => {
     const el = root.current;
-    activeRef.current = true;
+    activeRef.current = !keepWindowed;
+    keepWindowed = false;
     const changed = () => {
       if (!document.fullscreenElement && activeRef.current && visibleRef.current) {
         activeRef.current = false;
@@ -95,7 +102,7 @@ export default function FullscreenGame({
   useEffect(() => {
     if (!active) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector('[aria-label="Ace replay"]')) return;
+      if (event.key !== "Escape" || document.querySelector('[aria-label="Ace replay"], [aria-label="Lightning replay"]')) return;
       fs.exit();
     };
     window.addEventListener("keydown", key);

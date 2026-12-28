@@ -25,7 +25,8 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
   canvas: HTMLCanvasElement;
   low: boolean;
 }) {
-  const course = courseOfHole(hole.id);
+  const replayStorm = canvas.hasAttribute("data-lightning-replay");
+  const course = replayStorm ? null : courseOfHole(hole.id);
   const uniforms = (sky.material as THREE.ShaderMaterial).uniforms;
   const fog = scene.fog as THREE.Fog;
   const hemi = scene.children.find((c): c is THREE.HemisphereLight => c instanceof THREE.HemisphereLight);
@@ -142,6 +143,7 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
     if (weather && weather.kind === w.kind && weather.intensity === w.intensity && weather.temperature === w.temperature) return;
     apply(w);
   }
+  if (replayStorm) apply({ kind: "storm", label: "Storm", temperature: 18, intensity: 0.7 });
   void refresh();
   const timer = course ? window.setInterval(() => void refresh(), 15 * 60 * 1000) : 0;
 

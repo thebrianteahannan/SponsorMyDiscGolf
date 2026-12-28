@@ -165,6 +165,14 @@ export function createGameAudio(canvas: HTMLCanvasElement) {
     thud() {
       if (ready()) burst(ctx!.currentTime, 0.15, 0.15, "lowpass", 600, 150);
     },
+    zap() {
+      if (!ready()) return;
+      const at = ctx!.currentTime;
+      burst(at, 0.5, 0.5, "highpass", 1200, 400);
+      burst(at + 0.05, 2.6, 0.6, "lowpass", 500, 60);
+      for (let i = 0; i < 10; i++) tone(at + i * 0.1, 90 + Math.random() * 60, 70, 0.09, 0.05, "sawtooth");
+      tone(at + 1.4, 900, 200, 0.5, 0.04, "triangle");
+    },
     whistle() {
       if (!ready()) return;
       const at = ctx!.currentTime;

@@ -76,7 +76,7 @@ export type Simulation = {
   treeHits: number;
   carried: number;
   message: string;
-  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit; chainHit?: import("./chainCatch").ChainHit; misfire?: { rating: number; chance: number; reason: string }; stuck?: import("./stuckDisc").StuckDisc; mando?: boolean;
+  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit; chainHit?: import("./chainCatch").ChainHit; misfire?: { rating: number; chance: number; reason: string }; stuck?: import("./stuckDisc").StuckDisc; mando?: boolean; lightning?: import("./lightning").Lightning;
 };
 
 const RAD = Math.PI / 180;

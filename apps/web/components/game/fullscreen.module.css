@@ -43,6 +43,10 @@
   display: none;
 }
 
+.root [data-game="score"]:has([data-round-hole]) > div:first-child {
+  display: block;
+}
+
 .root [data-game="score"] > div > div:first-child {
   font-size: 10px;
   line-height: 14px;
@@ -212,6 +216,10 @@
     display: none;
   }
 
+  .root [data-game="score"]:has([data-round-hole]) > div:first-child {
+    display: flex;
+  }
+
   .exit {
     top: var(--top-safe);
     height: 40px;
@@ -242,7 +250,8 @@
 }
 
 @media (min-width: 768px) and (orientation: landscape) and (max-height: 540px) {
-  .root [data-game="score"] > div:first-child {
+  .root [data-game="score"] > div:first-child,
+  .root [data-game="score"]:has([data-round-hole]) > div:first-child {
     display: flex;
   }
 }
@@ -272,7 +281,8 @@
 
 .root:has([data-exploring]) .message,
 .root:has([data-stuck-disc]) .message,
-.root:has([data-marshal]) .message {
+.root:has([data-marshal]) .message,
+.root:has([data-lightning-result]) .message {
   visibility: hidden;
 }
 

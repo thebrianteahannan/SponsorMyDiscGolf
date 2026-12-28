@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { AceReplay as ReplayData } from "@/lib/game/aces";
 import { basketOf, teeOf } from "@/lib/game/holes";
 import { DISCS, describeWind, simulateThrow } from "@/lib/game/physics";
+import { applyStrike, strikeTitle } from "@/lib/game/lightning";
 import type { GameScene } from "./gameScene";
 
 export default function AceReplay({ replay, onClose }: { replay: ReplayData; onClose: () => void }) {
@@ -13,10 +14,13 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
   const [portalContainer] = useState<Element>(() => document.fullscreenElement ?? document.body);
   const [run, setRun] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "playing" | "done" | "error">("loading");
-  const simulation = useMemo(
-    () => simulateThrow(replay.hole, teeOf(replay.hole), replay.settings, replay.wind),
-    [replay],
-  );
+  const strike = replay.lightning;
+  const label = strike ? "Lightning replay" : "Ace replay";
+  const simulation = useMemo(() => {
+    const start = strike?.lie ?? teeOf(replay.hole);
+    const sim = simulateThrow(replay.hole, start, replay.settings, replay.wind);
+    return strike ? applyStrike(replay.hole, start, sim, strike) : sim;
+  }, [replay, strike]);
   const wind = describeWind(replay.wind, replay.settings.aim);
 
   useEffect(() => {
@@ -46,6 +50,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
       const start = () => {
         if (cancelled || !canvasRef.current) return;
         try {
+          if (replay.lightning) canvasRef.current.setAttribute("data-lightning-replay", replay.lightning.glow ?? "off");
           mounted = mountGameScene(canvasRef.current, replay.hole);
           if (!mounted && attempts++ < 20) {
             timer = window.setTimeout(start, 150);
@@ -58,7 +63,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
           sceneRef.current = mounted;
           const disc = DISCS.find((d) => d.id === replay.settings.discId) ?? DISCS[0];
           mounted.update({
-            lie: teeOf(replay.hole),
+            lie: replay.lightning?.lie ?? teeOf(replay.hole),
             aim: replay.settings.aim,
             preview: [],
             color: disc.color,
@@ -73,6 +78,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
             setStatus("playing");
             mounted.play(simulation, disc.color, () => {
               if (cancelled || !mounted) return;
+              if (replay.lightning) { setStatus("done"); return; }
               mounted.update({
                 lie: basketOf(replay.hole),
                 aim: replay.settings.aim,
@@ -109,10 +115,10 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
       style={{ position: "fixed", zIndex: 100 }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div role="dialog" aria-modal="true" aria-label="Ace replay" className="w-full max-w-5xl rounded-2xl border border-line bg-card p-3 text-ink sm:p-4">
+      <div role="dialog" aria-modal="true" aria-label={label} className="w-full max-w-5xl rounded-2xl border border-line bg-card p-3 text-ink sm:p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl">Ace replay</h2>
+            <h2 className="font-display text-2xl">{label}</h2>
             <p className="text-sm text-muted">{replay.hole.name}</p>
           </div>
           <button type="button" autoFocus onClick={onClose} className="rounded-full border border-line px-4 py-2 text-sm font-semibold">
@@ -120,7 +126,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
           </button>
         </div>
         <div className="relative overflow-hidden rounded-xl border border-line bg-[#23452b]">
-          <canvas key={run} ref={canvasRef} className="block h-[55vh] min-h-[280px] w-full sm:h-[60vh]" aria-label="3D ace replay" />
+          <canvas key={run} ref={canvasRef} className="block h-[55vh] min-h-[280px] w-full sm:h-[60vh]" aria-label={strike ? "3D lightning replay" : "3D ace replay"} />
           <div className="pointer-events-none absolute left-3 top-3 rounded-lg bg-desk/85 px-3 py-2 text-sm">
             Replay · Wind {wind.speed} mph · {wind.label}
           </div>
@@ -131,7 +137,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
           ) : null}
           {status === "done" ? (
             <div className="pointer-events-none absolute inset-x-3 bottom-3 text-center">
-              <span className="inline-block rounded-xl bg-desk/95 px-5 py-2 font-display text-3xl text-neon">Ace!</span>
+              <span className="inline-block rounded-xl bg-desk/95 px-5 py-2 font-display text-3xl text-neon">{strike ? `⚡ ${strikeTitle(strike.target)}` : "Ace!"}</span>
             </div>
           ) : null}
         </div>

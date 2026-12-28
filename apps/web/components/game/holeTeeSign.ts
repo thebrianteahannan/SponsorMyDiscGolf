@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { formatDistance } from "@/lib/game/units";
 import { terrainHeight } from "@/lib/game/terrain";
+import { holeNumber } from "@/lib/game/rounds";
 import { basketOf, headingTo, holeLength, teeOf, type Hole, type Point } from "@/lib/game/holes";
 
 export function createHoleTeeSign(hole: Hole) {
@@ -53,8 +54,7 @@ export function createHoleTeeSign(hole: Hole) {
     ctx.fillText(value, x, y, maxWidth);
   };
 
-  const named = hole.name.match(/(?:—\s*|\b)Hole\s+(\d+)\s*$/i);
-  const number = named ? named[1] : "1";
+  const number = holeNumber(hole);
   text("DISC GOLF", W / 2, 105, 43, "#f1e4c3");
   text(`HOLE ${number}`, W / 2, 207, 132, "#fff4d6");
   text(hole.name, W / 2, 345, 48, "#49321f", 660);

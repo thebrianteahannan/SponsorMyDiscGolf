@@ -5,6 +5,7 @@ import { getAuthUser } from "@/lib/supabaseAuth";
 import { supabaseRest } from "@/lib/supabaseRest";
 
 const KIND = "game-ace";
+const LIGHTNING = "game-lightning";
 
 async function authenticate(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
@@ -16,11 +17,11 @@ function aceRowId(userId: string, aceId: string) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
-async function readAces(userId: string): Promise<Ace[]> {
+async function readAces(userId: string, kind = KIND): Promise<Ace[]> {
   const aces: Ace[] = [];
   for (let offset = 0; ; offset += 1000) {
     const rows = await supabaseRest<Array<{ result: Ace; hasReplay: boolean | null }>>(
-      `/rest/v1/scraper_jobs?kind=eq.${KIND}&payload->>userId=eq.${encodeURIComponent(userId)}&select=result,hasReplay:payload->hasReplay&order=created_at.desc,id.asc&limit=1000&offset=${offset}`,
+      `/rest/v1/scraper_jobs?kind=eq.${kind}&payload->>userId=eq.${encodeURIComponent(userId)}&select=result,hasReplay:payload->hasReplay&order=created_at.desc,id.asc&limit=1000&offset=${offset}`,
     );
     aces.push(...(rows ?? []).map((row) => ({ ...row.result, hasReplay: Boolean(row.hasReplay) })));
     if (!rows || rows.length < 1000) break;
@@ -41,10 +42,11 @@ export async function GET(request: Request) {
       userId = user.id;
     }
     const aceId = new URL(request.url).searchParams.get("ace");
+    const kind = new URL(request.url).searchParams.get("kind") === "lightning" ? LIGHTNING : KIND;
     if (aceId) {
       const rows = userId
         ? await supabaseRest<Array<{ replay: Ace["replay"] | null }>>(
-            `/rest/v1/scraper_jobs?id=eq.${aceRowId(userId, aceId)}&kind=eq.${KIND}&select=replay:payload->replay`,
+            `/rest/v1/scraper_jobs?id=eq.${aceRowId(userId, aceId)}&kind=eq.${kind}&select=replay:payload->replay`,
           )
         : [];
       const replay = rows?.[0]?.replay;
@@ -52,7 +54,7 @@ export async function GET(request: Request) {
       return Response.json({ replay }, { headers: { "Cache-Control": "private, no-store" } });
     }
     return Response.json(
-      { aces: userId ? await readAces(userId) : [] },
+      { aces: userId ? await readAces(userId, kind) : [] },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch {
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({
         id,
-        kind: KIND,
+        kind: ace.lightning ? LIGHTNING : KIND,
         status: "done",
         message: "",
         payload: { userId: user.id, ...(replay ? { replay, hasReplay: true } : {}) },

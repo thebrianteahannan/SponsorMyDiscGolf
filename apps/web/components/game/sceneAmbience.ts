@@ -25,16 +25,20 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
     audio.whistle();
   };
   parent?.addEventListener("smdg:marshal", callMarshal);
+  const zap = () => audio.zap();
+  parent?.addEventListener("smdg:lightning", zap);
 
   return {
     update(delta: number, time: number, wind: Wind, animation: { sim: Simulation; elapsed: number } | null) {
       const kind = weatherFor(hole.id)?.kind;
       const stormy = kind === "rain" || kind === "storm" || kind === "snow";
-      const night = glowMode() !== "off";
+      const night = (canvas.getAttribute("data-lightning-replay") ?? glowMode()) !== "off";
       wildlife.update(delta, time, kind === "storm" || night);
       audio.update(delta, Math.hypot(wind.x, wind.z), stormy, night);
 
-      if (animation) {
+      if (animation?.sim.lightning) {
+        if (animation.sim.lightning.target === "disc" && flight !== animation.sim && animation.elapsed > 0) { flight = animation.sim; audio.whoosh(); }
+      } else if (animation) {
         if (flight !== animation.sim) { flight = animation.sim; seen = -1; }
         const { sim } = animation;
         const index = animation.elapsed > 0 ? Math.floor(animation.elapsed / sim.dt) : -1;
@@ -49,6 +53,8 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
           else if (sim.outcome !== "holed") audio.thud();
         }
         seen = Math.max(seen, index);
+      } else if (flight?.lightning) {
+        flight = null;
       } else if (flight) {
         if (flight.outcome === "holed" && !flight.chainHit && seen < flight.frames.length - 1) audio.chains();
         else if (flight.outcome !== "holed" && seen < flight.frames.length - 1) audio.thud();
@@ -65,6 +71,7 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
     },
     dispose() {
       parent?.removeEventListener("smdg:marshal", callMarshal);
+      parent?.removeEventListener("smdg:lightning", zap);
       wildlife.dispose();
       audio.dispose();
     },

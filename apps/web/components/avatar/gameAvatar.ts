@@ -28,7 +28,7 @@ export type Motion = {
   pathHeading: number;
 };
 
-export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THREE.Group, basket: Point, tee: Point, hole?: Hole) {
+export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THREE.Group, basket: Point, tee: Point, hole?: Hole, remote = false) {
   let model: AvatarModel | null = null;
   let rig: ReturnType<typeof createThrowRig> | null = null;
   let key = "";
@@ -38,7 +38,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
   let gripHand: ReturnType<typeof createGripHand> | null = null;
   let idleTime = 0;
   let previousIdle = "";
-  const retrieve = createRetrieveDisc(scene, basket, hole);
+  const retrieve = createRetrieveDisc(scene, basket, hole, remote);
   const sandbag = createSandbagAnimation(scene, shadows, hole);
   const marshal = createMarshalAnimation(scene, shadows, hole);
 
@@ -74,7 +74,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
         remove();
         if (avatar) {
           model = createAvatarModel(avatar, shadows);
-          model.group.name = "game-avatar";
+          model.group.name = remote ? "remote-avatar" : "game-avatar";
           rig = createThrowRig(model, shadows);
           gripHand = createGripHand(model, rig.rightHand, shadows);
           scene.add(model.group);
@@ -84,7 +84,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       if (!model || !rig) return;
 
       const [left, right] = model.arms;
-      const bag = scene.getObjectByName("disc-bag");
+      const bag = remote ? undefined : scene.getObjectByName("disc-bag");
       const gimme = Math.hypot(tee.x - state.lie.x, tee.z - state.lie.z) >= 0.1 &&
         Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z) <= 5 * FT + 0.0001;
       const picking = Boolean(bag && !flying && !motion && state.settings?.needsDisc && !gimme);
@@ -234,6 +234,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       if (rig) holdBackhandDisc(disc, rig.rightHand, preferred, 0.4);
     },
     position: () => model?.group.position ?? null,
+    body: () => model && rig ? { model, rig, release: () => gripHand?.hide() } : null,
     dispose: () => { sandbag.dispose(); marshal.dispose(); remove(); },
   };
   if (hasTerrain(hole)) {

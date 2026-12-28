@@ -18,7 +18,7 @@ export function atBasket(state: SceneState, basket: Point) {
   return Boolean(state.settings) && Math.hypot(state.lie.x - basket.x, state.lie.z - basket.z) < 0.05;
 }
 
-export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hole) {
+export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hole, remote = false) {
   let elapsed = 0;
   let active = false;
   let aim = 0;
@@ -30,6 +30,7 @@ export function createRetrieveDisc(scene: THREE.Scene, basket: Point, hole?: Hol
   const player = new THREE.Vector3();
 
   function panels(open: boolean) {
+    if (remote) return;
     for (const group of scene.children) {
       for (const panel of group.children) {
         if (!panel.userData.basketAd) continue;

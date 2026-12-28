@@ -104,8 +104,12 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     },
     /** Advances the flight clock and returns false while the avatar is still holding the disc. */
     advance(animation: { elapsed: number; sim: Simulation }, state: SceneState, delta: number, time: number) {
+      const zap = animation.sim.lightning?.target === "player";
+      const before = avatar.motion();
+      if (zap && before && before.time >= before.release * 0.45) return true;
       avatar.update(state, true, delta, time);
       const motion = avatar.motion();
+      if (zap && motion && motion.time >= motion.release * 0.45) return true;
       if (motion && motion.time < motion.release) {
         hold();
         return false;

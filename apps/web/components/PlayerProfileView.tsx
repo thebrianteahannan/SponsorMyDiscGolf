@@ -14,6 +14,7 @@ import RatingHistoryList from "@/components/RatingHistoryList";
 import PlayerAvatar from "@/components/PlayerAvatar";
 import { PublicProfileAvatar } from "@/components/avatar/ProfileAvatar";
 import ProfileAces from "@/components/game/ProfileAces";
+import ProfileLightning from "@/components/game/ProfileLightning";
 import { shirtPrintFor } from "@/lib/game/avatar";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
 import WorldsQualificationCard from "@/components/WorldsQualificationCard";
@@ -200,6 +201,7 @@ export default function PlayerProfileView({ slug }: { slug: string }) {
       <aside className="space-y-6">
         <PublicProfileAvatar key={player.slug} slug={player.slug} shirtPrint={shirtPrintFor(player)} />
         <ProfileAces key={`aces-${player.slug}`} slug={player.slug} shirtPrint={shirtPrintFor(player)} />
+        <ProfileLightning key={`lightning-${player.slug}`} slug={player.slug} shirtPrint={shirtPrintFor(player)} />
         <Section title="Sponsorship">
           {player.sponsorshipInterests.length ? (
             <>

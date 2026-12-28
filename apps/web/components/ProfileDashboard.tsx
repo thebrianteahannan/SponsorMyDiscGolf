@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import AccountSecurity from "@/components/AccountSecurity";
 import ProfileAvatar from "@/components/avatar/ProfileAvatar";
 import ProfileAces from "@/components/game/ProfileAces";
+import ProfileLightning from "@/components/game/ProfileLightning";
 import SpinDyeCollection from "@/components/SpinDyeCollection";
 import { securityRequest } from "@/lib/securityClient";
 import MessageInbox from "@/components/MessageInbox";
@@ -89,6 +90,7 @@ export default function ProfileDashboard() {
       ) : null}
       <ProfileAvatar key={`avatar-${user.id}`} />
       <ProfileAces key={`aces-${user.id}`} userId={user.id} />
+      <ProfileLightning key={`lightning-${user.id}`} userId={user.id} />
       <AccountSecurity key={`security-${user.id}`} />
       {verification === "approved" ? (
         <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">

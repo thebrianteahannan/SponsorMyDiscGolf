@@ -196,7 +196,8 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
   }
 
   function apply() {
-    const next = glowMode();
+    const forced = canvas.getAttribute("data-lightning-replay");
+    const next = forced ? (forced === "glow" || forced === "white" ? forced : "off") : glowMode();
     if (next === mode) return;
     const was = mode;
     mode = next;

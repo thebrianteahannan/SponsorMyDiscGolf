@@ -31,7 +31,7 @@ export default function GamePopups({
       if (!dialog.current?.contains(target) && !links.current?.contains(target)) setOpen(null);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || document.querySelector('[aria-label="Ace replay"]')) return;
+      if (event.key !== "Escape" || document.querySelector('[aria-label="Ace replay"], [aria-label="Lightning replay"]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       setOpen(null);

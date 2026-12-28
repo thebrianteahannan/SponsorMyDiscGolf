@@ -8,6 +8,12 @@ import { getCurrentUser } from "@/lib/storage";
 const FIRST_DELAY = 45;
 const REPEAT_DELAY = 180;
 const DISPLAY_TIME = 15;
+const SNOOZE = "smdg-game-signup-snooze";
+const today = () => new Date().toDateString();
+
+function snoozed() {
+  try { return window.localStorage.getItem(SNOOZE) === today(); } catch { return false; }
+}
 
 // Keep the schedule when the player switches to another hole.
 let elapsed = 0;
@@ -24,6 +30,7 @@ function loggedIn() {
 export default function SignupReminder({ paused }: { paused: boolean }) {
   const hole = useContext(GameHoleContext);
   const [visible, setVisible] = useState(false);
+  const [snooze, setSnooze] = useState(false);
   const pausedRef = useRef(paused);
   const anchor = useRef<HTMLDivElement>(null);
 
@@ -56,6 +63,7 @@ export default function SignupReminder({ paused }: { paused: boolean }) {
         return;
       }
 
+      if (snoozed()) return;
       elapsed++;
       if (elapsed < delay || pausedRef.current) return;
 
@@ -67,6 +75,7 @@ export default function SignupReminder({ paused }: { paused: boolean }) {
       delay = REPEAT_DELAY;
       shownFor = 0;
       showing = true;
+      setSnooze(false);
       setVisible(true);
     }, 1000);
 
@@ -96,6 +105,16 @@ export default function SignupReminder({ paused }: { paused: boolean }) {
             <Link href="/profile?returnTo=game" onClick={() => saveReturnHole(hole)} className="rounded-full bg-neon px-3 py-1.5 font-bold text-desk hover:brightness-110">Sign up</Link>
             <Link href="/login?returnTo=game" onClick={() => saveReturnHole(hole)} className="font-semibold text-neon underline">Log in</Link>
           </div>
+          <label className="mt-2 flex w-fit cursor-pointer items-center gap-1.5 text-xs text-muted">
+            <input type="checkbox" checked={snooze} className="accent-neon" onChange={(e) => {
+              setSnooze(e.target.checked);
+              try {
+                if (e.target.checked) window.localStorage.setItem(SNOOZE, today());
+                else window.localStorage.removeItem(SNOOZE);
+              } catch { /* The reminder may return if storage is unavailable. */ }
+            }} />
+            Don&apos;t show me again today
+          </label>
         </aside>
       ) : null}
     </div>

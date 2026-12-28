@@ -38,20 +38,18 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     menuActive: discHover.active,
   });
   const signRaycaster = new THREE.Raycaster();
-  const signHover = attachSignHover({
-    scene, canvas, camera, dragging,
-    blocked: (e) => {
-      if (discHover.overDisc(e) || pickDisc.over(e)) return true;
-      const bag = scene.getObjectByName("disc-bag");
-      if (!bag || !bag.visible) return false;
-      const rect = canvas.getBoundingClientRect();
-      signRaycaster.setFromCamera(new THREE.Vector2(
-        ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1,
-      ), camera);
-      return signRaycaster.intersectObject(bag, true).length > 0;
-    },
-  });
+  const overGear = (e: PointerEvent) => {
+    if (discHover.overDisc(e) || pickDisc.over(e)) return true;
+    const bag = scene.getObjectByName("disc-bag");
+    if (!bag || !bag.visible) return false;
+    const rect = canvas.getBoundingClientRect();
+    signRaycaster.setFromCamera(new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    ), camera);
+    return signRaycaster.intersectObject(bag, true).length > 0;
+  };
+  const signHover = attachSignHover({ scene, canvas, camera, dragging, blocked: overGear });
   const parent = canvas.parentElement ?? document.body;
   const overlay = document.createElement("div");
   overlay.className = "pointer-events-none absolute z-10";
@@ -293,6 +291,8 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
       discAngleDrag?.onThrow(next);
     },
     render,
+    /** True when a press belongs to the disc, bag, a sign, or the trajectory line. */
+    claims: (e: PointerEvent) => overGear(e) || Boolean(discAngleDrag?.overArrow(e)) || signHover.over(e) || nearLine(e.clientX, e.clientY, e.pointerType === "touch" ? 26 : 24) !== null,
     dispose() {
       hide();
       contextualView.dispose();

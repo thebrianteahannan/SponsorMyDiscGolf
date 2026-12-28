@@ -19,7 +19,7 @@ import { addRaisedBasketSupport } from "./raisedBasketModel";
 import { basketLift } from "@/lib/game/raisedBasket";
 import { createMisfireEffect } from "./misfireEffect";
 import { createSceneWeather } from "./sceneWeather";
-import { createSceneAmbience } from "./sceneAmbience";
+import { createSceneAmbience } from "./sceneAmbience"; import { createNatureFocus } from "./natureFocus";
 import { addMandos } from "./mandoModel";
 import { createGlowScene } from "./glowScene";
 import { createLightningStrike } from "./lightningStrike"; import { createAnimalHit, withAnimalHit } from "./animalHit";
@@ -286,16 +286,16 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     getState: () => state,
     disabled: () => !aimHandler || Boolean(animation) || disposed || avatar.marshal.active(),
     onAim: (aim, launch) => aimHandler?.(aim, launch),
-    onTilt: (deltaY, deltaX) => cameraTilt.drag(deltaY, state.camera === "overview", deltaX),
-    exploring: () => cameraTilt.exploring(),
+    onTilt: (deltaY, deltaX) => { if (!nature.drag(deltaX ?? 0, deltaY)) cameraTilt.drag(deltaY, state.camera === "overview", deltaX); },
+    exploring: () => cameraTilt.exploring() || nature.active(),
   });
 
   const angleHover = attachAngleHover({
     canvas, camera, disc, previewLine, scene, hole, getState: () => state,
-    disabled: () => !aimHandler || Boolean(animation) || disposed || avatar.marshal.active(),
+    disabled: () => !aimHandler || Boolean(animation) || disposed || avatar.marshal.active() || nature.active(),
     dragging: () => aimDrag.active(),
   });
-
+  const nature = createNatureFocus({ canvas, camera, hole, wildlife: ambience.wildlife, audio: ambience.audio, getState: () => state, claimed: angleHover.claims, blocked: () => !aimHandler || Boolean(animation) || disposed || avatar.marshal.active() || avatar.sandbag.active() });
   function tick(now: number) {
     if (disposed) return;
     if (renderer.getPixelRatio() !== detectQuality().pixelRatio || canvas.width !== Math.floor(Math.max(1, canvas.clientWidth) * detectQuality().pixelRatio) || canvas.height !== Math.floor(Math.max(1, canvas.clientHeight) * detectQuality().pixelRatio)) resize();
@@ -382,8 +382,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     cameraTilt.apply(desired, desiredLook, state, focus, celebration.active() || struck, delta, Boolean(animation));
     if (!animation && state.camera !== "overview") avatar.sandbag.camera(desired, desiredLook, camera.aspect, state);
     if (!animation) avatar.marshal.camera(desired, desiredLook, camera.aspect, state);
-    if (!animation && state.camera !== "overview" && !cameraTilt.exploring()) remotes.camera(desired, desiredLook);
-    const blend = cameraTilt.exploring() || snap || lightning.cut() ? 1 : aimDrag.aiming() && !animation ? 0 : 1 - Math.exp(-delta * (animation ? 5 : 7));
+    if (!animation && state.camera !== "overview" && !cameraTilt.exploring()) remotes.camera(desired, desiredLook); nature.camera(desired, desiredLook);
+    const blend = (cameraTilt.exploring() && !nature.active()) || snap || lightning.cut() ? 1 : aimDrag.aiming() && !animation ? 0 : 1 - Math.exp(-delta * (animation ? 5 : 7));
     camera.position.lerp(desired, blend);
     look.lerp(desiredLook, blend);
     camera.lookAt(look);
@@ -391,13 +391,13 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     sky.mesh.position.copy(camera.position);
     diamond.rotation.y += delta * 1.5;
 
-    puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie, avatar.retrieve.cheering() || avatar.sandbag.active() || avatar.marshal.active());
+    puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie, avatar.retrieve.cheering() || avatar.sandbag.active() || avatar.marshal.active() || nature.active());
     angleHover.render();
     if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
     if (!animation) anchorPreview(state.aim);
     remotes.update(delta, time, camera);
     sceneTrees.update(delta, state.wind, camera, terrainHeight(hole, focus ?? state.lie));
-    canopyVisibility.update(camera, state, focus, cameraTilt.exploring());
+    canopyVisibility.update(camera, nature.active() ? { ...state, camera: "player" } : state, nature.clear() ?? focus, nature.active() ? !nature.clear() : cameraTilt.exploring());
     basketHitEffect.update(delta, camera, animation);
     basketModel.update(delta);
     weather.update(delta, time, camera, state.wind);
@@ -406,7 +406,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     lightning.tint();
     misfireEffect.update(delta, animation, celebration.active());
     const previewShown = previewLine.visible;
-    if (avatar.sandbag.active() || avatar.marshal.active() || scene.userData.bagPicking) previewLine.visible = false;
+    if (avatar.sandbag.active() || avatar.marshal.active() || nature.active() || scene.userData.bagPicking) previewLine.visible = false;
     renderer.render(scene, camera);
     previewLine.visible = previewShown;
     frameId = requestAnimationFrame(tick);
@@ -441,7 +441,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     },
     play(sim, _color, done) {
       misfireEffect.reset();
-      cameraTilt.exitExplore();
+      cameraTilt.exitExplore(); nature.close();
       if (state.settings) discModel.setDisc(state.settings);
       previewLine.visible = false;
       landing.visible = false;
@@ -459,7 +459,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       if (disposed) return;
       disposed = true;
       aimDrag.dispose();
-      angleHover.dispose();
+      angleHover.dispose(); nature.dispose();
       puttingCircles.dispose();
       celebration.dispose();
       lightning.dispose();

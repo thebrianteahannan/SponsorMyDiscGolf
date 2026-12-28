@@ -53,6 +53,34 @@ export function birdTailGeometry() {
   ]);
 }
 
+type Marks = { head?: string; cap?: string; mask?: string; cheek?: string; vent?: string; crest?: boolean; wing?: string; tip?: string; tail?: string; bill?: number };
+
+/** Markings that tell species apart, where they differ from the main body color. */
+const MARKS: Record<string, Marks> = {
+  cardinal: { crest: true, mask: "#1a1a1a" },
+  jay: { head: "#f4f1ea", cap: "#3d6ea8", crest: true },
+  stellers: { head: "#1b1e26", crest: true },
+  chickadee: { head: "#f4f1ea", cap: "#1a1a1a" },
+  robin: { head: "#2f2b29", tip: "#4a433e" },
+  eurobin: { mask: "#d9672e", tip: "#6b5d4a" },
+  goldfinch: { cap: "#1a1a1a", wing: "#1f1f1f", tip: "#1f1f1f", tail: "#1f1f1f" },
+  osprey: { head: "#f7f4ee", tip: "#1c1f24" },
+  hawk: { tail: "#b5532c" },
+  heron: { head: "#f1f2f0", cap: "#1f2430", bill: 0.12 },
+  ibis: { mask: "#e07a5a", tip: "#1a1a1a", bill: 0.12 },
+  anhinga: { bill: 0.12 },
+  goose: { head: "#17181a", cheek: "#f4f1ea", tail: "#17181a" },
+  gull: { wing: "#b9c3cc", tip: "#1c1f24" },
+  laughinggull: { head: "#23262b", wing: "#6d757d", tip: "#1c1f24" },
+  westgull: { wing: "#4f5760", tip: "#1c1f24" },
+  magpie: { wing: "#1d3a5a", tip: "#f4f6f8", tail: "#17303a" },
+  eumagpie: { wing: "#1d3a5a", tip: "#f4f6f8", tail: "#17303a" },
+  woodpecker: { head: "#d9c7a6", cap: "#c4232c", wing: "#3b3936" },
+  gswood: { cheek: "#f4f1ea", vent: "#c4232c" },
+  woodpigeon: { cheek: "#f4f1ea", tip: "#4a5058" },
+  wren: { cap: "#5f432b" },
+};
+
 export function makeBird(species: BirdSpecies, mat: Mat, shadows: boolean, ball: THREE.BufferGeometry, wingGeo: THREE.BufferGeometry, tailGeo: THREE.BufferGeometry) {
   const body = new THREE.Group();
   const extras: THREE.BufferGeometry[] = [];
@@ -72,23 +100,26 @@ export function makeBird(species: BirdSpecies, mat: Mat, shadows: boolean, ball:
   body.add(breast);
   add(species.belly, 0, -0.028, 0.01, 0.04, 0.032, 0.09);
   const neck = species.neck;
-  add(species.color, 0, 0.028 + neck * 0.1, -0.12 - neck * 0.1, 0.034, 0.034, 0.04 + neck * 0.1);
-  add(species.id === "chickadee" || species.id === "jay" ? "#f4f1ea" : species.color, 0, 0.05 + neck * 0.12, -0.18 - neck * 0.12, 0.038, 0.036, 0.04);
-  if (species.id === "chickadee" || species.id === "cardinal") add("#1a1a1a", 0, 0.078 + neck * 0.12, -0.18 - neck * 0.12, 0.03, 0.016, 0.03);
-  if (species.id === "osprey") add("#f7f4ee", 0, 0.055, -0.18, 0.036, 0.03, 0.04);
-  const beakGeo = new THREE.ConeGeometry(species.id === "hawk" || species.id === "osprey" ? 0.01 : 0.012, species.id === "heron" ? 0.12 : 0.065, 8);
+  const marks = MARKS[species.id] ?? {};
+  add(species.id === "goose" ? marks.head! : species.color, 0, 0.028 + neck * 0.1, -0.12 - neck * 0.1, 0.034, 0.034, 0.04 + neck * 0.1);
+  add(marks.head ?? species.color, 0, 0.05 + neck * 0.12, -0.18 - neck * 0.12, 0.038, 0.036, 0.04);
+  if (marks.cap) add(marks.cap, 0, 0.078 + neck * 0.12, -0.18 - neck * 0.12, 0.03, 0.016, 0.03);
+  if (marks.mask) add(marks.mask, 0, 0.043 + neck * 0.12, -0.202 - neck * 0.12, 0.03, 0.026, 0.026);
+  if (marks.cheek) for (const side of [-1, 1]) add(marks.cheek, side * 0.026, 0.038 + neck * 0.12, -0.172 - neck * 0.12, 0.016, 0.018, 0.02);
+  if (marks.vent) add(marks.vent, 0, -0.026, 0.1, 0.032, 0.026, 0.035);
+  const beakGeo = new THREE.ConeGeometry(species.id === "hawk" || species.id === "osprey" ? 0.01 : 0.012, marks.bill ?? 0.065, 8);
   extras.push(beakGeo);
   const beak = new THREE.Mesh(beakGeo, mat(species.accent));
   beak.rotation.x = -Math.PI / 2;
-  beak.position.set(0, 0.042 + neck * 0.12, -0.24 - neck * 0.14);
+  beak.position.set(0, 0.042 + neck * 0.12, -0.24 - neck * 0.14 - ((marks.bill ?? 0.065) - 0.065) / 2);
   beak.castShadow = shadows;
   body.add(beak);
   add("#f7f4ee", -0.026, 0.058 + neck * 0.12, -0.2 - neck * 0.12, 0.012, 0.012, 0.012);
   add("#f7f4ee", 0.026, 0.058 + neck * 0.12, -0.2 - neck * 0.12, 0.012, 0.012, 0.012);
   add("#111111", -0.028, 0.058 + neck * 0.12, -0.208 - neck * 0.12, 0.007, 0.007, 0.007);
   add("#111111", 0.028, 0.058 + neck * 0.12, -0.208 - neck * 0.12, 0.007, 0.007, 0.007);
-  if (species.id === "cardinal" || species.id === "jay" || species.id === "scrubjay") add(species.color, 0, 0.1, -0.16, 0.016, 0.05, 0.028);
-  const tail = new THREE.Mesh(tailGeo, mat(species.id === "magpie" ? "#f4f6f8" : species.color));
+  if (marks.crest) add(marks.cap ?? marks.head ?? species.color, 0, 0.1, -0.16, 0.016, 0.05, 0.028);
+  const tail = new THREE.Mesh(tailGeo, mat(marks.tail ?? species.color));
   tail.position.set(0, 0.005, 0.1);
   tail.rotation.x = 0.18;
   tail.castShadow = shadows;
@@ -96,10 +127,10 @@ export function makeBird(species: BirdSpecies, mat: Mat, shadows: boolean, ball:
   const wings = [-1, 1].map((side) => {
     const wing = new THREE.Group();
     wing.position.set(side * 0.04, 0.01, -0.01);
-    const inner = new THREE.Mesh(wingGeo, mat(species.id === "gull" ? "#d5dee6" : species.color));
+    const inner = new THREE.Mesh(wingGeo, mat(marks.wing ?? species.color));
     inner.scale.x = side;
     inner.castShadow = shadows;
-    const tip = new THREE.Mesh(wingGeo, mat(species.id === "gull" || species.id === "osprey" || species.id === "magpie" ? "#1c1f24" : species.belly));
+    const tip = new THREE.Mesh(wingGeo, mat(marks.tip ?? species.belly));
     tip.position.set(side * 0.2, -0.004, 0);
     tip.rotation.y = side * 0.28;
     tip.scale.set(side * 0.62, 1, 0.7);

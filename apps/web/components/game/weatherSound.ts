@@ -1,3 +1,5 @@
+import { soundOn } from "./gameAudio";
+
 const KEY = "smdg-game-weather-sound";
 
 export function weatherSoundOn() {
@@ -9,6 +11,9 @@ export function setWeatherSound(on: boolean) {
   window.dispatchEvent(new Event("smdg:weather-sound"));
 }
 
+/** Weather sounds follow the main sound button as well as their own. */
+const audible = () => soundOn() && weatherSoundOn();
+
 /** Rain ambience and thunder made from filtered noise. */
 export function createWeatherSound() {
   let ctx: AudioContext | null = null;
@@ -17,7 +22,7 @@ export function createWeatherSound() {
   let level = 0;
 
   function unlock() {
-    if (!level || !weatherSoundOn()) return;
+    if (!level || !audible()) return;
     if (!ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
@@ -42,13 +47,15 @@ export function createWeatherSound() {
   }
 
   function sync() {
-    if (ctx && rain) rain.gain.setTargetAtTime(weatherSoundOn() && !document.hidden ? level : 0, ctx.currentTime, 0.4);
+    if (ctx && rain) rain.gain.setTargetAtTime(audible() && !document.hidden ? level : 0, ctx.currentTime, 0.4);
   }
 
   window.addEventListener("pointerdown", unlock);
   window.addEventListener("keydown", unlock);
   window.addEventListener("smdg:weather-sound", unlock);
   window.addEventListener("smdg:weather-sound", sync);
+  window.addEventListener("smdg:game-sound", unlock);
+  window.addEventListener("smdg:game-sound", sync);
   document.addEventListener("visibilitychange", sync);
 
   return {
@@ -57,7 +64,7 @@ export function createWeatherSound() {
       sync();
     },
     thunder(delay: number) {
-      if (!ctx || !noise || ctx.state !== "running" || !weatherSoundOn() || document.hidden) return;
+      if (!ctx || !noise || ctx.state !== "running" || !audible() || document.hidden) return;
       const at = ctx.currentTime + delay;
       const source = ctx.createBufferSource();
       source.buffer = noise;
@@ -81,6 +88,8 @@ export function createWeatherSound() {
       window.removeEventListener("keydown", unlock);
       window.removeEventListener("smdg:weather-sound", unlock);
       window.removeEventListener("smdg:weather-sound", sync);
+      window.removeEventListener("smdg:game-sound", unlock);
+      window.removeEventListener("smdg:game-sound", sync);
       document.removeEventListener("visibilitychange", sync);
       void ctx?.close().catch(() => undefined);
       ctx = null;

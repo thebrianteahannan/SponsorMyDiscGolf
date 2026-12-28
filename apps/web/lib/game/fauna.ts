@@ -3,7 +3,7 @@ import { FEATURED_COURSES } from "./courses";
 
 export type Place = { lat: number; lon: number; location: string };
 export type BirdSpecies = {
-  id: string; name: string; call: string; color: string; belly: string; accent: string;
+  id: string; name: string; color: string; belly: string; accent: string;
   size: number; span: number; neck: number; flap: number; height: number;
 };
 export type GroundSpecies = {
@@ -12,33 +12,41 @@ export type GroundSpecies = {
 };
 export type Fauna = { region: string; birds: BirdSpecies[]; ground: GroundSpecies[] };
 
-const bird = (id: string, name: string, call: string, color: string, belly: string, accent: string, size: number, span: number, neck: number, flap: number, height: number): BirdSpecies =>
-  ({ id, name, call, color, belly, accent, size, span, neck, flap, height });
+const bird = (id: string, name: string, color: string, belly: string, accent: string, size: number, span: number, neck: number, flap: number, height: number): BirdSpecies =>
+  ({ id, name, color, belly, accent, size, span, neck, flap, height });
 const ground = (id: string, name: string, fur: string, belly: string, size: number, ears: number, tail: GroundSpecies["tail"], gait: GroundSpecies["gait"], climb: boolean): GroundSpecies =>
   ({ id, name, fur, belly, size, ears, tail, gait, climb });
 
 const BIRDS = {
-  cardinal: bird("cardinal", "cardinal", "cardinal", "#c4232c", "#8e1c24", "#1a1a1a", 1, 1, 0.2, 11, 4.2),
-  jay: bird("jay", "blue jay", "jay", "#3d6ea8", "#d9e4f2", "#1c1c1c", 1.05, 1.08, 0.22, 10, 5),
-  robin: bird("robin", "robin", "robin", "#5c534c", "#c4522a", "#e7c15a", 1, 1, 0.18, 11, 3.6),
-  crow: bird("crow", "crow", "crow", "#1c1f24", "#14171b", "#0d0d0d", 1.35, 1.28, 0.16, 7, 8),
-  chickadee: bird("chickadee", "chickadee", "chickadee", "#6d7380", "#f2efe6", "#1a1a1a", 0.72, 0.85, 0.16, 14, 3.2),
-  mockingbird: bird("mockingbird", "mockingbird", "mockingbird", "#8d8a84", "#ece7dc", "#f4f1ea", 1, 1.05, 0.2, 10, 4.4),
-  gull: bird("gull", "gull", "gull", "#e7edf2", "#f7fafc", "#f0c14a", 1.25, 1.5, 0.18, 6, 9),
-  heron: bird("heron", "heron", "heron", "#8ea0b5", "#d5dde6", "#e0b14a", 1.7, 1.75, 0.85, 4.5, 6),
-  osprey: bird("osprey", "osprey", "osprey", "#4a4038", "#f3efe6", "#2a241c", 1.55, 1.85, 0.2, 5, 12),
-  hawk: bird("hawk", "hawk", "hawk", "#6b4a32", "#d8c3a4", "#3a2a1c", 1.45, 1.75, 0.18, 5.5, 13),
-  magpie: bird("magpie", "magpie", "magpie", "#1d2430", "#f4f6f8", "#1a1a1a", 1.15, 1.12, 0.2, 9, 5.5),
-  raven: bird("raven", "raven", "raven", "#16181d", "#101217", "#0a0a0a", 1.4, 1.38, 0.16, 6.5, 10),
-  blackbird: bird("blackbird", "blackbird", "blackbird", "#1a1c20", "#1a1c20", "#e0a325", 1, 1, 0.18, 11, 4),
-  scrubjay: bird("scrubjay", "scrub jay", "scrubjay", "#4d78b0", "#c5d0dc", "#243044", 1, 1.02, 0.2, 10, 4.6),
-  dove: bird("dove", "dove", "dove", "#b7a898", "#d9cfc3", "#8a7d70", 1, 1.05, 0.16, 9, 4),
-  woodpecker: bird("woodpecker", "woodpecker", "woodpecker", "#2c241c", "#f0e6d4", "#c4232c", 1.05, 1.05, 0.18, 12, 5.2),
-  goldfinch: bird("goldfinch", "goldfinch", "goldfinch", "#e0b325", "#f4e7a8", "#1a1a1a", 0.7, 0.82, 0.14, 15, 3.4),
-  goose: bird("goose", "goose", "goose", "#6d6258", "#d9d0c4", "#1a1a1a", 1.8, 1.7, 0.45, 5, 11),
-  ibis: bird("ibis", "ibis", "ibis", "#f4f1ea", "#f7f4ee", "#e07a3a", 1.45, 1.55, 0.55, 6, 7),
-  anhinga: bird("anhinga", "anhinga", "anhinga", "#1c1f24", "#d8d2c6", "#c9a24a", 1.5, 1.6, 0.7, 5.5, 8),
-  wren: bird("wren", "cactus wren", "wren", "#8a6a48", "#e6d3b4", "#3a2a1c", 0.68, 0.8, 0.14, 15, 2.8),
+  cardinal: bird("cardinal", "cardinal", "#c4232c", "#8e1c24", "#e8622a", 1, 1, 0.2, 11, 4.2),
+  jay: bird("jay", "blue jay", "#3d6ea8", "#d9e4f2", "#1c1c1c", 1.05, 1.08, 0.22, 10, 5),
+  robin: bird("robin", "robin", "#5c534c", "#c4522a", "#e7c15a", 1, 1, 0.18, 11, 3.6),
+  crow: bird("crow", "crow", "#1c1f24", "#14171b", "#0d0d0d", 1.35, 1.28, 0.16, 7, 8),
+  chickadee: bird("chickadee", "chickadee", "#6d7380", "#f2efe6", "#1a1a1a", 0.72, 0.85, 0.16, 14, 3.2),
+  mockingbird: bird("mockingbird", "mockingbird", "#8d8a84", "#ece7dc", "#f4f1ea", 1, 1.05, 0.2, 10, 4.4),
+  gull: bird("gull", "gull", "#e7edf2", "#f7fafc", "#f0c14a", 1.25, 1.5, 0.18, 6, 9),
+  heron: bird("heron", "heron", "#8ea0b5", "#d5dde6", "#e0b14a", 1.7, 1.75, 0.85, 4.5, 6),
+  osprey: bird("osprey", "osprey", "#4a4038", "#f3efe6", "#2a241c", 1.55, 1.85, 0.2, 5, 12),
+  hawk: bird("hawk", "hawk", "#6b4a32", "#d8c3a4", "#3a2a1c", 1.45, 1.75, 0.18, 5.5, 13),
+  magpie: bird("magpie", "magpie", "#1d2430", "#f4f6f8", "#1a1a1a", 1.15, 1.12, 0.2, 9, 5.5),
+  raven: bird("raven", "raven", "#16181d", "#101217", "#0a0a0a", 1.4, 1.38, 0.16, 6.5, 10),
+  blackbird: bird("blackbird", "blackbird", "#1a1c20", "#1a1c20", "#e0a325", 1, 1, 0.18, 11, 4),
+  scrubjay: bird("scrubjay", "scrub jay", "#4d78b0", "#c5d0dc", "#243044", 1, 1.02, 0.2, 10, 4.6),
+  dove: bird("dove", "dove", "#b7a898", "#d9cfc3", "#8a7d70", 1, 1.05, 0.16, 9, 4),
+  woodpecker: bird("woodpecker", "woodpecker", "#2c241c", "#f0e6d4", "#2a2622", 1.05, 1.05, 0.18, 12, 5.2),
+  goldfinch: bird("goldfinch", "goldfinch", "#e0b325", "#f4e7a8", "#1a1a1a", 0.7, 0.82, 0.14, 15, 3.4),
+  goose: bird("goose", "goose", "#6d6258", "#d9d0c4", "#1a1a1a", 1.8, 1.7, 0.45, 5, 11),
+  ibis: bird("ibis", "ibis", "#f4f1ea", "#f7f4ee", "#e07a3a", 1.45, 1.55, 0.55, 6, 7),
+  anhinga: bird("anhinga", "anhinga", "#1c1f24", "#d8d2c6", "#c9a24a", 1.5, 1.6, 0.7, 5.5, 8),
+  laughinggull: bird("laughinggull", "laughing gull", "#eef2f5", "#f7fafc", "#8e2a26", 1.1, 1.35, 0.18, 7, 8),
+  westgull: bird("westgull", "western gull", "#eef2f5", "#f7fafc", "#f0c14a", 1.35, 1.55, 0.18, 5.5, 9),
+  stellers: bird("stellers", "Steller's jay", "#2c5690", "#3f74b5", "#15171c", 1.08, 1.08, 0.22, 10, 5),
+  eurobin: bird("eurobin", "robin", "#7d6f57", "#d9672e", "#2a241c", 0.72, 0.85, 0.14, 13, 3.2),
+  carrion: bird("carrion", "carrion crow", "#1a1c20", "#14161a", "#0d0d0d", 1.35, 1.28, 0.16, 7, 8),
+  eumagpie: bird("eumagpie", "magpie", "#1d2430", "#f4f6f8", "#1a1a1a", 1.12, 1.1, 0.2, 9, 5.5),
+  woodpigeon: bird("woodpigeon", "wood pigeon", "#8a94a3", "#b89aa2", "#e08a3a", 1.25, 1.25, 0.18, 8, 6),
+  gswood: bird("gswood", "great spotted woodpecker", "#1c1c1e", "#f0eadf", "#2a2a2a", 0.95, 1, 0.16, 12, 5),
+  wren: bird("wren", "cactus wren", "#8a6a48", "#e6d3b4", "#3a2a1c", 0.68, 0.8, 0.14, 15, 2.8),
 };
 
 const GROUND = {
@@ -51,15 +59,15 @@ const GROUND = {
 };
 
 const REGIONS: Record<string, Fauna> = {
-  florida: { region: "florida", birds: [BIRDS.mockingbird, BIRDS.cardinal, BIRDS.gull, BIRDS.heron, BIRDS.osprey, BIRDS.ibis, BIRDS.anhinga, BIRDS.crow], ground: [GROUND.graySquirrel, GROUND.armadillo, GROUND.rabbit] },
+  florida: { region: "florida", birds: [BIRDS.mockingbird, BIRDS.cardinal, BIRDS.laughinggull, BIRDS.heron, BIRDS.osprey, BIRDS.ibis, BIRDS.anhinga, BIRDS.crow], ground: [GROUND.graySquirrel, GROUND.armadillo, GROUND.rabbit] },
   southeast: { region: "southeast", birds: [BIRDS.cardinal, BIRDS.jay, BIRDS.mockingbird, BIRDS.robin, BIRDS.crow, BIRDS.dove, BIRDS.woodpecker, BIRDS.hawk], ground: [GROUND.graySquirrel, GROUND.deer, GROUND.rabbit] },
   northeast: { region: "northeast", birds: [BIRDS.jay, BIRDS.chickadee, BIRDS.robin, BIRDS.crow, BIRDS.hawk, BIRDS.cardinal, BIRDS.woodpecker, BIRDS.goldfinch], ground: [GROUND.graySquirrel, GROUND.chipmunk, GROUND.deer] },
   midwest: { region: "midwest", birds: [BIRDS.robin, BIRDS.jay, BIRDS.crow, BIRDS.cardinal, BIRDS.hawk, BIRDS.goldfinch, BIRDS.dove, BIRDS.goose], ground: [GROUND.squirrel, GROUND.rabbit, GROUND.deer] },
-  west: { region: "west", birds: [BIRDS.magpie, BIRDS.raven, BIRDS.hawk, BIRDS.robin, BIRDS.jay, BIRDS.crow, BIRDS.dove], ground: [GROUND.chipmunk, GROUND.deer, GROUND.squirrel] },
-  pacific: { region: "pacific", birds: [BIRDS.scrubjay, BIRDS.gull, BIRDS.crow, BIRDS.hawk, BIRDS.robin, BIRDS.raven, BIRDS.osprey], ground: [GROUND.graySquirrel, GROUND.rabbit, GROUND.deer] },
+  west: { region: "west", birds: [BIRDS.magpie, BIRDS.raven, BIRDS.hawk, BIRDS.robin, BIRDS.stellers, BIRDS.crow, BIRDS.dove], ground: [GROUND.chipmunk, GROUND.deer, GROUND.squirrel] },
+  pacific: { region: "pacific", birds: [BIRDS.scrubjay, BIRDS.westgull, BIRDS.crow, BIRDS.hawk, BIRDS.robin, BIRDS.raven, BIRDS.osprey], ground: [GROUND.graySquirrel, GROUND.rabbit, GROUND.deer] },
   desert: { region: "desert", birds: [BIRDS.dove, BIRDS.raven, BIRDS.hawk, BIRDS.crow, BIRDS.wren], ground: [GROUND.rabbit, GROUND.squirrel, GROUND.chipmunk] },
-  europe: { region: "europe", birds: [BIRDS.blackbird, BIRDS.magpie, BIRDS.crow, BIRDS.gull, BIRDS.robin, BIRDS.dove, BIRDS.woodpecker], ground: [GROUND.squirrel, GROUND.rabbit, GROUND.deer] },
-  tropics: { region: "tropics", birds: [BIRDS.gull, BIRDS.heron, BIRDS.mockingbird, BIRDS.ibis, BIRDS.crow, BIRDS.dove], ground: [GROUND.squirrel, GROUND.rabbit] },
+  europe: { region: "europe", birds: [BIRDS.blackbird, BIRDS.eumagpie, BIRDS.carrion, BIRDS.gull, BIRDS.eurobin, BIRDS.woodpigeon, BIRDS.gswood], ground: [GROUND.squirrel, GROUND.rabbit, GROUND.deer] },
+  tropics: { region: "tropics", birds: [BIRDS.laughinggull, BIRDS.heron, BIRDS.mockingbird, BIRDS.ibis, BIRDS.osprey, BIRDS.dove], ground: [GROUND.squirrel, GROUND.rabbit] },
   woods: { region: "woods", birds: [BIRDS.robin, BIRDS.jay, BIRDS.cardinal, BIRDS.chickadee, BIRDS.crow, BIRDS.woodpecker, BIRDS.goldfinch, BIRDS.dove], ground: [GROUND.squirrel, GROUND.chipmunk, GROUND.rabbit] },
 };
 
@@ -109,7 +117,7 @@ export function faunaFor(holeId: string, place: Place | null) {
   const pool = faunaPool(holeId, place);
   return {
     region: pool.region,
-    birds: shuffled(pool.birds, holeId).slice(0, Math.min(6, pool.birds.length)),
+    birds: shuffled(pool.birds, holeId),
     ground: shuffled(pool.ground, `${holeId}-ground`).slice(0, Math.min(3, pool.ground.length)),
   };
 }

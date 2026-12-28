@@ -109,6 +109,16 @@ export default function GamePopups({
                     >
                       {root.current?.querySelector('[data-game="scene"]')?.hasAttribute("data-show-signs") ? "Hide tee signs and disc bag" : "Show tee signs and disc bag"}
                     </button>
+                    <button
+                      type="button"
+                      className="cursor-pointer rounded-lg border border-line px-3 py-2 text-left text-sm font-semibold text-ink hover:border-neon"
+                      onClick={() => {
+                        root.current?.querySelector('[data-game="scene"]')?.dispatchEvent(new CustomEvent("smdg:nature-guide"));
+                        setOpen(null);
+                      }}
+                    >
+                      Nature guide: birds and trees
+                    </button>
                     <ShotClockToggle />
                     <GlowToggle />
                     {fullscreen ? ads : null}

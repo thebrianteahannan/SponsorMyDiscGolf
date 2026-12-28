@@ -359,6 +359,7 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
 
   return {
     active: () => active !== null,
+    over: (e: PointerEvent) => pick(e) !== null,
     render() {
       if (!active) return;
       if (!visible(activeHolder)) {

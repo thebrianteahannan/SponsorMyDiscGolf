@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { faunaFor, featuredPlace, loadCoursePlace, type BirdSpecies, type GroundSpecies } from "@/lib/game/fauna";
+import { faunaFor, featuredPlace, loadCoursePlace, regionOf, type BirdSpecies, type GroundSpecies } from "@/lib/game/fauna";
 import { hashString, inWater, pointAlong, randomGenerator, type Hole, type Point, type Tree } from "@/lib/game/holes";
 import { terrainHeight } from "@/lib/game/terrain";
 import { treeShape } from "@/lib/game/treeCollision";
@@ -11,6 +11,8 @@ const ease = (from: number, to: number, delta: number) => from + (to - from) * M
 export type Animal = {
   kind: "bird" | "squirrel"; index: number; body: THREE.Group; wings?: THREE.Object3D[]; tail?: THREE.Group;
   color: string; size: number; lift: number; species: string;
+  /** Bird species id and the point it circles. */
+  id?: string; home?: Point; span?: number;
 };
 
 export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean) {
@@ -57,7 +59,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
         radius: 9 + rand() * 12, height: species.height + rand() * 1.6,
         speed: (0.12 + rand() * 0.1) * (i % 2 ? 1 : -1), phase: rand() * 6, flap: rand() * 6, bank: 0,
       });
-      animals.push({ kind: "bird", index: i, body: made.body, wings: made.wings, color: species.color, size: 1.9 * species.size, lift: 0, species: species.name });
+      animals.push({ kind: "bird", index: i, body: made.body, wings: made.wings, color: species.color, size: 1.9 * species.size, lift: 0, species: species.name, id: species.id, home: along, span: 2.4 * species.size * species.span });
     });
     fauna.ground.forEach((species, i) => {
       if (!candidates.length) return;
@@ -94,6 +96,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
   return {
     animals,
     visible: () => group.visible,
+    region: () => regionOf(place, hole.id),
     predict(a: Animal, ahead: number) {
       if (a.kind === "bird") return birdAt(birds[a.index], ahead);
       const q = walkers[a.index];

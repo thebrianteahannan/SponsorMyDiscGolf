@@ -1,6 +1,7 @@
 import { faunaPool, featuredPlace, loadCoursePlace, type Fauna } from "@/lib/game/fauna";
 import type { Hole } from "@/lib/game/holes";
-import { playBirdCall, playGroundCall } from "./birdCalls";
+import { BIRD_CLIPS } from "@/lib/game/birdClips";
+import { loadBirdClip, playGroundCall } from "./birdCalls";
 
 const KEY = "smdg-game-sound";
 
@@ -19,9 +20,14 @@ export function createGameAudio(canvas: HTMLCanvasElement, hole?: Hole) {
   let out: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let breeze: GainNode | null = null;
+  let breezeTone: BiquadFilterNode | null = null;
+  let nextGust = 0;
   let nextBird = 3;
   let nextSquirrel = 10;
   let quiet = false;
+  let hushed = false;
+  let soloTurn = 0;
+  const singing = new Set<AudioBufferSourceNode>();
   const recent: string[] = [];
   let fauna: Fauna = faunaPool(hole?.id ?? "starter-1", hole ? featuredPlace(hole.id) : null);
   if (hole) void loadCoursePlace(hole.id).then((place) => { fauna = faunaPool(hole.id, place); });
@@ -43,12 +49,17 @@ export function createGameAudio(canvas: HTMLCanvasElement, hole?: Hole) {
       const source = ctx.createBufferSource();
       source.buffer = noise;
       source.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 380;
+      // Cut the low rumble, which sounds like traffic, and leave an airy band that gusts sweep.
+      const rumble = ctx.createBiquadFilter();
+      rumble.type = "highpass";
+      rumble.frequency.value = 260;
+      breezeTone = ctx.createBiquadFilter();
+      breezeTone.type = "bandpass";
+      breezeTone.frequency.value = 450;
+      breezeTone.Q.value = 0.9;
       breeze = ctx.createGain();
-      breeze.gain.value = 0.05;
-      source.connect(filter).connect(breeze).connect(out);
+      breeze.gain.value = 0;
+      source.connect(rumble).connect(breezeTone).connect(breeze).connect(out);
       source.start();
     }
     void ctx.resume().catch(() => undefined);
@@ -95,38 +106,40 @@ export function createGameAudio(canvas: HTMLCanvasElement, hole?: Hole) {
     source.stop(at + length + 0.02);
   }
 
-  function rasp(at: number, length: number, volume: number, freq: number, pan: number) {
-    const c = ctx!;
-    const source = c.createBufferSource();
-    source.buffer = noise;
-    const filter = c.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(freq, at);
-    filter.Q.value = 1.4;
-    const gain = c.createGain();
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.02, length / 3));
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    const panner = c.createStereoPanner();
-    panner.pan.value = pan;
-    source.connect(filter).connect(gain).connect(panner).connect(out!);
-    source.start(at, Math.random() * 2);
-    source.stop(at + length + 0.02);
+  /** Plays a species' field recording and returns its length. `solo` silences every other bird first. */
+  function sing(id: string, pan: number, volume: number, solo = false) {
+    const clip = BIRD_CLIPS[id];
+    if (!ctx || !clip) return 0;
+    if (solo) {
+      soloTurn += 1;
+      singing.forEach((s) => s.stop());
+      singing.clear();
+    }
+    const c = ctx, turn = soloTurn;
+    void loadBirdClip(c, id).then((buffer) => {
+      if (!buffer || c !== ctx || turn !== soloTurn || !audible()) return;
+      const source = c.createBufferSource();
+      source.buffer = buffer;
+      const gain = c.createGain();
+      gain.gain.value = volume;
+      const panner = c.createStereoPanner();
+      panner.pan.value = pan;
+      source.connect(gain).connect(panner).connect(out!);
+      singing.add(source);
+      source.onended = () => singing.delete(source);
+      source.start();
+    });
+    return clip.seconds;
   }
 
   function bird() {
-    const choices = fauna.birds.filter((b) => !recent.includes(b.call));
+    const choices = fauna.birds.filter((b) => !recent.includes(b.id));
     const pool = choices.length ? choices : fauna.birds;
     const pick = pool[Math.floor(Math.random() * pool.length)] ?? fauna.birds[0];
-    recent.push(pick.call);
+    recent.push(pick.id);
     if (recent.length > 3) recent.shift();
-    const pan = Math.random() * 1.6 - 0.8;
-    const span = playBirdCall(tone, rasp, pick.call, pan, ctx!.currentTime);
-    if (Math.random() < 0.35) {
-      const other = fauna.birds.find((b) => b.call !== pick.call && !recent.includes(b.call)) ?? fauna.birds.find((b) => b.call !== pick.call);
-      if (other) playBirdCall(tone, rasp, other.call, -pan, ctx!.currentTime + 0.4 + Math.random());
-    }
-    return span;
+    // Some birds are close and some are far away.
+    return sing(pick.id, Math.random() * 1.6 - 0.8, 0.06 + Math.random() ** 2 * 0.2);
   }
 
   function squirrel() {
@@ -148,13 +161,20 @@ export function createGameAudio(canvas: HTMLCanvasElement, hole?: Hole) {
       if (now !== shown) { shown = now; sync(); }
       quiet = stormy;
       if (!ready()) return;
-      breeze!.gain.setTargetAtTime(0.03 + Math.min(0.08, wind * 0.015), ctx!.currentTime, 0.5);
-      nextBird -= delta;
+      nextGust -= delta;
+      if (nextGust <= 0) {
+        nextGust = 1.5 + Math.random() * 3.5;
+        const gust = Math.random() ** 1.5;
+        const strength = Math.min(0.03, 0.003 + wind * 0.004);
+        breeze!.gain.setTargetAtTime(strength * (0.15 + 0.85 * gust), ctx!.currentTime, 0.9);
+        breezeTone!.frequency.setTargetAtTime(400 + gust * 450, ctx!.currentTime, 1.1);
+      }
+      if (!hushed) nextBird -= delta;
       nextSquirrel -= delta;
       if (night) {
         if (nextBird <= 0) {
           nextBird = 6 + Math.random() * 8;
-          if (!quiet) playBirdCall(tone, rasp, Math.random() < 0.7 ? "owl" : "dove", Math.random() * 1.6 - 0.8, ctx!.currentTime);
+          if (!quiet) nextBird += sing(fauna.region === "europe" ? "tawny" : "owl", Math.random() * 1.6 - 0.8, 0.08 + Math.random() * 0.1);
         }
         return;
       }
@@ -167,6 +187,13 @@ export function createGameAudio(canvas: HTMLCanvasElement, hole?: Hole) {
         nextSquirrel = 18 + Math.random() * 22;
         if (!quiet) squirrel();
       }
+    },
+    /** Plays one bird on its own for the nature guide. */
+    learn(id: string) { sing(id, 0, 0.9, true); },
+    /** Holds back the background birds while someone is listening to one. */
+    hush(on: boolean) {
+      hushed = on;
+      if (!on) { soloTurn += 1; singing.forEach((s) => s.stop()); singing.clear(); nextBird = Math.max(nextBird, 2); }
     },
     whoosh() {
       if (ready()) burst(ctx!.currentTime, 0.45, 0.18, "bandpass", 500, 2200);

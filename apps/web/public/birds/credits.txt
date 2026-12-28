@@ -1,0 +1,160 @@
+Bird recordings in Sponsor My Disc Golf
+
+Each clip was trimmed, filtered, and leveled from the source below. The ibis clip joins three calls from one recording.
+Clips from CC BY-SA sources are shared under the same license as their source.
+
+anhinga.mp3
+  Recorded by: National Park Service
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Anhinga_Everglades_National_Park.ogg
+
+blackbird.mp3
+  Recorded by: Diana Tudor
+  License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Common_Blackbird_song_(Turdus_merula).ogg
+
+cardinal.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Cardinalis_cardinalis_cardinalis_-_Northern_Cardinal_-_XC71726.ogg
+
+carrion.mp3
+  Recorded by: Marie-Lan Taÿ Pamart
+  License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Corvus_corone_-_Carrion_Crow_XC482407.mp3
+
+chickadee.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Poecile_atricapillus_-_Black-capped_Chickadee_XC77884.mp3
+
+crow.mp3
+  Recorded by: G McGrane
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:American_Crow.ogg
+
+dove.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Zenaida_macroura_-_Mourning_Dove_XC128006.ogg
+
+eumagpie.mp3
+  Recorded by: Spyros Papanastasiou
+  License: CC0 https://creativecommons.org/publicdomain/zero/1.0/
+  Source: https://commons.wikimedia.org/wiki/File:Pica_pica-2015-6-12-part14.flac
+
+eurobin.mp3
+  Recorded by: Alejandro G.
+  License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Erithacus_rubecula_-_European_Robin_XC500055.mp3
+
+goldfinch.mp3
+  Recorded by: G McGrane
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:American_Goldfinch.ogg
+
+goose.mp3
+  Recorded by: Unknown author
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Branta_canadensis.ogg
+
+gswood.mp3
+  Recorded by: T.Voekler
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Great_Spotted_Woodpecker_drum.ogg
+
+gull.mp3
+  Recorded by: Sonothèque ADVL
+  License: CC0 https://creativecommons.org/publicdomain/zero/1.0/
+  Source: https://commons.wikimedia.org/wiki/File:XC707075_-_European_Herring_Gull_-_Larus_argentatus.mp3
+
+hawk.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Buteo_jamaicensis_-_Red-tailed_Hawk_XC71575.mp3
+
+heron.mp3
+  Recorded by: Unknown author
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Great_Blue_Heron.ogg
+
+ibis.mp3
+  Recorded by: Jeffrey Harris
+  License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+  Source: https://www.inaturalist.org/observations/287616973
+
+jay.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Cyanocitta_cristata_-_Blue_Jay_XC109601.mp3
+
+laughinggull.mp3
+  Recorded by: Lyndsey
+  License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+  Source: https://www.inaturalist.org/observations/102377487
+
+magpie.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Pica_hudsonia_-_Black-billed_Magpie_XC254489.mp3
+
+mockingbird.mp3
+  Recorded by: David Illig
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Mimus_polyglottos_Northern_Mockingbird.ogg
+
+osprey.mp3
+  Recorded by: Unknown author
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Pandion_haliaetus.ogg
+
+owl.mp3
+  Recorded by: Michael & Katie LaTour
+  License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:Bubo_virginianus_-_Great_Horned_Owl_XC450919.mp3
+
+raven.mp3
+  Recorded by: NPS/David Restivo
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Common_Raven_-_001.mp3
+
+robin.mp3
+  Recorded by: Ryan Hodnett
+  License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://commons.wikimedia.org/wiki/File:American_Robin_(Turdus_migratorius)_-_Guelph-Eramosa,_Ontario_2020-05-20.mp3
+
+scrubjay.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Aphelocoma_californica_-_California_Scrub_Jay_XC110976.mp3
+
+stellers.mp3
+  Recorded by: National Park Service
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Steller%27s_Jay_-_National_Park_Service.ogg
+
+tawny.mp3
+  Recorded by: Thibaud Aronson
+  License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+  Source: https://www.inaturalist.org/observations/36537256
+
+westgull.mp3
+  Recorded by: National Park Service
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Western_Gull_Golden_Gate_National_Recreation_Area.ogg
+
+woodpecker.mp3
+  Recorded by: Jonathon Jongsma
+  License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+  Source: https://commons.wikimedia.org/wiki/File:Melanerpes_carolinus_-_Red-bellied_Woodpecker_XC71728.mp3
+
+woodpigeon.mp3
+  Recorded by: Sleepytomcat (Jens Kraglund)
+  License: Public domain
+  Source: https://commons.wikimedia.org/wiki/File:Ringeltaube_(ruft).ogg
+
+wren.mp3
+  Recorded by: Clifton Ladd, C.W.B.
+  License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+  Source: https://www.inaturalist.org/observations/366787128
+

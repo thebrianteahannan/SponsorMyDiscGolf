@@ -37,6 +37,7 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
 
   return {
     wildlife,
+    audio,
     update(delta: number, time: number, wind: Wind, animation: { sim: Simulation; elapsed: number } | null) {
       const kind = weatherFor(hole.id)?.kind;
       const stormy = kind === "rain" || kind === "storm" || kind === "snow";

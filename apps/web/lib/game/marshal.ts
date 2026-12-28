@@ -9,6 +9,8 @@ export type MarshalHud = {
   you: number;
   foe: number;
   cleared: boolean;
+  /** The player is on the right of the screen, so forward is left. */
+  flip?: boolean;
 };
 
 export const MARSHAL_CHOICES: { id: MarshalChoice; label: string }[] = [

@@ -11,8 +11,11 @@ const LENGTH: Record<Move, number> = { idle: 0, jab: 0.32, kick: 0.5, block: 0.2
 const HIT_AT: Record<Move, number> = { idle: 9, jab: 0.12, kick: 0.22, block: 9, crouchPunch: 0.13, crouchKick: 0.2, jumpKick: 0.18 };
 const DAMAGE: Record<Move, number> = { idle: 0, jab: 11, kick: 15, block: 0, crouchPunch: 9, crouchKick: 13, jumpKick: 18 };
 const FOE_DAMAGE: Record<Move, number> = { idle: 0, jab: 5, kick: 7, block: 0, crouchPunch: 4, crouchKick: 6, jumpKick: 8 };
-const REACH: Record<Move, number> = { idle: 0, jab: 1.22, kick: 1.52, block: 0, crouchPunch: 1.12, crouchKick: 1.38, jumpKick: 1.72 };
-const START = 1.28;
+/** Meters between the two bodies at which each move visibly connects. */
+const REACH: Record<Move, number> = { idle: 0, jab: 0.96, kick: 1.15, block: 0, crouchPunch: 0.94, crouchKick: 1.1, jumpKick: 1.2 };
+/** Meters between the fighters as they square up. */
+export const START = 1.7;
+const CLOSEST = 0.75;
 
 export type Fight = {
   you: Fighter;
@@ -66,11 +69,9 @@ function stepMove(f: Fighter, dt: number) {
 }
 
 function separate(fight: Fight) {
-  const gap = fightGap(fight);
-  if (gap >= 0.72) return;
-  const push = (0.72 - gap) / 2;
-  fight.you.x -= push;
-  fight.foe.x += push;
+  if (fightGap(fight) >= CLOSEST) return;
+  if (fight.foe.move === "jumpKick") fight.foe.x = fight.you.x + CLOSEST;
+  else fight.you.x = fight.foe.x - CLOSEST;
 }
 
 function drive(f: Fighter, dt: number, toward: 1 | -1) {
@@ -114,16 +115,16 @@ function think(fight: Fight) {
   foe.hold.down = false;
   foe.hold.block = false;
   if (foe.stun > 0 || foe.move !== "idle") return;
-  if (gap > 1.35) foe.hold.forward = true;
-  else if (gap < 0.9) foe.hold.back = true;
+  if (gap > 0.9) foe.hold.forward = true;
   if (fight.clock < fight.nextAi) return;
   fight.nextAi = fight.clock + 1.55 + Math.random() * 0.55;
   const threat = fight.you.move !== "idle" && HIT_AT[fight.you.move] < 8 && gap < 1.7;
   if (threat && Math.random() < 0.28) { foe.hold.block = true; return; }
   const roll = Math.random();
-  if (gap > 1.9 && roll < 0.22) { foe.vy = 5.4; foe.y = 0.02; start(foe, "jumpKick"); return; }
+  if (gap > 1.5 && roll < 0.22) { foe.vy = 5.4; foe.y = 0.02; start(foe, "jumpKick"); return; }
+  if (gap > REACH.kick) return;
   if (roll < 0.16) { foe.hold.down = true; start(foe, "crouchKick"); return; }
-  if (gap < 1.55) start(foe, roll < 0.62 ? "jab" : "kick");
+  start(foe, gap < REACH.jab && roll < 0.62 ? "jab" : "kick");
 }
 
 export function fightTick(fight: Fight, dt: number) {
@@ -141,7 +142,7 @@ export function fightTick(fight: Fight, dt: number) {
   if (dealt > 0) { fight.hits += 1; fight.note = dealt >= 15 ? "Kick lands!" : "Punch lands!"; }
   else if (taken > 0) { fight.hits += 1; fight.note = "The marshal lands one!"; }
   else if (dealt === 0 && fight.you.hit && fight.foe.guard) fight.note = "Blocked!";
-  else if (dealt < 0 && fight.you.hit) fight.note = fightGap(fight) > 1.2 ? "Too far!" : "Missed!";
+  else if (dealt < 0 && fight.you.hit) fight.note = gap > REACH[fight.you.move] ? "Too far!" : "Missed!";
   if (fight.foe.hp <= 0) { fight.over = "win"; fight.note = "The marshal drops. You win!"; }
   else if (fight.you.hp <= 0) { fight.over = "lose"; fight.note = "The marshal wins the fight."; }
   else if (fight.clock > 40) {

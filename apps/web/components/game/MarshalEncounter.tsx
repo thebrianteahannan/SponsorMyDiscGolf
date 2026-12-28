@@ -38,11 +38,16 @@ function HoldButton({ label, hold }: { label: string; hold: string }) {
 
 export default function MarshalEncounter({ hud, onSkip }: { hud: MarshalHud; onSkip: () => void }) {
   const fighting = hud.phase === "fight";
+  const flip = Boolean(hud.flip);
   useEffect(() => {
     if (!fighting) return;
     const held = new Set<string>();
+    const moveOf = (code: string) => {
+      const move = KEYS[code];
+      return flip && move === "back" ? "forward" : flip && move === "forward" ? "back" : move;
+    };
     const down = (e: KeyboardEvent) => {
-      const move = KEYS[e.code];
+      const move = moveOf(e.code);
       if (!move) return;
       e.preventDefault();
       if (move === "back" || move === "forward" || move === "down" || move === "block") {
@@ -52,7 +57,7 @@ export default function MarshalEncounter({ hud, onSkip }: { hud: MarshalHud; onS
       if (!e.repeat) act(move);
     };
     const up = (e: KeyboardEvent) => {
-      const move = KEYS[e.code];
+      const move = moveOf(e.code);
       if (!move || !held.has(move)) return;
       held.delete(move);
       act(`${move}-up`);
@@ -64,7 +69,7 @@ export default function MarshalEncounter({ hud, onSkip }: { hud: MarshalHud; onS
       window.removeEventListener("keyup", up, true);
       for (const move of held) act(`${move}-up`);
     };
-  }, [fighting]);
+  }, [fighting, flip]);
 
   return (
     <>
@@ -96,8 +101,8 @@ export default function MarshalEncounter({ hud, onSkip }: { hud: MarshalHud; onS
       {fighting ? (
         <div className="mt-2 grid gap-2">
           <div className="grid grid-cols-4 gap-2">
-            <HoldButton label="Back" hold="back" />
-            <HoldButton label="Forward" hold="forward" />
+            {flip ? <HoldButton label="Forward" hold="forward" /> : <HoldButton label="Back" hold="back" />}
+            {flip ? <HoldButton label="Back" hold="back" /> : <HoldButton label="Forward" hold="forward" />}
             <HoldButton label="Crouch" hold="down" />
             <button type="button" onClick={() => act("jump")} className="min-h-9 cursor-pointer rounded-lg border border-line text-sm font-semibold hover:border-neon">Jump</button>
           </div>

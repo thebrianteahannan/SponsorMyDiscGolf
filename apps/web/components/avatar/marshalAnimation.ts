@@ -5,7 +5,7 @@ import { basketOf, inWater, type Hole } from "@/lib/game/holes";
 import { marshalLine, type MarshalHud, type MarshalPhase } from "@/lib/game/marshal";
 import { terrainHeight } from "@/lib/game/terrain";
 import { createAvatarModel, type AvatarModel } from "./avatarModel";
-import { createFight, fightAct, fightHold, fightPose, fightTick } from "./marshalFight";
+import { createFight, fightAct, fightHold, fightPose, fightTick, START } from "./marshalFight";
 import { poseMarshal } from "./marshalPose";
 import { createThrowRig } from "./throwAnimation";
 
@@ -25,6 +25,7 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
   let hidden: THREE.Object3D | null = null;
   let startYaw = 0;
   let started = false;
+  let flip = false;
   let phase: MarshalPhase = "intro";
   let branch = 0;
   let note = "";
@@ -83,12 +84,13 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
     const options = [right.clone(), right.clone().negate(), forward.clone(), forward.clone().negate()];
     toward.copy(options.reduce((best, d) => score(d) < score(best) ? d : best));
     view.set(-toward.z, 0, toward.x);
-    if (view.dot(forward) > 0) view.negate();
+    flip = view.dot(forward) > 0;
+    if (flip) view.negate();
   }
 
   function hud(): MarshalHud {
     return {
-      phase, line: marshalLine(phase, note), you: fight.you.hp, foe: fight.foe.hp, cleared,
+      phase, line: marshalLine(phase, note), you: fight.you.hp, foe: fight.foe.hp, cleared, flip,
     };
   }
 
@@ -171,8 +173,8 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
       let marshalDist = 7 - 3.55 * arrive - 0.32 * stare - 0.5 * kiss - 0.18 * squared + 4.2 * leave;
       let playerDist = (1.35 * approach + 0.38 * stare + 0.52 * kiss + 0.22 * squared) * (1 - leave);
       if (phase === "fight" || phase === "lose") {
-        marshalDist += fight.foe.x;
-        playerDist += fight.you.x;
+        marshalDist += fight.foe.x - START / 2;
+        playerDist += fight.you.x + START / 2;
       }
       if (phase === "finish" && finish === "slam") marshalDist += 0.15 * smooth(branch / 0.4);
       const marshalAt = home.clone().addScaledVector(toward, marshalDist);

@@ -60,6 +60,23 @@ export default function RadioPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
+export function SoundButton() {
+  const sound = useGameSetting(soundOn, "smdg:game-sound");
+  return (
+    <button
+      type="button"
+      data-sound-button=""
+      aria-label={sound ? "Turn sounds off" : "Turn sounds on"}
+      aria-pressed={sound}
+      title={sound ? "Turn sounds off" : "Turn sounds on"}
+      onClick={() => setSoundOn(!sound)}
+      className="cursor-pointer whitespace-nowrap rounded-lg bg-desk/90 px-3 py-2 text-sm font-semibold text-neon hover:brightness-125 focus-visible:outline-2 focus-visible:outline-neon"
+    >
+      {sound ? "🔊" : "🔇"}
+    </button>
+  );
+}
+
 export function RadioButton() {
   const [open, setOpen] = useState<HTMLElement | null>(null);
   const radio = useSyncExternalStore(subscribeRadio, radioState, serverRadio);

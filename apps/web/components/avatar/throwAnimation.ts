@@ -229,6 +229,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       leftLift: number;
       footPitch?: [number, number];
       elbow?: THREE.Vector3;
+      leftElbow?: THREE.Vector3;
     }) {
       enable(true);
       arms[0].arm.rotation.set(0, 0, -0.1);
@@ -246,7 +247,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
 
       const torsoRotation = model.torso.getWorldQuaternion(new THREE.Quaternion());
       solveLimb(arms[0].arm, arms[0].lower, stance.leftHand,
-        new THREE.Vector3(-0.7, -1, 0.2).applyQuaternion(torsoRotation), 0.28 * h, 0.29 * h);
+        stance.leftElbow?.clone() ?? new THREE.Vector3(-0.7, -1, 0.2).applyQuaternion(torsoRotation), 0.28 * h, 0.29 * h);
       const groupRotation = model.group.getWorldQuaternion(new THREE.Quaternion());
       legs.forEach((limb, i) => {
         const knee = new THREE.Vector3(i === 0 ? -0.15 : 0.15, 0, -1)

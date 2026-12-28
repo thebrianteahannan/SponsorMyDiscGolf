@@ -51,12 +51,13 @@ export default function QuickThrowControls({
       data-throw-panel-toggle=""
       aria-expanded={open}
       aria-controls="throw-controls-panel"
-      className="absolute left-2 z-10 hidden max-sm:flex min-h-10 items-center rounded-lg border border-line bg-desk/90 px-3 text-sm font-semibold text-ink shadow-lg backdrop-blur"
+      className="absolute left-2 z-10 hidden max-sm:flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-desk/90 px-3 text-sm font-semibold text-ink shadow-lg backdrop-blur"
       style={{ top: panelTop }}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={() => setOpen((value) => !value)}
     >
-      {open ? "Hide controls" : "Controls"}
+      {open ? "Hide controls" : "Show controls"}
+      <span aria-hidden="true">{open ? "▴" : "▾"}</span>
     </button>
     <div
       id="throw-controls-panel"

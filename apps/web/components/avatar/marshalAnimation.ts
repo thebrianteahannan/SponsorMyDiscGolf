@@ -79,7 +79,7 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
 
   function pose(model: AvatarModel, rig: Rig, at: THREE.Vector3, yaw: number, ground: (p: THREE.Vector3) => number, o: {
     walk: number; phase: number; lean: number; head: number; twist?: number;
-    right?: [number, number, number]; left?: [number, number, number]; mix?: number;
+    right?: [number, number, number]; left?: [number, number, number]; mix?: number; elbows?: boolean;
   }) {
     const facing = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const side = new THREE.Vector3(-facing.z, 0, facing.x);
@@ -107,7 +107,11 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
     const left = point(-0.3 * width, 0.04 - swing * 0.2, 0.92 * h);
     if (o.right) right.lerp(point(o.right[0], o.right[1], o.right[2] * h), o.mix ?? 1);
     if (o.left) left.lerp(point(o.left[0], o.left[1], o.left[2] * h), o.mix ?? 1);
-    rig.holdOut(right, { feet, footYaw: [0, 0], leftHand: left, leftLift: 0 });
+    const flare = o.elbows ? {
+      elbow: side.clone().addScaledVector(facing, -0.4).setY(-0.12),
+      leftElbow: side.clone().negate().addScaledVector(facing, -0.4).setY(-0.12),
+    } : {};
+    rig.holdOut(right, { feet, footYaw: [0, 0], leftHand: left, leftLift: 0, ...flare });
   }
 
   return {
@@ -135,29 +139,29 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
 
       const arrive = smooth(t / 1.8);
       const approach = smooth((t - 2.6) / 1.2);
-      const fight = smooth((t - 3.6) / 0.35) * (1 - smooth((t - 6.4) / 0.4));
+      const stare = smooth((t - 3.5) / 0.45) * (1 - smooth((t - 6.5) / 0.35));
       const back = smooth((t - 6.9) / 1.3);
       const leave = smooth((t - 7.0) / 1.8);
-      const beat = Math.sin(t * 13);
 
-      const marshalDist = 7 - 4.2 * arrive + 0.15 * fight + 4.5 * leave;
+      const marshalDist = 7 - 4.35 * arrive - 0.12 * stare + 4.5 * leave;
       const marshalAt = home.clone().addScaledVector(toward, marshalDist);
       const facePlayer = yawOf(toward.clone().negate());
       const marshalYaw = facePlayer + Math.PI * smooth((t - 6.8) / 0.4);
       const marshalWalk = (1 - smooth((t - 1.5) / 0.3)) + smooth((t - 7.0) / 0.3);
-      const showCard = smooth((t - 1.6) / 0.4) * (1 - smooth((t - 3.4) / 0.4));
+      const showCard = smooth((t - 1.6) / 0.4) * (1 - smooth((t - 3.3) / 0.35));
       marshal.group.visible = t < 8.8;
-      card.visible = t < 3.9;
+      card.visible = t < 3.55;
       pose(marshal, marshalRig, marshalAt, marshalYaw, ground, {
-        walk: marshalWalk, phase: t * 8, lean: -0.18 * fight, head: 0.1 * fight,
-        right: fight > 0.01 ? [0.32, 0.35, 1.45] : [0.3, 0.3, 1.75],
-        left: fight > 0.01 ? [-0.32, 0.35, 1.45] : undefined,
-        mix: fight > 0.01 ? fight : showCard,
+        walk: marshalWalk, phase: t * 8, lean: 0.1 * stare, head: 0.03 * stare,
+        right: stare > 0.01 ? [-0.12, -0.2, 1.1] : [0.3, 0.3, 1.75],
+        left: stare > 0.01 ? [0.12, -0.2, 1.06] : undefined,
+        mix: stare > 0.01 ? stare : showCard,
+        elbows: stare > 0.2,
       });
       marshal.group.position.y += elevation;
       marshal.group.updateMatrixWorld(true);
 
-      const playerDist = 1.9 * approach * (1 - back) + 0.08 * fight * Math.max(0, Math.sin(t * 6));
+      const playerDist = 2.02 * approach * (1 - back);
       const playerAt = home.clone().addScaledVector(toward, playerDist);
       const faceMarshal = yawOf(toward);
       let yaw = startYaw + shortest(startYaw, faceMarshal) * smooth((t - 1.2) / 0.6);
@@ -166,10 +170,11 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
       yaw += shortest(yaw, startYaw) * smooth((t - 8.1) / 0.5);
       const playerWalk = (smooth((t - 2.6) / 0.2) * (1 - smooth((t - 3.6) / 0.2))) + (smooth((t - 6.9) / 0.2) * (1 - smooth((t - 8.0) / 0.2)));
       pose(model, rig, playerAt, yaw, ground, {
-        walk: playerWalk, phase: t * 10, lean: 0.28 * fight, head: 0.2 * fight + 0.06 * beat * fight, twist: 0.15 * beat * fight,
-        right: [0.1, 0.62 + 0.08 * beat, 1.45 + 0.05 * beat],
-        left: [-0.35, 0.15, 1.15 + 0.1 * beat],
-        mix: fight,
+        walk: playerWalk, phase: t * 10, lean: 0.16 * stare, head: 0.04 * stare,
+        right: [-0.12, -0.2, 1.1],
+        left: [0.12, -0.2, 1.06],
+        mix: stare,
+        elbows: stare > 0.2,
       });
 
       if (!state.settings?.needsDisc) {

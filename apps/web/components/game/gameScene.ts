@@ -298,7 +298,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   function tick(now: number) {
     if (disposed) return;
-    if (renderer.getPixelRatio() !== detectQuality().pixelRatio) resize();
+    if (renderer.getPixelRatio() !== detectQuality().pixelRatio || canvas.width !== Math.floor(Math.max(1, canvas.clientWidth) * detectQuality().pixelRatio) || canvas.height !== Math.floor(Math.max(1, canvas.clientHeight) * detectQuality().pixelRatio)) resize();
     const delta = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     let focus: Frame | null = null;

@@ -3,7 +3,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { FullscreenMenuContext } from "./FullscreenGame";
 import styles from "./gamePopups.module.css";
-import { RadioButton } from "./RadioPanel";
+import { RadioButton, SoundButton } from "./RadioPanel";
 import { ShotClockToggle } from "./ShotClock";
 import GlowToggle from "./GlowToggle";
 
@@ -59,6 +59,7 @@ export default function GamePopups({
   return (
     <>
           <div ref={links} data-game="menu-links" className={`${styles.links} ${fullscreen ? styles.fullscreenLinks : ""}`}>
+            <SoundButton />
             <RadioButton />
             {([["map", "Map & score"], ["menu", "Game menu"]] as const).map(([id, label]) => (
               <button

@@ -34,24 +34,67 @@ export function attachSandbag({ scene, hole, canvas, getState, disabled }: {
   const prompt = document.createElement("button");
   prompt.type = "button";
   prompt.setAttribute("data-sandbag", "");
-  prompt.className = "absolute z-20 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#c9a66b] bg-desk/90 py-1 pl-1.5 pr-3 text-xs font-semibold text-[#e6c58c] shadow-lg hover:bg-[#c9a66b] hover:text-desk focus-visible:outline-2 focus-visible:outline-neon";
+  prompt.className = "flex w-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#c9a66b] bg-desk/90 py-1 pl-1.5 pr-3 text-xs font-semibold text-[#e6c58c] shadow-lg hover:bg-[#c9a66b] hover:text-desk focus-visible:outline-2 focus-visible:outline-neon";
   prompt.hidden = true;
   const promptIcon = icon("h-4 w-6");
   const promptLabel = document.createElement("span");
   prompt.append(promptIcon, promptLabel);
-  parent.appendChild(prompt);
 
   const dirt = document.createElement("button");
   dirt.type = "button";
   dirt.setAttribute("data-dirt", "");
-  dirt.className = "absolute z-20 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#a0703f] bg-desk/90 py-1 pl-1.5 pr-3 text-xs font-semibold text-[#d9a874] shadow-lg hover:bg-[#a0703f] hover:text-desk focus-visible:outline-2 focus-visible:outline-neon";
+  dirt.className = "flex w-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#a0703f] bg-desk/90 py-1 pl-1.5 pr-3 text-xs font-semibold text-[#d9a874] shadow-lg hover:bg-[#a0703f] hover:text-desk focus-visible:outline-2 focus-visible:outline-neon";
   dirt.hidden = true;
   const dirtIcon = document.createElement("span");
   dirtIcon.className = "h-5 w-5 shrink-0 rounded-md bg-[#6b4426]";
   dirtIcon.setAttribute("aria-hidden", "true");
   const dirtLabel = document.createElement("span");
   dirt.append(dirtIcon, dirtLabel);
-  parent.appendChild(dirt);
+
+  const grip = document.createElement("div");
+  grip.setAttribute("data-grip", "");
+  grip.className = "absolute z-20 -translate-x-1/2";
+  grip.hidden = true;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.setAttribute("aria-haspopup", "true");
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.className = "flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#c9a66b] bg-desk/90 py-1 pl-1.5 pr-3 text-xs font-semibold text-[#e6c58c] shadow-lg hover:bg-[#c9a66b] hover:text-desk focus-visible:outline-2 focus-visible:outline-neon";
+  const toggleIcon = icon("h-4 w-6");
+  const toggleLabel = document.createElement("span");
+  toggle.append(toggleIcon, toggleLabel);
+  const options = document.createElement("div");
+  options.setAttribute("role", "group");
+  options.setAttribute("aria-label", "Adjust grip options");
+  options.className = "absolute flex flex-col gap-1.5 py-1.5";
+  options.hidden = true;
+  options.append(dirt, prompt);
+  grip.append(toggle, options);
+  parent.appendChild(grip);
+  let pinned = false;
+  const setOpen = (open: boolean) => {
+    options.hidden = !open;
+    if (!open) pinned = false;
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  const enter = (e: PointerEvent) => { if (e.pointerType === "mouse") setOpen(true); };
+  const leave = (e: PointerEvent) => { if (e.pointerType === "mouse" && !pinned) setOpen(false); };
+  const clickToggle = () => {
+    if (pinned) setOpen(false);
+    else { setOpen(true); pinned = true; }
+  };
+  const outside = (e: PointerEvent) => { if (!options.hidden && !grip.contains(e.target as Node)) setOpen(false); };
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || options.hidden) return;
+    e.stopPropagation();
+    setOpen(false);
+    toggle.focus();
+  };
+  grip.addEventListener("pointerenter", enter);
+  grip.addEventListener("pointerleave", leave);
+  grip.addEventListener("keydown", escape);
+  toggle.addEventListener("click", clickToggle);
+  document.addEventListener("pointerdown", outside, true);
 
   const item = document.createElement("button");
   item.type = "button";
@@ -98,6 +141,7 @@ export function attachSandbag({ scene, hole, canvas, getState, disabled }: {
   function grab(returnToMenu: boolean, useDirt = false) {
     const guide = handler?.guide;
     if (!guide || !available() || control()?.active() || (useDirt && !onTee())) return;
+    setOpen(false);
     reopen = returnToMenu;
     parent.dispatchEvent(new CustomEvent("smdg:open-game-popup"));
     guide.change({ sandbag: true, dirt: useDirt });
@@ -123,7 +167,7 @@ export function attachSandbag({ scene, hole, canvas, getState, disabled }: {
       const next = state.avatar?.sandbagSponsor ?? "";
       if (next !== sponsor) {
         sponsor = next;
-        for (const c of [promptIcon, itemIcon, cardIcon]) drawSandbag(c, next);
+        for (const c of [toggleIcon, promptIcon, itemIcon, cardIcon]) drawSandbag(c, next);
       }
       const used = Boolean(handler?.guide?.settings.sandbag);
       const usedDirt = used && Boolean(handler?.guide?.settings.dirt);
@@ -134,10 +178,12 @@ export function attachSandbag({ scene, hole, canvas, getState, disabled }: {
       const key = `${used}|${usedDirt}|${dirtMode}|${sponsor}|${conditions}`;
       if (key !== shownKey) {
         shownKey = key;
-        promptLabel.textContent = usedBag ? "Grip ready ✓" : conditions === "mild" ? "Sand bag" : `Sand bag · ${conditions} out`;
+        toggleLabel.textContent = used ? "Grip ready ✓" : conditions === "mild" ? "Adjust grip" : `Adjust grip · ${conditions} out`;
+        toggle.title = hint;
+        promptLabel.textContent = usedBag ? "Sand bag used ✓" : "Use sand bag";
         prompt.title = sponsor ? `${sponsor} sand bag · ${hint}` : hint;
         prompt.setAttribute("aria-label", usedBag ? "Use sand bag again" : "Use sand bag");
-        dirtLabel.textContent = usedDirt ? "Grip ready ✓" : "Rub hands in dirt";
+        dirtLabel.textContent = usedDirt ? "Dirt used ✓" : "Rub hands in dirt";
         dirt.title = `Rub your hand in the mulch by the tee pad · ${hint}`;
         itemTitle.textContent = usedBag ? "Sand bag used ✓" : "Use sand bag";
         itemDetail.textContent = sponsor ? `Sponsored by ${sponsor} · ${hint}` : hint;
@@ -167,55 +213,50 @@ export function attachSandbag({ scene, hole, canvas, getState, disabled }: {
       }
 
       const pick = parent.querySelector<HTMLElement>("[data-pick-disc]");
-      prompt.hidden = active || !available() || !pick || pick.hidden;
-      dirt.hidden = prompt.hidden || !onTee();
-      if (prompt.hidden || !pick) return;
-      const half = prompt.offsetWidth / 2;
+      grip.hidden = active || !available() || !pick || pick.hidden;
+      prompt.hidden = false;
+      dirt.hidden = !onTee();
+      if (grip.hidden || !pick) { if (!options.hidden) setOpen(false); return; }
+      const half = toggle.offsetWidth / 2;
+      const height = toggle.offsetHeight;
       const x = parseFloat(pick.style.left) - canvas.offsetLeft;
       const y = parseFloat(pick.style.top) - canvas.offsetTop;
+      let px: number, py: number;
       if (canvas.clientWidth < 700) {
-        // Stack the grip options on the left, clear of the player and the bottom controls.
-        const top = canvas.clientHeight - 140 - (dirt.hidden ? 0 : dirt.offsetHeight + 6);
-        prompt.style.left = `${canvas.offsetLeft + 8 + half}px`;
-        prompt.style.top = `${canvas.offsetTop + top}px`;
-        dirt.style.left = `${canvas.offsetLeft + 8 + dirt.offsetWidth / 2}px`;
-        dirt.style.top = `${canvas.offsetTop + top + prompt.offsetHeight + 6}px`;
-        return;
+        // Keep the grip option on the left, clear of the player and the bottom controls.
+        px = 8 + half;
+        py = canvas.clientHeight - 140;
+      } else {
+        const below = y + 6 + height <= canvas.clientHeight - 60;
+        const beside = x - pick.offsetWidth / 2 - half - 6;
+        const side = Number(pick.dataset.side ?? 0);
+        px = x + side * (half - pick.offsetWidth / 2);
+        py = y + 6;
+        if (!below) {
+          if (beside - half >= 4) { px = beside; py = y - height; }
+          else py = y - pick.offsetHeight - height - 6;
+        }
+        px = Math.max(half + 4, Math.min(canvas.clientWidth - half - 4, px));
       }
-      const floor = canvas.clientHeight - 60;
-      const below = y + 6 + prompt.offsetHeight <= floor;
-      const beside = x - pick.offsetWidth / 2 - half - 6;
-      const side = Number(pick.dataset.side ?? 0);
-      const align = (h: number) => x + side * (h - pick.offsetWidth / 2);
-      let px = align(half), py = y + 6;
-      if (!below) {
-        if (beside - half >= 4) { px = beside; py = y - prompt.offsetHeight; }
-        else py = y - pick.offsetHeight - prompt.offsetHeight - 6;
-      }
-      prompt.style.left = `${canvas.offsetLeft + Math.max(half + 4, Math.min(canvas.clientWidth - half - 4, px))}px`;
-      prompt.style.top = `${canvas.offsetTop + py}px`;
-      if (dirt.hidden) return;
-      const dirtHalf = dirt.offsetWidth / 2;
-      const left = Math.min(px - half, x - pick.offsetWidth / 2) - dirtHalf - 6;
-      const right = Math.max(px + half, x + pick.offsetWidth / 2) + dirtHalf + 6;
-      let dx = below ? align(dirtHalf) : px, dy = py + prompt.offsetHeight + 6;
-      if (dy + dirt.offsetHeight > floor) {
-        dy = py;
-        if (below) dy = y - pick.offsetHeight - dirt.offsetHeight - 6;
-        else if (left - dirtHalf >= 4) dx = left;
-        else if (right + dirtHalf <= canvas.clientWidth - 4) dx = right;
-        else dy = Math.min(py, y - pick.offsetHeight) - dirt.offsetHeight - 6;
-      }
-      dirt.style.left = `${canvas.offsetLeft + Math.max(dirtHalf + 4, Math.min(canvas.clientWidth - dirtHalf - 4, dx))}px`;
-      dirt.style.top = `${canvas.offsetTop + dy}px`;
+      grip.style.left = `${canvas.offsetLeft + px}px`;
+      grip.style.top = `${canvas.offsetTop + py}px`;
+      if (options.hidden) return;
+      const left = px - half;
+      const room = canvas.clientWidth - 4 - (px + half);
+      const down = py + height + options.offsetHeight <= canvas.clientHeight - 60;
+      const sideways = !down && canvas.clientWidth >= 700 && room >= options.offsetWidth + (options.style.padding ? 0 : 6);
+      options.style.padding = sideways ? "0 0 0 6px" : "";
+      options.style.top = down ? "100%" : "";
+      options.style.bottom = down ? "" : sideways ? "0" : "100%";
+      options.style.left = sideways ? "100%" : `${Math.min(0, canvas.clientWidth - 4 - (left + options.offsetWidth))}px`;
     },
     dispose() {
       dirt.removeEventListener("click", fromDirt);
-      dirt.remove();
+      document.removeEventListener("pointerdown", outside, true);
+      grip.remove();
       prompt.removeEventListener("click", fromPrompt);
       item.removeEventListener("click", fromBag);
       parent.removeEventListener("smdg:use-sandbag", fromMenu);
-      prompt.remove();
       item.remove();
       card.remove();
     },

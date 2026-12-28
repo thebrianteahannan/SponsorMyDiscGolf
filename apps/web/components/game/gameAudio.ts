@@ -119,7 +119,7 @@ export function createGameAudio(canvas: HTMLCanvasElement) {
   if (navigator.userActivation?.hasBeenActive) unlock();
 
   return {
-    update(delta: number, wind: number, stormy: boolean) {
+    update(delta: number, wind: number, stormy: boolean, night = false) {
       const now = canvas.clientWidth > 0;
       if (now !== shown) { shown = now; sync(); }
       quiet = stormy;
@@ -127,6 +127,14 @@ export function createGameAudio(canvas: HTMLCanvasElement) {
       breeze!.gain.setTargetAtTime(0.03 + Math.min(0.08, wind * 0.015), ctx!.currentTime, 0.5);
       nextBird -= delta;
       nextSquirrel -= delta;
+      if (night) {
+        if (nextBird <= 0) {
+          nextBird = 0.5 + Math.random() * 1.2;
+          const at = ctx!.currentTime + 0.05, pan = Math.random() * 1.6 - 0.8;
+          if (!quiet) for (let i = 0; i < 3; i++) tone(at + i * 0.06, 4300, 4200, 0.04, 0.008, "sine", pan);
+        }
+        return;
+      }
       if (nextBird <= 0) {
         nextBird = (quiet ? 8 : 1.5) + Math.random() * 4;
         if (!quiet || Math.random() < 0.3) bird();

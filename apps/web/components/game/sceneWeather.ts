@@ -177,6 +177,7 @@ export function createSceneWeather({ scene, hole, sky, sun, ground, canvas, low 
   }
 
   return {
+    reapply: () => apply(weather),
     update(delta: number, time: number, camera: THREE.Camera, wind: Wind) {
       if (!weather) return;
       const shown = canvas.clientWidth > 0;

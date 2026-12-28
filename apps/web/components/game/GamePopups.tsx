@@ -5,6 +5,7 @@ import { FullscreenMenuContext } from "./FullscreenGame";
 import styles from "./gamePopups.module.css";
 import { RadioButton } from "./RadioPanel";
 import { ShotClockToggle } from "./ShotClock";
+import GlowToggle from "./GlowToggle";
 
 export default function GamePopups({
   root, fullscreen, map, actions, ads,
@@ -108,6 +109,7 @@ export default function GamePopups({
                       {root.current?.querySelector('[data-game="scene"]')?.hasAttribute("data-show-signs") ? "Hide tee signs and disc bag" : "Show tee signs and disc bag"}
                     </button>
                     <ShotClockToggle />
+                    <GlowToggle />
                     {fullscreen ? ads : null}
                   </>
                 )}

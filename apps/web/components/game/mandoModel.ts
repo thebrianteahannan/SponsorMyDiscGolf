@@ -43,6 +43,7 @@ export function addMandos(scene: THREE.Scene, hole: Hole, shadows: boolean) {
   const board = new THREE.PlaneGeometry(2, 1.5);
   const faces = { 1: new THREE.MeshStandardMaterial({ map: signs[1], roughness: 0.7 }), [-1]: new THREE.MeshStandardMaterial({ map: signs[-1], roughness: 0.7 }) };
   const back = new THREE.MeshStandardMaterial({ color: "#ff7a1a", side: THREE.BackSide });
+  for (const m of [orange, white, faces[1], faces[-1], back]) m.userData.mando = true;
   const line = new THREE.MeshBasicMaterial({ color: "#ff3b30", transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
 
   for (const gate of gates) {

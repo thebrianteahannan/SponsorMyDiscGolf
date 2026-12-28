@@ -21,6 +21,7 @@ import { createMisfireEffect } from "./misfireEffect";
 import { createSceneWeather } from "./sceneWeather";
 import { createSceneAmbience } from "./sceneAmbience";
 import { addMandos } from "./mandoModel";
+import { createGlowScene } from "./glowScene";
 import { addTeeAndMarkers } from "./teeAndMarkers";
 import { createCameraTilt } from "./cameraTilt";
 import { createSceneTrees } from "./sceneTrees";
@@ -240,6 +241,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const basketHitEffect = createBasketHitEffect(canvas);
   const misfireEffect = createMisfireEffect(canvas);
   const cameraTilt = createCameraTilt(canvas, hole, camera);
+  const glow = createGlowScene({ scene, hole, sky: sky.mesh, sun, disc, basket: pin, beacon, trail: trailLine, canvas, resetWeather: weather.reapply });
   function placeDisc(f: Frame) {
     disc.position.copy(vec(f.x, f.tombstone ? f.y : Math.max(terrainHeight(hole, f) + 0.08, f.y), f.z));
     disc.rotation.set(f.nose, -f.heading, -f.bank, "YXZ");
@@ -385,6 +387,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     basketModel.update(delta);
     weather.update(delta, time, camera, state.wind);
     ambience.update(delta, time, state.wind, animation);
+    glow.update(delta, camera, state, Boolean(animation), avatar.position());
     misfireEffect.update(delta, animation, celebration.active());
     const previewShown = previewLine.visible;
     if (avatar.sandbag.active() || avatar.marshal.active()) previewLine.visible = false;
@@ -463,6 +466,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       materials.forEach((m) => m.dispose());
       sponsorAds.dispose();
       disposeMandos();
+      glow.dispose();
       discModel.dispose();
       basketModel.dispose();
       avatar.dispose();

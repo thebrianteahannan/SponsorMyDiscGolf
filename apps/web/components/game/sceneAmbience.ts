@@ -6,6 +6,7 @@ import type { createGameAvatar } from "@/components/avatar/gameAvatar";
 import { createGameAudio } from "./gameAudio";
 import { createWildlife } from "./wildlife";
 import { marshalLine } from "@/lib/game/marshal";
+import { glowMode } from "@/lib/game/glow";
 
 /** Wildlife, sound effects, and the marshal scene for a mounted hole. */
 export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTMLCanvasElement, shadows: boolean, avatar: ReturnType<typeof createGameAvatar>) {
@@ -29,8 +30,9 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
     update(delta: number, time: number, wind: Wind, animation: { sim: Simulation; elapsed: number } | null) {
       const kind = weatherFor(hole.id)?.kind;
       const stormy = kind === "rain" || kind === "storm" || kind === "snow";
-      wildlife.update(delta, time, kind === "storm");
-      audio.update(delta, Math.hypot(wind.x, wind.z), stormy);
+      const night = glowMode() !== "off";
+      wildlife.update(delta, time, kind === "storm" || night);
+      audio.update(delta, Math.hypot(wind.x, wind.z), stormy, night);
 
       if (animation) {
         if (flight !== animation.sim) { flight = animation.sim; seen = -1; }

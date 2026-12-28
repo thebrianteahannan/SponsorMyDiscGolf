@@ -1,8 +1,39 @@
-export const MARSHAL_DURATION = 9;
+export type MarshalPhase = "intro" | "choose" | "accept" | "stare" | "kiss" | "fight" | "lose" | "finishPick" | "finish" | "leave";
+export type MarshalChoice = "accept" | "stare" | "fight" | "kiss";
+export type MarshalMove = "jab" | "kick" | "block";
+export type MarshalFinish = "slam" | "tiny" | "pose";
 
-export function marshalLine(t: number) {
-  if (t < 2.4) return "Marshal: Time's up! That's a one-stroke penalty.";
-  if (t < 3.8) return "You: Oh, you've got to be kidding me…";
-  if (t < 6.6) return "You: Give me another penalty. I dare you!";
-  return "Marshal: Just throw the disc, pal.";
+export type MarshalHud = {
+  phase: MarshalPhase;
+  line: string;
+  you: number;
+  foe: number;
+  cleared: boolean;
+};
+
+export const MARSHAL_CHOICES: { id: MarshalChoice; label: string }[] = [
+  { id: "accept", label: "Take the penalty" },
+  { id: "stare", label: "Stare them down" },
+  { id: "fight", label: "Fight" },
+  { id: "kiss", label: "Kiss them" },
+];
+
+export const MARSHAL_FINISHES: { id: MarshalFinish; label: string }[] = [
+  { id: "slam", label: "Chain Slam" },
+  { id: "tiny", label: "Pocket Putter" },
+  { id: "pose", label: "Victory Pose" },
+];
+
+export function marshalLine(phase: MarshalPhase, detail = "") {
+  if (detail) return detail;
+  if (phase === "intro") return "Marshal: Time's up. I'm calling a one-stroke penalty.";
+  if (phase === "choose") return "Marshal: Well? What are you going to do?";
+  if (phase === "accept") return "You: Fine. Write it up.";
+  if (phase === "stare") return "You: I'm not backing up.";
+  if (phase === "kiss") return "Marshal: That does not change the call.";
+  if (phase === "fight") return "Fight! Jab, kick, or block.";
+  if (phase === "lose") return "Marshal: Nice try. The penalty stands.";
+  if (phase === "finishPick") return "You won. Pick a finisher, or walk away.";
+  if (phase === "finish") return "The marshal is down. No penalty.";
+  return "Marshal: Just throw the disc.";
 }

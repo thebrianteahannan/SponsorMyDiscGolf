@@ -5,7 +5,7 @@ import { weatherFor } from "@/lib/game/weather";
 import type { createGameAvatar } from "@/components/avatar/gameAvatar";
 import { createGameAudio } from "./gameAudio";
 import { createWildlife } from "./wildlife";
-import { marshalLine } from "@/lib/game/marshal";
+import type { MarshalHud } from "@/lib/game/marshal";
 import { glowMode } from "@/lib/game/glow";
 
 /** Wildlife, sound effects, and the marshal scene for a mounted hole. */
@@ -15,16 +15,20 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
   const parent = canvas.parentElement;
   let flight: Simulation | null = null;
   let seen = -1;
-  let line = "";
+  let hudKey = "";
+  let hits = 0;
 
   const callMarshal = (e: Event) => {
     if ((e as CustomEvent<boolean>).detail === false) { avatar.marshal.stop(); return; }
     avatar.sandbag.stop();
     avatar.marshal.start();
-    line = "";
+    hudKey = "";
+    hits = 0;
     audio.whistle();
   };
+  const callAct = (e: Event) => avatar.marshal.act(String((e as CustomEvent<string>).detail ?? ""));
   parent?.addEventListener("smdg:marshal", callMarshal);
+  parent?.addEventListener("smdg:marshal-act", callAct);
   const zap = () => audio.zap();
   parent?.addEventListener("smdg:lightning", zap);
   const bonk = (e: Event) => audio.bonk((e as CustomEvent<string>).detail === "bird");
@@ -68,15 +72,19 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
       }
 
       if (avatar.marshal.active()) {
-        const next = marshalLine(avatar.marshal.elapsed());
-        if (next !== line) { line = next; parent?.dispatchEvent(new CustomEvent("smdg:marshal-line", { detail: next })); }
-      } else if (line) {
-        line = "";
-        parent?.dispatchEvent(new CustomEvent("smdg:marshal-line", { detail: "" }));
+        const hud: MarshalHud = avatar.marshal.hud();
+        const key = JSON.stringify(hud);
+        if (key !== hudKey) { hudKey = key; parent?.dispatchEvent(new CustomEvent("smdg:marshal-hud", { detail: hud })); }
+        if (avatar.marshal.hits() !== hits) { hits = avatar.marshal.hits(); audio.bonk(false); }
+      } else if (hudKey) {
+        hudKey = "";
+        hits = 0;
+        parent?.dispatchEvent(new CustomEvent("smdg:marshal-hud", { detail: null }));
       }
     },
     dispose() {
       parent?.removeEventListener("smdg:marshal", callMarshal);
+      parent?.removeEventListener("smdg:marshal-act", callAct);
       parent?.removeEventListener("smdg:lightning", zap);
       parent?.removeEventListener("smdg:animal", bonk);
       wildlife.dispose();

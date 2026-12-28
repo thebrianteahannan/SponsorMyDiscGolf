@@ -2,10 +2,12 @@ import * as THREE from "three";
 import type { SceneState } from "@/components/game/gameScene";
 import { DEFAULT_AVATAR } from "@/lib/game/avatar";
 import { basketOf, inWater, type Hole } from "@/lib/game/holes";
+import { marshalLine, type MarshalHud, type MarshalPhase } from "@/lib/game/marshal";
 import { terrainHeight } from "@/lib/game/terrain";
 import { createAvatarModel, type AvatarModel } from "./avatarModel";
+import { createFight, fightAct, fightPose, fightTick } from "./marshalFight";
+import { poseMarshal } from "./marshalPose";
 import { createThrowRig } from "./throwAnimation";
-import { MARSHAL_DURATION } from "@/lib/game/marshal";
 
 type Rig = ReturnType<typeof createThrowRig>;
 const smooth = (x: number) => {
@@ -23,6 +25,12 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
   let hidden: THREE.Object3D | null = null;
   let startYaw = 0;
   let started = false;
+  let phase: MarshalPhase = "intro";
+  let branch = 0;
+  let note = "";
+  let cleared = false;
+  let finish = "";
+  let fight = createFight();
   const home = new THREE.Vector3();
   const toward = new THREE.Vector3();
   const view = new THREE.Vector3();
@@ -48,7 +56,8 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
   function stop() {
     elapsed = -1;
     started = false;
-    if (marshal) marshal.group.visible = false;
+    phase = "intro";
+    if (marshal) { marshal.group.visible = false; marshal.group.scale.setScalar(1); }
     if (hidden) hidden.visible = true;
     hidden = null;
   }
@@ -77,41 +86,10 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
     if (view.dot(forward) > 0) view.negate();
   }
 
-  function pose(model: AvatarModel, rig: Rig, at: THREE.Vector3, yaw: number, ground: (p: THREE.Vector3) => number, o: {
-    walk: number; phase: number; lean: number; head: number; twist?: number;
-    right?: [number, number, number]; left?: [number, number, number]; mix?: number; elbows?: boolean;
-  }) {
-    const facing = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const side = new THREE.Vector3(-facing.z, 0, facing.x);
-    const base = at.clone().setY(ground(at));
-    model.group.position.copy(base);
-    model.group.rotation.set(0, yaw, 0);
-    model.body.position.set(0, -0.03 + Math.abs(Math.cos(o.phase)) * 0.025 * o.walk, 0);
-    model.body.quaternion.identity();
-    model.torso.rotation.set(-o.lean - 0.05 * o.walk, (o.twist ?? 0) + Math.sin(o.phase) * 0.08 * o.walk, 0, "YXZ");
-    model.head.rotation.set(o.head, 0, 0);
-    model.group.updateMatrixWorld(true);
-    const point = (x: number, f: number, y: number) => {
-      const p = base.clone().addScaledVector(side, x).addScaledVector(facing, f);
-      p.y = ground(p) + y;
-      return p;
+  function hud(): MarshalHud {
+    return {
+      phase, line: marshalLine(phase, note), you: fight.you.hp, foe: fight.foe.hp, cleared,
     };
-    const width = model.arms[1].position.x / 0.27;
-    const h = model.height;
-    const swing = Math.sin(o.phase) * o.walk;
-    const feet: [THREE.Vector3, THREE.Vector3] = [
-      point(-0.14 * width, swing * 0.26, 0.08 + Math.max(0, Math.cos(o.phase)) * 0.1 * o.walk),
-      point(0.14 * width, -swing * 0.26, 0.08 + Math.max(0, -Math.cos(o.phase)) * 0.1 * o.walk),
-    ];
-    const right = point(0.3 * width, 0.04 + swing * 0.2, 0.92 * h);
-    const left = point(-0.3 * width, 0.04 - swing * 0.2, 0.92 * h);
-    if (o.right) right.lerp(point(o.right[0], o.right[1], o.right[2] * h), o.mix ?? 1);
-    if (o.left) left.lerp(point(o.left[0], o.left[1], o.left[2] * h), o.mix ?? 1);
-    const flare = o.elbows ? {
-      elbow: side.clone().addScaledVector(facing, -0.4).setY(-0.12),
-      leftElbow: side.clone().negate().addScaledVector(facing, -0.4).setY(-0.12),
-    } : {};
-    rig.holdOut(right, { feet, footYaw: [0, 0], leftHand: left, leftLift: 0, ...flare });
   }
 
   return {
@@ -119,6 +97,13 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
       ensure();
       elapsed = 0;
       started = false;
+      phase = "intro";
+      branch = 0;
+      note = "";
+      cleared = false;
+      finish = "";
+      fight = createFight();
+      if (marshal) marshal.group.scale.setScalar(1);
     },
     remember(model: AvatarModel) {
       if (elapsed < 0 || started) return;
@@ -127,53 +112,105 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
     },
     active: () => elapsed >= 0,
     elapsed: () => elapsed,
+    hud,
+    hits: () => fight.hits,
+    act(action: string) {
+      if (elapsed < 0) return;
+      if (phase === "choose" && (action === "accept" || action === "stare" || action === "fight" || action === "kiss")) {
+        phase = action;
+        branch = 0;
+        note = "";
+        if (action === "fight") fight = createFight();
+        return;
+      }
+      if (phase === "fight") { fightAct(fight, action); return; }
+      if (phase === "finishPick" && (action === "slam" || action === "tiny" || action === "pose" || action === "leave")) {
+        finish = action;
+        phase = action === "leave" ? "leave" : "finish";
+        branch = 0;
+        note = action === "slam" ? "Chain Slam!" : action === "tiny" ? "Pocket Putter!" : action === "pose" ? "Victory Pose!" : "";
+      }
+    },
     stop,
     update(model: AvatarModel, rig: Rig, state: SceneState, disc: THREE.Object3D, bag: THREE.Object3D | undefined, delta: number) {
       if (elapsed < 0 || !marshal || !marshalRig || !card) return false;
       if (!started) { layout(state, bag); started = true; }
       elapsed += delta;
-      if (elapsed >= MARSHAL_DURATION) { stop(); return false; }
+      branch += delta;
       const t = elapsed;
       const elevation = terrainHeight(hole, state.lie);
       const ground = (p: THREE.Vector3) => terrainHeight(hole, { x: p.x, z: -p.z }) - elevation;
 
-      const arrive = smooth(t / 1.8);
-      const approach = smooth((t - 2.6) / 1.2);
-      const stare = smooth((t - 3.5) / 0.45) * (1 - smooth((t - 6.5) / 0.35));
-      const back = smooth((t - 6.9) / 1.3);
-      const leave = smooth((t - 7.0) / 1.8);
+      if (phase === "intro" && t >= 3.5) { phase = "choose"; branch = 0; }
+      if (phase === "fight") {
+        fightTick(fight, delta);
+        note = fight.note;
+        if (fight.over === "win") { phase = "finishPick"; cleared = true; branch = 0; note = ""; }
+        if (fight.over === "lose") { phase = "lose"; branch = 0; }
+      }
+      if (phase === "accept" && branch > 1.3) { phase = "leave"; branch = 0; }
+      if (phase === "stare" && branch > 3.4) { phase = "leave"; branch = 0; }
+      if (phase === "kiss" && branch > 3.2) { phase = "leave"; branch = 0; }
+      if (phase === "lose" && branch > 2.2) { phase = "leave"; branch = 0; }
+      if (phase === "finish" && branch > 2.4) { phase = "leave"; branch = 0; }
+      if (phase === "leave" && branch > 1.8) { stop(); return false; }
 
-      const marshalDist = 7 - 4.35 * arrive - 0.12 * stare + 4.5 * leave;
+      const arrive = smooth(Math.min(t, 1.8) / 1.8);
+      const approach = smooth((Math.min(t, 3.4) - 2.2) / 1.1);
+      const leave = phase === "leave" ? smooth(branch / 1.6) : 0;
+      const stare = phase === "stare" ? smooth(branch / 0.45) * (1 - smooth((branch - 2.6) / 0.4)) : 0;
+      const kiss = phase === "kiss" ? smooth(branch / 0.5) * (1 - smooth((branch - 1.6) / 0.45)) : 0;
+      const squared = phase === "fight" || phase === "finishPick" || phase === "finish" || phase === "lose" ? 1 : 0;
+      const stepIn = Math.max(stare, kiss, squared);
+
+      let marshalDist = 7 - 3.55 * arrive - 0.32 * stare - 0.5 * kiss - 0.18 * squared + 4.2 * leave;
+      let playerDist = (1.35 * approach + 0.38 * stare + 0.52 * kiss + 0.22 * squared) * (1 - leave);
+      if (phase === "finish" && finish === "slam") marshalDist += 0.15 * smooth(branch / 0.4);
       const marshalAt = home.clone().addScaledVector(toward, marshalDist);
       const facePlayer = yawOf(toward.clone().negate());
-      const marshalYaw = facePlayer + Math.PI * smooth((t - 6.8) / 0.4);
-      const marshalWalk = (1 - smooth((t - 1.5) / 0.3)) + smooth((t - 7.0) / 0.3);
-      const showCard = smooth((t - 1.6) / 0.4) * (1 - smooth((t - 3.3) / 0.35));
-      marshal.group.visible = t < 8.8;
-      card.visible = t < 3.55;
-      pose(marshal, marshalRig, marshalAt, marshalYaw, ground, {
-        walk: marshalWalk, phase: t * 8, lean: 0.1 * stare, head: 0.03 * stare,
-        right: stare > 0.01 ? [-0.12, -0.2, 1.1] : [0.3, 0.3, 1.75],
-        left: stare > 0.01 ? [0.12, -0.2, 1.06] : undefined,
-        mix: stare > 0.01 ? stare : showCard,
+      const marshalYaw = facePlayer + Math.PI * leave;
+      const marshalWalk = (t < 1.7 && phase === "intro" ? 1 : 0) + (phase === "leave" ? 1 : 0);
+      const showCard = phase === "intro" ? smooth((t - 1.5) / 0.35) : 0;
+      marshal.group.visible = !(phase === "leave" && branch > 1.7);
+      card.visible = showCard > 0.2 && phase === "intro";
+      marshal.group.scale.setScalar(phase === "finish" && finish === "tiny" ? 1 - 0.55 * smooth(branch / 0.5) : 1);
+
+      const foePose = phase === "fight" || phase === "lose" ? fightPose(fight.foe, -1) : null;
+      const slam = phase === "finish" && finish === "slam" ? smooth(branch / 0.45) : 0;
+      const tiny = phase === "finish" && finish === "tiny" ? 1 : 0;
+      poseMarshal(marshal, marshalRig, marshalAt, marshalYaw, ground, foePose ? {
+        walk: 0, phase: t * 8, ...foePose,
+      } : {
+        walk: marshalWalk, phase: t * 8,
+        lean: 0.04 * stare + 0.18 * kiss - 0.8 * slam,
+        head: 0.02 * stare + 0.12 * kiss + 0.4 * slam,
+        drop: 0.7 * slam,
+        right: stare > 0.01 ? [-0.12, -0.2, 1.1] : kiss > 0.2 ? [0.22, 0.18, 1.15] : showCard ? [0.3, 0.3, 1.75] : tiny ? [0.2, 0.15, 0.7] : undefined,
+        left: stare > 0.01 ? [0.12, -0.2, 1.06] : kiss > 0.2 ? [-0.18, 0.12, 1.05] : undefined,
+        mix: Math.max(stare, kiss, showCard, tiny),
         elbows: stare > 0.2,
       });
       marshal.group.position.y += elevation;
       marshal.group.updateMatrixWorld(true);
 
-      const playerDist = 2.02 * approach * (1 - back);
       const playerAt = home.clone().addScaledVector(toward, playerDist);
       const faceMarshal = yawOf(toward);
-      let yaw = startYaw + shortest(startYaw, faceMarshal) * smooth((t - 1.2) / 0.6);
-      const turnBack = smooth((t - 6.7) / 0.4);
-      yaw += Math.PI * turnBack;
-      yaw += shortest(yaw, startYaw) * smooth((t - 8.1) / 0.5);
-      const playerWalk = (smooth((t - 2.6) / 0.2) * (1 - smooth((t - 3.6) / 0.2))) + (smooth((t - 6.9) / 0.2) * (1 - smooth((t - 8.0) / 0.2)));
-      pose(model, rig, playerAt, yaw, ground, {
-        walk: playerWalk, phase: t * 10, lean: 0.16 * stare, head: 0.04 * stare,
-        right: [-0.12, -0.2, 1.1],
-        left: [0.12, -0.2, 1.06],
-        mix: stare,
+      let yaw = startYaw + shortest(startYaw, faceMarshal) * smooth((t - 1.1) / 0.55);
+      yaw += shortest(yaw, startYaw) * leave;
+      const playerWalk = (phase === "intro" && t > 2.2 && t < 3.35 ? 1 : 0) + (phase === "leave" ? 1 - leave : 0);
+      const youPose = phase === "fight" || phase === "lose" ? fightPose(fight.you, 1) : null;
+      const poseWin = phase === "finish" && finish === "pose" ? 1 : 0;
+      const swingSlam = phase === "finish" && finish === "slam" ? Math.sin(Math.min(1, branch / 0.55) * Math.PI) : 0;
+      poseMarshal(model, rig, playerAt, yaw, ground, youPose ? {
+        walk: 0, phase: t * 10, ...youPose,
+      } : {
+        walk: playerWalk, phase: t * 10,
+        lean: 0.05 * stare + 0.22 * kiss + 0.2 * swingSlam,
+        head: 0.02 * stare + 0.16 * kiss,
+        twist: 0.5 * swingSlam,
+        right: stare > 0.01 ? [-0.12, -0.2, 1.1] : kiss > 0.2 ? [0.16, 0.22, 1.2] : poseWin ? [0.28, 0.05, 1.7] : swingSlam ? [0.1, 0.2 + 0.5 * swingSlam, 1.35] : undefined,
+        left: stare > 0.01 ? [0.12, -0.2, 1.06] : kiss > 0.2 ? [-0.2, 0.1, 1.05] : poseWin ? [-0.28, 0.05, 1.7] : undefined,
+        mix: Math.max(stare, kiss, poseWin, swingSlam),
         elbows: stare > 0.2,
       });
 
@@ -181,19 +218,21 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
         hidden = disc;
         disc.visible = false;
       }
-      focus.copy(home).addScaledVector(toward, 1.2 + 1.2 * approach * (1 - back));
-      focus.y = ground(focus) + elevation + 1.1;
+      focus.copy(home).addScaledVector(toward, (marshalDist + playerDist) * 0.5);
+      focus.y = ground(focus) + elevation + 1.05;
       return true;
     },
     camera(desired: THREE.Vector3, look: THREE.Vector3, aspect: number, state: SceneState) {
       if (elapsed < 0 || !started) return false;
-      const close = smooth(elapsed / 0.6) * (1 - smooth((elapsed - MARSHAL_DURATION + 0.8) / 0.8));
-      const eye = focus.clone().addScaledVector(view, aspect < 1 ? 4.8 : 4.6);
+      const close = smooth(elapsed / 0.6) * (phase === "leave" ? 1 - smooth(branch / 0.8) : 1);
+      const fightCam = phase === "fight" || phase === "finishPick" || phase === "finish" || phase === "lose";
+      const dist = fightCam ? (aspect < 1 ? 5.6 : 5.3) : (aspect < 1 ? 5.1 : 4.9);
+      const eye = focus.clone().addScaledVector(view, dist);
       const floor = terrainHeight(hole, { x: eye.x, z: -eye.z });
-      eye.y = Math.max(focus.y + 0.6, floor + 1.2);
+      eye.y = Math.max(focus.y + 0.55, floor + 1.2);
       if (hole?.canopy) eye.y = Math.min(eye.y, Math.max(floor + 1.2, terrainHeight(hole, state.lie) + hole.canopy.height - 0.45));
       desired.lerp(eye, close);
-      look.lerp(focus.clone().add(new THREE.Vector3(0, aspect < 1 ? -0.6 : -0.2, 0)), close);
+      look.lerp(focus.clone().add(new THREE.Vector3(0, aspect < 1 ? -0.45 : -0.15, 0)), close);
       return true;
     },
     dispose() {

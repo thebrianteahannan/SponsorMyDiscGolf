@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
-import { MARSHAL_DURATION, marshalLine } from "@/lib/game/marshal";
+import { marshalLine, type MarshalHud } from "@/lib/game/marshal";
+import MarshalEncounter from "./MarshalEncounter";
 import { useGameSetting } from "./RadioPanel";
 
 export const SHOT_SECONDS = 30;
@@ -28,6 +29,8 @@ export function ShotClockToggle() {
 
 type ClockRound = { wind: object; strokes: number; penalties: number; finished: boolean; history: string[]; water?: unknown; stuck?: unknown; marshal?: boolean };
 
+const introHud = (): MarshalHud => ({ phase: "intro", line: marshalLine("intro"), you: 100, foe: 100, cleared: false });
+
 export default function ShotClock<R extends ClockRound>({ round, setRound, setMessage, paused, noScene }: {
   round: R;
   setRound: Dispatch<SetStateAction<R>>;
@@ -41,14 +44,28 @@ export default function ShotClock<R extends ClockRound>({ round, setRound, setMe
   const turn = round.wind;
   const [penalizedOn, setPenalizedOn] = useState<object | null>(null);
   const penalized = penalizedOn === turn;
-  const [line, setLine] = useState("");
+  const [hud, setHud] = useState<MarshalHud>(introHud);
   const remaining = useRef(SHOT_SECONDS);
+  const settled = useRef(false);
+  const cleared = useRef(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     void Promise.resolve().then(() => setSlot(anchor.current?.parentElement?.querySelector<HTMLElement>('[data-game="camera"]') ?? null));
   }, []);
   const idle = paused || round.finished || Boolean(round.water || round.stuck);
   const running = on && !idle && !round.marshal && !penalized;
+
+  const settle = (waived: boolean) => {
+    if (settled.current) return;
+    settled.current = true;
+    if (waived) {
+      setRound((r) => ({ ...r, marshal: false, history: [...r.history, "Slow play — won the fight, no penalty."] }));
+      setMessage("You won the fight. No penalty stroke.");
+      return;
+    }
+    setRound((r) => ({ ...r, strokes: r.strokes + 1, penalties: r.penalties + 1, marshal: false, history: [...r.history, "Slow play — one penalty stroke."] }));
+    setMessage("Too slow! The marshal gave you a one-stroke penalty.");
+  };
 
   useEffect(() => {
     if (!running) return;
@@ -70,31 +87,41 @@ export default function ShotClock<R extends ClockRound>({ round, setRound, setMe
       window.clearInterval(timer);
       setPenalizedOn(turn);
       scene.dispatchEvent(new CustomEvent("smdg:open-game-popup"));
-      setRound((r) => ({ ...r, strokes: r.strokes + 1, penalties: r.penalties + 1, marshal: true, history: [...r.history, "Slow play — one penalty stroke."] }));
-      setMessage("Too slow! The marshal gave you a one-stroke penalty.");
+      settled.current = false;
+      cleared.current = false;
+      setHud(introHud());
+      if (noScene) {
+        settled.current = true;
+        setRound((r) => ({ ...r, strokes: r.strokes + 1, penalties: r.penalties + 1, marshal: true, history: [...r.history, "Slow play — one penalty stroke."] }));
+        setMessage("Too slow! The marshal gave you a one-stroke penalty.");
+        return;
+      }
+      setRound((r) => ({ ...r, marshal: true }));
+      setMessage("The marshal is calling a slow play penalty.");
     }, 200);
     return () => window.clearInterval(timer);
-  }, [running, turn, setRound, setMessage]);
+  }, [running, turn, setRound, setMessage, noScene]);
 
   const active = Boolean(round.marshal);
   useEffect(() => {
     const scene = anchor.current?.parentElement;
     if (!active || !scene) return;
-    const done = () => setRound((r) => ({ ...r, marshal: false }));
     const heard = (e: Event) => {
-      const text = (e as CustomEvent<string>).detail;
-      if (text) setLine(text); else done();
+      const next = (e as CustomEvent<MarshalHud | null>).detail;
+      if (!next) { settle(!noScene && cleared.current); return; }
+      cleared.current = next.cleared;
+      setHud(next);
     };
-    scene.addEventListener("smdg:marshal-line", heard);
+    scene.addEventListener("smdg:marshal-hud", heard);
     scene.dispatchEvent(new CustomEvent("smdg:marshal", { detail: true }));
-    const fallback = window.setTimeout(done, (noScene ? 4 : MARSHAL_DURATION + 3) * 1000);
+    const fallback = window.setTimeout(() => settle(!noScene && cleared.current), (noScene ? 4 : 120) * 1000);
     return () => {
       window.clearTimeout(fallback);
-      scene.removeEventListener("smdg:marshal-line", heard);
+      scene.removeEventListener("smdg:marshal-hud", heard);
       scene.dispatchEvent(new CustomEvent("smdg:marshal", { detail: false }));
-      setLine("");
+      setHud(introHud());
     };
-  }, [active, noScene, setRound]);
+  }, [active, noScene, setRound, setMessage]);
 
   return (
     <div ref={anchor} data-shot-clock="" className="contents">
@@ -108,10 +135,11 @@ export default function ShotClock<R extends ClockRound>({ round, setRound, setMe
         >
           ⏱ {left}s
         </div>, slot) : null}
-      {active ? (
+      {active && !noScene ? <MarshalEncounter hud={hud} onSkip={() => settle(cleared.current)} /> : null}
+      {active && noScene ? (
         <div data-game="result" data-marshal="" role="dialog" aria-label="Slow play penalty" className="absolute inset-x-3 bottom-3 z-40 rounded-xl border border-red-400/70 bg-desk/95 p-3 text-center text-ink sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
           <h2 className="font-display text-2xl text-red-400">Slow play · +1 stroke</h2>
-          <p role="status" className="mt-1 min-h-6 text-sm">{line || marshalLine(0)}</p>
+          <p role="status" className="mt-1 min-h-6 text-sm">{marshalLine("intro")}</p>
           <button type="button" onClick={() => setRound((r) => ({ ...r, marshal: false }))} className="mt-2 cursor-pointer rounded-full border border-line px-4 py-1.5 text-sm font-semibold hover:border-neon">Skip</button>
         </div>
       ) : null}

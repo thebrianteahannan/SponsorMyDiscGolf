@@ -20,6 +20,7 @@ function readJson<T>(key: string): T | null {
 function saveSession(user: UserAccount, accessToken: string) {
   window.localStorage.setItem(SESSION_KEY, accessToken);
   window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+  window.dispatchEvent(new Event("smdg-user"));
 }
 
 export function getAccessToken() {
@@ -150,6 +151,7 @@ export async function loginUser(email: string, password: string, code?: string) 
 export function logoutUser() {
   window.localStorage.removeItem(SESSION_KEY);
   window.localStorage.removeItem(USER_KEY);
+  window.dispatchEvent(new Event("smdg-user"));
 }
 
 export async function saveUserProfile(profile: PlayerProfile) {

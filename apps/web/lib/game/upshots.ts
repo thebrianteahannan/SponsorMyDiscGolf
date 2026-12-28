@@ -4,6 +4,7 @@ import {
 } from "./holes";
 import type { DiscType, ThrowSettings, Wind } from "./physics";
 import { underBranchHeight } from "./lowBranches";
+import { noseTilt, windArc } from "./chainCatch";
 
 const RAD = Math.PI / 180;
 export const UPSHOT_RANGE = 60;
@@ -149,9 +150,10 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
     ? Math.min(holed ? 0.45 + d * 0.025 : d <= 10 ? 0.25 + d * 0.04 : 1.0 + d * 0.045, Math.max(0.05, hole.canopy.height - 1.7))
     : holed ? 0.45 + d * 0.025 : d <= 10 ? 0.25 + d * 0.04 : 1.0 + d * 0.045;
   const isPutt = putting || (d <= 10 && settings.puttType !== "short" && suitable);
-  const adjustedArc = isPutt
-    ? arc * (settings.puttingStance === "turbo" ? 1.6 : 1) * (settings.puttingRelease === "spin" ? 0.65 : 1)
+  const styledArc = isPutt
+    ? arc * (settings.puttingStance === "turbo" ? 1.6 : 1) * (settings.puttingRelease === "spin" ? 0.65 : 1) * (1 + noseTilt(settings) * 0.3)
     : arc;
+  const adjustedArc = Math.max(0.05, styledArc + windArc(wind, heading, d));
   return {
     target,
     endHeight: holed ? 0.92 * BASKET_SCALE : 0.04,

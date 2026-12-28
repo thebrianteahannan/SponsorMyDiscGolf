@@ -8,6 +8,7 @@ import { powerLoss, scaledThrow } from "./flightScale";
 import { getStraddle, lockStraddle } from "./straddle";
 import { closePuttMiss } from "./closePuttMiss";
 import { terrainHeight } from "./terrain";
+import { gripAccuracy, gripFactor } from "./sandbag";
 
 const RAD = Math.PI / 180;
 
@@ -105,7 +106,7 @@ export function throwDifficulty(hole: Hole, start: Point, settings: ThrowSetting
   if (intentionalRoller(settings)) difficulty += 0.15;
   if (settings.puttType === "jump") difficulty += distance(start, basketOf(hole)) <= 20 ? 0.15 : 0;
   if (settings.puttType === "step") difficulty += 0.05;
-  return difficulty;
+  return difficulty * gripFactor(hole, settings);
 }
 
 export function mistakeChance(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind, skill: PlayerSkill) {
@@ -163,6 +164,7 @@ export function executeSkillThrow(
     let chance: number;
     if (putting) {
       chance = puttingChance(hole, start, settings, wind, skill, error);
+      chance = Math.min(0.99, chance * gripAccuracy(hole, settings));
       if (!reasonablePutt) chance = 0;
     } else {
       chance = (0.03 + skill.accuracy / 100 * 0.07) * (d <= 20 ? 1.5 : 1);
@@ -187,7 +189,7 @@ export function executeSkillThrow(
       } };
     }
     if (reasonablePutt && !make) {
-      const close = closePuttMiss(hole, start, settings, result.sim, intended.sim, side, rand);
+      const close = closePuttMiss(hole, start, settings, result.sim, intended.sim, side, rand, wind);
       if (close.basketHit) return { ...result, sim: close };
     }
     if (result.sim.outcome !== "holed") {

@@ -1,7 +1,9 @@
 import * as THREE from "three";
-import type { Avatar } from "@/lib/game/avatar";
+import { HEIGHT_RANGE, WIDTH_RANGE, type Avatar } from "@/lib/game/avatar";
 import { addFacialHair } from "./facialHair";
 import { createHairWithoutBangs } from "./hairGeometry";
+import { addShirtPrint } from "./shirtPrint";
+import { addShirtStyle } from "./shirtStyle";
 
 /** Builds a character facing local -Z. */
 export function createAvatarModel(avatar: Avatar, shadows = true) {
@@ -34,31 +36,36 @@ export function createAvatarModel(avatar: Avatar, shadows = true) {
   const limb = (parent: THREE.Object3D, color: string, radius: number, length: number, y: number) =>
     add(parent, new THREE.CapsuleGeometry(radius, length, 6, 12), color, 0, y, 0);
 
-  const width = avatar.build === "slim" ? 0.86 : avatar.build === "broad" ? 1.18 : 1;
+  const width = avatar.width ?? WIDTH_RANGE.default;
+  const height = (avatar.height ?? HEIGHT_RANGE.default) / HEIGHT_RANGE.default;
+  const depth = 1 + (width - 1) * 0.6;
+  const thickness = 1 + (width - 1) * 0.5;
 
   const legs: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const leg = new THREE.Group();
-    leg.position.set(side * 0.12 * width, 0.88, 0);
+    leg.position.set(side * 0.12 * width, 0.08 + 0.8 * height, 0);
     body.add(leg);
     legs.push(leg);
-    limb(leg, avatar.lower === "pants" ? avatar.pants : avatar.skin, 0.085, 0.55, -0.36);
-    limb(leg, avatar.pants, 0.105, avatar.lower === "pants" ? 0.55 : 0.22, avatar.lower === "pants" ? -0.36 : -0.18);
-    sphere(leg, avatar.shoes, 0, -0.8, -0.055, 0.1, 0.075, 0.17);
+    limb(leg, avatar.lower === "pants" ? avatar.pants : avatar.skin, 0.085 * thickness, 0.55 * height, -0.36 * height);
+    limb(leg, avatar.pants, 0.105 * thickness, (avatar.lower === "pants" ? 0.55 : 0.22) * height, (avatar.lower === "pants" ? -0.36 : -0.18) * height);
+    sphere(leg, avatar.shoes, 0, -0.8 * height, -0.055, 0.1, 0.075, 0.17);
   }
 
   const torso = new THREE.Group();
-  torso.position.y = 0.9;
+  torso.position.y = 0.1 + 0.8 * height;
   body.add(torso);
-  const hips = sphere(torso, avatar.pants, 0, 0.02, 0, 0.22 * width, 0.14, 0.14);
+  const hips = sphere(torso, avatar.pants, 0, 0.02, 0, 0.22 * width, 0.14, 0.14 * depth);
   hips.castShadow = shadows;
-  const chest = add(torso, new THREE.CylinderGeometry(0.23, 0.2, 0.55, 20), avatar.shirt, 0, 0.32, 0);
-  chest.scale.set(width, 1, 0.62);
-  sphere(torso, avatar.shirt, 0, 0.57, 0, 0.25 * width, 0.12, 0.145);
-  add(torso, new THREE.CylinderGeometry(0.065, 0.07, 0.14, 12), avatar.skin, 0, 0.7, 0);
+  const chest = add(torso, new THREE.CylinderGeometry(0.23, 0.2, 0.55 * height, 20), avatar.shirt, 0, 0.32 * height, 0);
+  chest.scale.set(width, 1, 0.62 * depth);
+  sphere(torso, avatar.shirt, 0, 0.57 * height, 0, 0.25 * width, 0.12, 0.145 * depth);
+  add(torso, new THREE.CylinderGeometry(0.065, 0.07, 0.14, 12), avatar.skin, 0, 0.57 * height + 0.13, 0);
+  addShirtStyle(torso, avatar, add, width, height, depth);
+  const disposePrint = addShirtPrint(torso, avatar, width, height, depth, shadows);
 
   const head = new THREE.Group();
-  head.position.y = 0.88;
+  head.position.y = 0.57 * height + 0.31;
   torso.add(head);
   sphere(head, avatar.skin, 0, 0, 0, 0.16, 0.19, 0.16);
   sphere(head, avatar.skin, -0.16, 0, 0, 0.035, 0.05, 0.035);
@@ -122,16 +129,16 @@ export function createAvatarModel(avatar: Avatar, shadows = true) {
   const arms: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
-    arm.position.set(side * 0.27 * width, 0.55, 0);
+    arm.position.set(side * 0.27 * width, 0.55 * height, 0);
     torso.add(arm);
-    sphere(arm, avatar.shirt, 0, -0.03, 0, 0.09, 0.12, 0.09);
-    limb(arm, avatar.skin, 0.055, 0.42, -0.29);
-    sphere(arm, avatar.skin, 0, -0.57, 0, 0.065);
+    sphere(arm, avatar.shirt, 0, -0.03, 0, 0.09 * thickness, 0.12, 0.09 * thickness);
+    limb(arm, avatar.sleeves === "long" ? avatar.shirt : avatar.skin, 0.055 * thickness, 0.42 * height, -0.29 * height);
+    sphere(arm, avatar.skin, 0, -0.57 * height, 0, 0.065);
     arm.rotation.z = side * 0.1;
     arms.push(arm);
   }
 
-  const heldDisc = add(arms[1], new THREE.CylinderGeometry(0.13, 0.13, 0.018, 32), "#ffd23f", 0, -0.6, -0.06);
+  const heldDisc = add(arms[1], new THREE.CylinderGeometry(0.13, 0.13, 0.018, 32), "#ffd23f", 0, -0.57 * height - 0.03, -0.06);
 
   function dispose() {
     const geometries = new Set<THREE.BufferGeometry>();
@@ -141,9 +148,10 @@ export function createAvatarModel(avatar: Avatar, shadows = true) {
     });
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
+    disposePrint();
   }
 
-  return { group, body, torso, head, arms, legs, heldDisc, dispose };
+  return { group, body, torso, head, arms, legs, heldDisc, height, thickness, dispose };
 }
 
 export type AvatarModel = ReturnType<typeof createAvatarModel>;

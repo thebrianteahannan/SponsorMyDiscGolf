@@ -32,8 +32,8 @@ export default function AvatarPreview({ avatar, className = "h-80" }: { avatar: 
         light.position.set(2, 4, -4);
         scene.add(light);
         const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 20);
-        camera.position.set(0, 1.25, -3.8);
-        camera.lookAt(0, 1, 0);
+        camera.position.set(0, 1.4, -4.5);
+        camera.lookAt(0, 1.15, 0);
 
         const turntable = new THREE.Group();
         scene.add(turntable);

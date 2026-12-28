@@ -3,6 +3,8 @@ import { isTreeType, parseTerrain } from "./terrain";
 export const FT = 0.3048;
 export const MPH = 0.44704;
 export const BASKET_SCALE = 1.5;
+/** Scale that gives the 0.54-wide game disc a real 21 cm diameter beside the basket. */
+export const BASKET_DISC_SCALE = 0.212 * BASKET_SCALE / 0.54;
 
 export type Point = { x: number; z: number };
 export type TreeType = "deciduous" | "pine" | "birch" | "oak" | "willow" | "overhanging";

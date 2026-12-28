@@ -2,9 +2,9 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useContext, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { GameHoleContext, saveReturnHole } from "@/components/game/gameReturn";
-import { DEFAULT_AVATAR, FACIAL_HAIR, randomAvatar, type Avatar } from "@/lib/game/avatar";
+import { DEFAULT_AVATAR, FACIAL_HAIR, HEIGHT_RANGE, WIDTH_RANGE, buildForWidth, formatHeight, randomAvatar, type Avatar, type ShirtPrint } from "@/lib/game/avatar";
 
 const AvatarPreview = dynamic(() => import("./AvatarPreview"), {
   ssr: false,
@@ -16,16 +16,19 @@ const inputClass = "mt-1 w-full rounded-lg border border-line bg-inset px-3 py-2
 export default function AvatarEditor({
   initial,
   loggedIn,
+  shirtPrint,
   onSave,
   onCancel,
 }: {
   initial: Avatar | null;
   loggedIn: boolean;
+  shirtPrint?: ShirtPrint;
   onSave: (avatar: Avatar) => Promise<void>;
   onCancel?: () => void;
 }) {
   const hole = useContext(GameHoleContext);
   const [draft, setDraft] = useState<Avatar>(() => initial ?? { ...DEFAULT_AVATAR });
+  const preview = useMemo(() => ({ ...draft, ...shirtPrint }), [draft, shirtPrint]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -62,12 +65,43 @@ export default function AvatarEditor({
   return (
     <div className="grid gap-5 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <div>
-        <AvatarPreview avatar={draft} className="h-80 sm:h-[440px]" />
+        <AvatarPreview avatar={preview} className="h-80 sm:h-[440px]" />
         <button type="button" disabled={saving} onClick={() => setDraft(randomAvatar())} className="mt-3 w-full rounded-full border border-line px-4 py-2 text-sm font-semibold">
           Randomize avatar
         </button>
       </div>
       <fieldset disabled={saving} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm">
+            Height <span className="text-neon">{formatHeight(draft.height)}</span>
+            <input
+              type="range"
+              min={HEIGHT_RANGE.min}
+              max={HEIGHT_RANGE.max}
+              step={1}
+              value={draft.height}
+              aria-valuetext={formatHeight(draft.height)}
+              onChange={(e) => set("height", Number(e.target.value))}
+              className="mt-3 block w-full cursor-pointer accent-[#3dff6e]"
+            />
+          </label>
+          <label className="text-sm">
+            Width <span className="text-neon">{Math.round(draft.width * 100)}%</span>
+            <input
+              type="range"
+              min={WIDTH_RANGE.min}
+              max={WIDTH_RANGE.max}
+              step={0.01}
+              value={draft.width}
+              aria-valuetext={`${Math.round(draft.width * 100)}%`}
+              onChange={(e) => {
+                const width = Number(e.target.value);
+                setDraft((d) => ({ ...d, width, build: buildForWidth(width) }));
+              }}
+              className="mt-3 block w-full cursor-pointer accent-[#3dff6e]"
+            />
+          </label>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           {color("skin", "Skin")}
           {color("hair", "Hair color")}
@@ -79,14 +113,6 @@ export default function AvatarEditor({
               <option value="curly">Curly</option>
               <option value="ponytail">Ponytail</option>
               <option value="bald">Bald</option>
-            </select>
-          </label>
-          <label className="text-sm">
-            Build
-            <select className={inputClass} value={draft.build} onChange={(e) => set("build", e.target.value as Avatar["build"])}>
-              <option value="slim">Slim</option>
-              <option value="average">Average</option>
-              <option value="broad">Broad</option>
             </select>
           </label>
           <label className="text-sm">
@@ -110,6 +136,20 @@ export default function AvatarEditor({
             </select>
           </label>
           {color("shirt", "Shirt")}
+          <label className="text-sm">
+            Shirt style
+            <select className={inputClass} value={draft.shirtStyle} onChange={(e) => set("shirtStyle", e.target.value as Avatar["shirtStyle"])}>
+              <option value="dryfit">Dry fit</option>
+              <option value="polo">Polo</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            Sleeves
+            <select className={inputClass} value={draft.sleeves} onChange={(e) => set("sleeves", e.target.value as Avatar["sleeves"])}>
+              <option value="short">Short sleeves</option>
+              <option value="long">Long sleeves</option>
+            </select>
+          </label>
           {color("pants", "Bottoms color")}
           <label className="text-sm">
             Bottoms

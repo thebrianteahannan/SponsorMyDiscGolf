@@ -13,7 +13,8 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
   getState: () => SceneState;
 }) {
   const parent = canvas.parentElement ?? document.body;
-  let showSigns = false;
+  let showSigns = true;
+  parent.setAttribute("data-show-signs", "");
   let hintUntil = 0;
   let hintHover = false;
 
@@ -75,7 +76,6 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
   function positionMenu() {
     const menu = parent.querySelector<HTMLElement>("[data-disc-choices]");
     if (!menu || menu.hidden) return;
-    if (menu.textContent?.includes("Adjust the hyzer and nose angle if needed before throwing.")) return;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     const w = menu.offsetWidth, h = menu.offsetHeight;
     const p = disc.getWorldPosition(new THREE.Vector3()).project(camera);
@@ -115,9 +115,9 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
           sign.visible = scenic || Boolean((sign.userData.sign as SignInfo | undefined)?.sponsor);
         }
       }
-      if (bag) bag.visible = scenic || Boolean(bagMenu && !bagMenu.hidden);
+      if (bag) bag.visible = scenic || Boolean(settings?.needsDisc) || Boolean(bagMenu && !bagMenu.hidden) || Boolean(bag.userData.sandbag?.active());
 
-      toggle("data-context-hide-controls", Boolean(settings) && !linedUp);
+      toggle("data-context-hide-controls", Boolean(settings?.needsDisc || bag?.userData.sandbag?.active()));
       toggle("data-context-hide-circles", distance(state.lie, basketOf(hole)) > 30);
       toggle("data-context-hide-hint", !linedUp || !(hintHover || Date.now() < hintUntil));
 

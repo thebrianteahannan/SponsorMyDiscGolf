@@ -2,16 +2,17 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useAvatar from "./useAvatar";
-import { parseAvatar, type Avatar } from "@/lib/game/avatar";
+import { parseAvatar, type Avatar, type ShirtPrint } from "@/lib/game/avatar";
 import { getAccessToken } from "@/lib/storage";
 
 const AvatarPreview = dynamic(() => import("./AvatarPreview"), { ssr: false });
 const AvatarEditor = dynamic(() => import("./AvatarEditor"), { ssr: false });
 
 export default function ProfileAvatar() {
-  const { avatar, save, loaded, error } = useAvatar();
+  const { avatar, save, loaded, error, shirtPrint } = useAvatar();
+  const preview = useMemo(() => avatar && { ...avatar, ...shirtPrint }, [avatar, shirtPrint]);
   const [editing, setEditing] = useState(false);
 
   return (
@@ -22,6 +23,7 @@ export default function ProfileAvatar() {
           <AvatarEditor
             initial={avatar}
             loggedIn
+            shirtPrint={shirtPrint}
             onSave={async (next) => {
               await save(next);
               setEditing(false);
@@ -30,7 +32,7 @@ export default function ProfileAvatar() {
           />
         ) : (
           <div className={avatar ? "grid items-center gap-4 sm:grid-cols-[220px_1fr]" : ""}>
-            {avatar ? <AvatarPreview avatar={avatar} className="h-64" /> : null}
+            {preview ? <AvatarPreview avatar={preview} className="h-64" /> : null}
             <div className="space-y-3">
               <p className="text-sm text-muted">
                 {avatar ? "This is the character you play as in the disc golf game." : "Create a character to play as in the disc golf game."}
@@ -50,8 +52,11 @@ export default function ProfileAvatar() {
   );
 }
 
-export function PublicProfileAvatar({ slug }: { slug: string }) {
+export function PublicProfileAvatar({ slug, shirtPrint }: { slug: string; shirtPrint?: ShirtPrint }) {
   const [avatar, setAvatar] = useState<Avatar | null>(null);
+  const shirtName = shirtPrint?.shirtName ?? "";
+  const shirtSponsor = shirtPrint?.shirtSponsor ?? "";
+  const preview = useMemo(() => avatar && { ...avatar, shirtName, shirtSponsor }, [avatar, shirtName, shirtSponsor]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,11 +79,11 @@ export function PublicProfileAvatar({ slug }: { slug: string }) {
     return () => controller.abort();
   }, [slug]);
 
-  if (!avatar) return null;
+  if (!preview) return null;
   return (
     <section className="rounded-2xl border border-line bg-card p-5">
       <h2 className="mb-3 font-display text-2xl">Game avatar</h2>
-      <AvatarPreview avatar={avatar} className="h-72" />
+      <AvatarPreview avatar={preview} className="h-72" />
     </section>
   );
 }

@@ -65,7 +65,7 @@ export function attachDiscAngleDrag({ canvas, camera, disc, getState, disabled, 
 
   function available() {
     const s = handler?.guide?.settings;
-    return Boolean(s && !disabled() && disc.visible &&
+    return Boolean(s && !s.needsDisc && !disabled() && disc.visible &&
       !parent.hasAttribute("data-exploring") && !parent.closest("[data-exploring]"));
   }
 
@@ -190,7 +190,7 @@ export function attachDiscAngleDrag({ canvas, camera, disc, getState, disabled, 
     const dragging = Boolean(drag?.moved);
     const overlayOpen = [...parent.querySelectorAll<HTMLElement>("[data-disc-bag], [data-sign-preview], [role=dialog]")]
       .some((el) => !el.hidden);
-    if (!handler?.guide || disabled() || !disc.visible ||
+    if (!handler?.guide || handler.guide.settings.needsDisc || disabled() || !disc.visible ||
         parent.hasAttribute("data-exploring") || parent.closest("[data-exploring]") ||
         (overlayOpen && !dragging)) {
       tip.hidden = true;

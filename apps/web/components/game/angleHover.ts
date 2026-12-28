@@ -6,6 +6,8 @@ import { attachDiscBag } from "./discBag";
 import { attachDiscAngleDrag } from "./discAngleDrag";
 import { attachSignHover } from "./signHover";
 import { createContextualView } from "./contextualView";
+import { attachPickDisc } from "./pickDisc";
+import { attachSandbag } from "./sandbagControl";
 import type { Hole } from "@/lib/game/holes";
 
 type Options = {
@@ -20,10 +22,14 @@ type Options = {
   dragging: () => boolean;
 };
 
-export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hole, getState, disabled, dragging }: Options) {
+export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hole, getState, disabled: blocked, dragging }: Options) {
+  let sandbag: ReturnType<typeof attachSandbag> | null = null;
+  const disabled = () => blocked() || Boolean(sandbag?.active());
   let discAngleDrag: ReturnType<typeof attachDiscAngleDrag> | null = null;
   const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging: () => dragging() || Boolean(discAngleDrag?.active()) });
   const discBag = attachDiscBag({ scene, hole, canvas, camera, disabled, dragging });
+  const pickDisc = attachPickDisc({ scene, hole, canvas, camera, getState, disabled });
+  sandbag = attachSandbag({ scene, hole, canvas, getState, disabled: blocked });
   discAngleDrag = attachDiscAngleDrag({
     canvas, camera, disc, getState, disabled,
     overDisc: discHover.overDisc,
@@ -33,7 +39,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   const signHover = attachSignHover({
     scene, canvas, camera, dragging,
     blocked: (e) => {
-      if (discHover.overDisc(e)) return true;
+      if (discHover.overDisc(e) || pickDisc.over(e)) return true;
       const bag = scene.getObjectByName("disc-bag");
       if (!bag || !bag.visible) return false;
       const rect = canvas.getBoundingClientRect();
@@ -125,6 +131,8 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   const contextualView = createContextualView({ scene, canvas, camera, disc, previewLine, hole, getState });
   function render() {
     discHover.render();
+    pickDisc.render();
+    sandbag?.render();
     contextualView.render();
     discAngleDrag?.render();
     discBag.render();
@@ -277,6 +285,8 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     onThrow(next: Parameters<typeof discHover.onThrow>[0]) {
       discHover.onThrow(next);
       discBag.onThrow(next);
+      pickDisc.onThrow(next);
+      sandbag?.onThrow(next);
       discAngleDrag?.onThrow(next);
     },
     render,
@@ -286,6 +296,8 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
       discAngleDrag?.dispose();
       discHover.dispose();
       discBag.dispose();
+      pickDisc.dispose();
+      sandbag?.dispose();
       signHover.dispose();
       parent.removeEventListener("pointermove", move);
       parent.removeEventListener("pointerdown", down, true);

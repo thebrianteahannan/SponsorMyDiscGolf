@@ -261,7 +261,8 @@ export function createPuttingCircles(scene: THREE.Scene, canvas: HTMLCanvasEleme
   }
 
   return {
-    render(position: Point, aim: number, camera: THREE.PerspectiveCamera, lie: Point = position) {
+    render(position: Point, aim: number, camera: THREE.PerspectiveCamera, lie: Point = position, hideLabels = false) {
+      labelsRoot.style.visibility = hideLabels ? "hidden" : "";
       renderLabels(camera, position, lie);
       const dx = position.x - basket.x;
       const dz = position.z - basket.z;

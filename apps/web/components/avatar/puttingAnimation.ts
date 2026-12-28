@@ -118,7 +118,7 @@ export function applyPutting(
   for (let i = 0; i < 2; i++) {
     const hip = model.legs[i].getWorldPosition(new THREE.Vector3());
     const horizontal = Math.hypot(hip.x - feet[i].x, hip.z - feet[i].z);
-    const vertical = Math.sqrt(Math.max(0.04, 0.79 * 0.79 - horizontal * horizontal));
+    const vertical = Math.sqrt(Math.max(0.04, (0.79 * model.height) ** 2 - horizontal * horizontal));
     const excess = hip.y - feet[i].y - vertical;
     if (excess > 0) {
       model.body.position.y -= excess;

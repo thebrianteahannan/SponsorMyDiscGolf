@@ -8,6 +8,8 @@ import { headingTo, teeOf, type Hole } from "@/lib/game/holes";
 import type { ThrowHandler } from "@/lib/game/shortGame";
 import { discDistances } from "@/lib/game/discDistances";
 import { formatFeet, getDistanceUnit } from "@/lib/game/units";
+import type { DiscRecommendation } from "@/lib/game/recommendDisc";
+import type { ThrowGuide } from "@/lib/game/lineUp";
 
 type Options = {
   scene: THREE.Object3D;
@@ -63,10 +65,12 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
 
   const visibleDiscs = ["driver", "putter", "fairway", "approach", "midrange", "driver-fast", "midrange-glide"];
   const discGeometry = new THREE.CylinderGeometry(0.27, 0.27, 0.025, 40);
-  visibleDiscs.forEach((id, i) => {
+  bag.userData.discs = visibleDiscs.map((id, i) => {
     const disc = DISCS.find((d) => d.id === id)!;
     const mesh = add(discGeometry, disc.color, 0, 0.57 + (i % 2) * 0.025, -0.19 + i * 0.062);
     mesh.rotation.x = Math.PI / 2 + (i - 3) * 0.035;
+    mesh.userData.baseY = mesh.position.y;
+    return mesh;
   });
 
   const teeSigns = createTeeSigns(scene, hole);
@@ -112,6 +116,16 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
   let pinnedAnchor: { left: number; right: number; top: number; bottom: number; panel: boolean } | null = null;
   let mobileLayout: string | null = null;
   let returnToThrow = false;
+  let recommended: { lie: ThrowGuide["lie"]; wind: ThrowGuide["wind"]; skill: ThrowHandler["skill"]; value: DiscRecommendation } | null = null;
+
+  function recommendation() {
+    const guide = handler?.guide;
+    if (!guide) return null;
+    if (!recommended || recommended.lie !== guide.lie || recommended.wind !== guide.wind || recommended.skill !== handler?.skill) {
+      recommended = { lie: guide.lie, wind: guide.wind, skill: handler?.skill, value: guide.recommend() };
+    }
+    return recommended.value;
+  }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
@@ -170,11 +184,14 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     const details = document.createElement("span");
     details.className = "flex flex-wrap items-baseline gap-x-2";
     details.append(distance, flight);
-    text.append(name, details);
+    const badge = document.createElement("span");
+    badge.className = "mt-0.5 block text-[11px] font-semibold text-neon group-hover:text-desk";
+    badge.hidden = true;
+    text.append(name, details, badge);
     button.append(swatch, text);
     button.addEventListener("click", () => choose({ discId: disc.id }));
     grid.appendChild(button);
-    return { button, disc, flight, distance };
+    return { button, disc, flight, distance, badge };
   });
 
   function project(point: THREE.Vector3) {
@@ -242,7 +259,8 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
     const stability = current?.stability ?? "stock";
     const skill = handler?.skill;
     const throwStyle = handler?.style ?? "backhand";
-    const key = `${getDistanceUnit()}|${current?.needsDisc}|${current?.discId}|${stability}|${skill?.id}|${skill?.name}|${skill?.maxDrive}|${throwStyle}`;
+    const suggestion = recommendation();
+    const key = `${getDistanceUnit()}|${current?.needsDisc}|${current?.discId}|${stability}|${skill?.id}|${skill?.name}|${skill?.maxDrive}|${throwStyle}|${suggestion?.discId}|${suggestion?.stability}`;
     if (key !== lastKey) {
       lastKey = key;
       const style = (active: boolean) =>
@@ -255,13 +273,24 @@ export function attachDiscBag({ scene, hole, canvas, camera, disabled, dragging 
         item.button.style.paddingLeft = item.button.style.paddingRight = "2px";
         item.button.style.fontSize = "11px";
         item.button.setAttribute("aria-pressed", String(active));
+        const suggested = suggestion?.stability === item.stability;
+        item.button.textContent = suggested ? `${item.stability} ★` : item.stability;
+        item.button.title = suggested ? "Recommended stability" : "";
+        item.button.setAttribute("aria-label", suggested ? `${item.stability}, recommended` : item.stability);
       }
       const distances = skill ? discDistances(skill, stability, throwStyle) : null;
       estimate.textContent = skill ? `Estimated air distance · ${skill.name}` : "";
       estimate.hidden = !skill;
       for (const item of choices) {
         const active = !current?.needsDisc && item.disc.id === current?.discId;
-        item.button.className = `${style(active)} flex items-center gap-2 text-left`;
+        const suggested = suggestion?.discId === item.disc.id;
+        item.button.className = `${suggested && !active ? style(false).replace("border-line", "border-neon") : style(active)} group flex items-center gap-2 text-left`;
+        item.badge.hidden = !suggested;
+        if (suggested && suggestion) {
+          item.badge.textContent = suggestion.stability === stability
+            ? "★ Recommended"
+            : `★ Recommended: ${suggestion.stability[0].toUpperCase()}${suggestion.stability.slice(1)}`;
+        }
         item.button.setAttribute("aria-pressed", String(active));
         item.flight.textContent = flightLabel(flightFor(item.disc, stability));
         item.distance.textContent = distances ? `About ${formatFeet(distances[item.disc.id])}` : "";

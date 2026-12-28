@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import type { Motion } from "@/components/avatar/gameAvatar";
 import type { ThrowMode } from "@/components/avatar/throwAnimation";
-import { DISCS, type Frame, type ThrowSettings } from "@/lib/game/physics";
+import { DISCS, type Frame, type Simulation, type ThrowSettings } from "@/lib/game/physics";
 import type { SceneState } from "./gameScene";
-import type { Point } from "@/lib/game/holes";
+import { BASKET_DISC_SCALE, type Point } from "@/lib/game/holes";
 import { canChoosePutt } from "@/lib/game/upshots";
 
 const smooth = (x: number) => {
@@ -17,7 +17,8 @@ type PlaybackAvatar = {
   finish: () => void;
   motion: () => Motion | null;
   grip: () => { hand: THREE.Vector3; grip: THREE.Vector3 } | null;
-  holdGrip?: (forehand: boolean) => void;
+  holdGrip?: (forehand: boolean, power?: boolean) => void;
+  holdBackhand?: (preferred: THREE.Vector3) => void;
 };
 
 export function getThrowMode(state: SceneState, basket: Point, tee?: Point): ThrowMode {
@@ -37,6 +38,10 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
   const offset = new THREE.Vector3();
   const releaseQuaternion = new THREE.Quaternion();
   let releaseScale = 1;
+  let basketContact: Frame | null = null;
+  let holed = false;
+  let passedContact = false;
+  let contactTime = 0;
 
   function hold() {
     const grip = avatar.grip();
@@ -74,7 +79,9 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
       .addScaledVector(outward, -0.29)
       .addScaledVector(normal, 0.018);
     disc.visible = true;
-    avatar.holdGrip?.(settings?.style === "forehand" && motion.mode !== "jump" && motion.mode !== "step");
+    const backhand = settings?.style !== "forehand" && (motion.mode === "drive" || motion.mode === "approach" || motion.mode === "short");
+    if (backhand) avatar.holdBackhand?.(grip.grip);
+    avatar.holdGrip?.(settings?.style === "forehand" && motion.mode !== "jump" && motion.mode !== "step", backhand);
   }
 
   function releaseBlend(f: Frame, first: Frame, time: number) {
@@ -96,7 +103,7 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
       avatar.throwDisc(state, mode);
     },
     /** Advances the flight clock and returns false while the avatar is still holding the disc. */
-    advance(animation: { elapsed: number }, state: SceneState, delta: number, time: number) {
+    advance(animation: { elapsed: number; sim: Simulation }, state: SceneState, delta: number, time: number) {
       avatar.update(state, true, delta, time);
       const motion = avatar.motion();
       if (motion && motion.time < motion.release) {
@@ -108,12 +115,20 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
         releaseQuaternion.copy(disc.quaternion);
         releaseScale = disc.scale.x;
         flightTime = 0;
+        const sim = animation.sim;
+        holed = sim.outcome === "holed";
+        const contact = sim.chainHit?.frame ?? sim.basketHit?.frame;
+        const index = contact ?? (holed ? sim.frames.length - 1 : -1);
+        basketContact = sim.frames[index] ?? null;
+        contactTime = index * sim.dt;
+        passedContact = false;
         offset.copy(disc.position);
         animation.elapsed = 0;
         return true;
       }
       animation.elapsed += delta * 1.35;
       flightTime += delta;
+      passedContact = animation.elapsed >= contactTime;
       return true;
     },
     place(placeDisc: (f: Frame) => void, focus: Frame, first: Frame) {
@@ -125,7 +140,16 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
       }
       const blend = releaseBlend(focus, first, flightTime);
       disc.position.addScaledVector(offset, 1 - blend);
-      disc.scale.setScalar(THREE.MathUtils.lerp(releaseScale, 1, smooth(flightTime / 0.25)));
+      let size = THREE.MathUtils.lerp(releaseScale, 1, smooth(flightTime / 0.25));
+      if (basketContact) {
+        // Bring the disc to its true size relative to the basket as it arrives.
+        const total = Math.hypot(basketContact.x - first.x, basketContact.z - first.z);
+        const left = Math.hypot(basketContact.x - focus.x, basketContact.z - focus.z);
+        const reach = Math.min(6, Math.max(0.5, total * 0.8));
+        const near = passedContact ? (holed ? 1 : 1 - smooth(left / 0.6)) : smooth(1 - left / reach);
+        size = THREE.MathUtils.lerp(size, BASKET_DISC_SCALE, near);
+      }
+      disc.scale.setScalar(size);
       if (flightTime < 0.15) {
         const target = disc.quaternion.clone();
         disc.quaternion.copy(releaseQuaternion).slerp(target, smooth(flightTime / 0.15));
@@ -150,7 +174,8 @@ export function createThrowPlayback(avatar: PlaybackAvatar, disc: THREE.Group, b
     },
     finish() {
       avatar.finish();
-      disc.scale.setScalar(1);
+      disc.scale.setScalar(released && holed ? BASKET_DISC_SCALE : 1);
+      basketContact = null;
       disc.visible = true;
     },
   };

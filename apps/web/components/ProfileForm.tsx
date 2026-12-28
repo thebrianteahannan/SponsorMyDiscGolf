@@ -16,6 +16,7 @@ import { safePlayerPhoto } from "@/lib/playerPhoto";
 import ProfileVisibility from "@/components/ProfileVisibility";
 import SocialDiscovery from "@/components/SocialDiscovery";
 import SponsorRatingCard from "@/components/SponsorRatingCard";
+import SponsorNameFields from "@/components/SponsorNameFields";
 import { useBrowserStorage } from "@/components/useBrowserStorage";
 import { useProfileSocialSearch } from "@/components/useProfileSocialSearch";
 import { ProfileSaveStatus, useProfileAutosave } from "@/components/useProfileAutosave";
@@ -336,6 +337,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
               ))}
             </div>
           </fieldset>
+          <SponsorNameFields profile={profile} update={update} />
         </section>
       ) : null}
 

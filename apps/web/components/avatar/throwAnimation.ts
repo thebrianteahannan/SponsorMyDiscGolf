@@ -154,9 +154,10 @@ function solveLimb(upper: THREE.Object3D, lower: THREE.Object3D, targetWorld: TH
 }
 
 export function createThrowRig(model: AvatarModel, shadows: boolean) {
+  const h = model.height, k = model.thickness;
   function mesh(parent: THREE.Object3D, geometry: THREE.BufferGeometry, source: THREE.Mesh, y: number) {
     const m = new THREE.Mesh(geometry, source.material);
-    m.position.y = y;
+    m.position.y = y * h;
     m.castShadow = shadows;
     m.receiveShadow = shadows;
     parent.add(m);
@@ -168,13 +169,13 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
     const hand = arm.children[2] as THREE.Mesh;
     const upper = new THREE.Group();
     const lower = new THREE.Group();
-    lower.position.y = -0.28;
+    lower.position.y = -0.28 * h;
     upper.add(lower);
     arm.add(upper);
-    mesh(upper, new THREE.CapsuleGeometry(0.055, 0.20, 6, 12), original, -0.14);
-    mesh(lower, new THREE.CapsuleGeometry(0.048, 0.20, 6, 12), original, -0.14);
+    mesh(upper, new THREE.CapsuleGeometry(0.055 * k, 0.20 * h, 6, 12), original, -0.14);
+    mesh(lower, new THREE.CapsuleGeometry(0.048 * k, 0.20 * h, 6, 12), original, -0.14);
     const newHand = hand.clone();
-    newHand.position.set(0, -0.29, 0);
+    newHand.position.set(0, -0.29 * h, 0);
     lower.add(newHand);
     upper.visible = false;
     return { arm, upper, lower, hand: newHand, original: [original, hand] };
@@ -184,18 +185,18 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
     const inner = leg.children[0] as THREE.Mesh;
     const pants = leg.children[1] as THREE.Mesh;
     const shoe = leg.children[2] as THREE.Mesh;
-    const shorts = pants.position.y > -0.3;
+    const shorts = pants.position.y > -0.3 * h;
     const upper = new THREE.Group();
     const lower = new THREE.Group();
     const foot = new THREE.Group();
-    lower.position.y = -0.40;
-    foot.position.y = -0.40;
+    lower.position.y = -0.40 * h;
+    foot.position.y = -0.40 * h;
     upper.add(lower);
     lower.add(foot);
     leg.add(upper);
-    mesh(upper, new THREE.CapsuleGeometry(0.085, 0.25, 6, 12), inner, -0.20);
-    mesh(upper, new THREE.CapsuleGeometry(0.105, shorts ? 0.16 : 0.25, 6, 12), pants, shorts ? -0.15 : -0.20);
-    mesh(lower, new THREE.CapsuleGeometry(shorts ? 0.075 : 0.09, 0.25, 6, 12), shorts ? inner : pants, -0.20);
+    mesh(upper, new THREE.CapsuleGeometry(0.085 * k, 0.25 * h, 6, 12), inner, -0.20);
+    mesh(upper, new THREE.CapsuleGeometry(0.105 * k, (shorts ? 0.16 : 0.25) * h, 6, 12), pants, shorts ? -0.15 : -0.20);
+    mesh(lower, new THREE.CapsuleGeometry((shorts ? 0.075 : 0.09) * k, 0.25 * h, 6, 12), shorts ? inner : pants, -0.20);
     const newShoe = shoe.clone();
     newShoe.position.set(0, 0, -0.055);
     foot.add(newShoe);
@@ -227,6 +228,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       leftHand: THREE.Vector3;
       leftLift: number;
       footPitch?: [number, number];
+      elbow?: THREE.Vector3;
     }) {
       enable(true);
       arms[0].arm.rotation.set(0, 0, -0.1);
@@ -237,20 +239,20 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         leg.foot.quaternion.identity();
       }
       model.group.updateMatrixWorld(true);
-      const pole = new THREE.Vector3(0.55, -1, 0.1)
+      const pole = stance?.elbow?.clone() ?? new THREE.Vector3(0.55, -1, 0.1)
         .applyQuaternion(model.torso.getWorldQuaternion(new THREE.Quaternion()));
-      solveLimb(arms[1].arm, arms[1].lower, target, pole, 0.28, 0.29);
+      solveLimb(arms[1].arm, arms[1].lower, target, pole, 0.28 * h, 0.29 * h);
       if (!stance) return arms[1].hand.getWorldPosition(new THREE.Vector3());
 
       const torsoRotation = model.torso.getWorldQuaternion(new THREE.Quaternion());
       solveLimb(arms[0].arm, arms[0].lower, stance.leftHand,
-        new THREE.Vector3(-0.7, -1, 0.2).applyQuaternion(torsoRotation), 0.28, 0.29);
+        new THREE.Vector3(-0.7, -1, 0.2).applyQuaternion(torsoRotation), 0.28 * h, 0.29 * h);
       const groupRotation = model.group.getWorldQuaternion(new THREE.Quaternion());
       legs.forEach((limb, i) => {
         const knee = new THREE.Vector3(i === 0 ? -0.15 : 0.15, 0, -1)
           .applyAxisAngle(new THREE.Vector3(0, 1, 0), stance.footYaw[i])
           .applyQuaternion(groupRotation);
-        solveLimb(limb.leg, limb.lower, stance.feet[i], knee, 0.40, 0.40);
+        solveLimb(limb.leg, limb.lower, stance.feet[i], knee, 0.40 * h, 0.40 * h);
         const footWorld = groupRotation.clone()
           .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), stance.footYaw[i]));
         if (i === 0) footWorld.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.55 * stance.leftLift));
@@ -348,7 +350,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
       arms.forEach((limb, i) => {
         const side = i === 0 ? -1 : 1;
         const p = i === 0 ? pose.left : pose.right;
-        const target = new THREE.Vector3(p[0] * (Math.abs(p[0]) > 0.25 ? Math.min(width, 1.1) : 1), p[1], p[2]);
+        const target = new THREE.Vector3(p[0] * (Math.abs(p[0]) > 0.25 ? Math.min(width, 1.1) : 1), p[1] * h, p[2]);
         if (i === 1) target.y += Math.sin(launch) * 0.22 * releaseWeight;
         model.torso.localToWorld(target);
 
@@ -359,7 +361,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         else if (i === 1) pole = new THREE.Vector3(...(pose.elbow ?? [0.65, -0.65, 0.15]));
         else pole = new THREE.Vector3(side * 0.65, -0.65, 0.15);
         pole.applyQuaternion(model.torso.getWorldQuaternion(new THREE.Quaternion()));
-        solveLimb(limb.arm, limb.lower, target, pole, 0.28, 0.29);
+        solveLimb(limb.arm, limb.lower, target, pole, 0.28 * h, 0.29 * h);
       });
 
       let leftSteps: FootStep[];
@@ -422,7 +424,7 @@ export function createThrowRig(model: AvatarModel, shadows: boolean) {
         const pole = new THREE.Vector3(i === 0 ? -0.15 : 0.15, 0, -1)
           .applyAxisAngle(new THREE.Vector3(0, 1, 0), (backhandBody ? backhandBody.hipYaw : pose.yaw * 0.55));
         pole.applyQuaternion(model.group.getWorldQuaternion(new THREE.Quaternion()));
-        solveLimb(limb.leg, limb.lower, target, pole, 0.40, 0.40);
+        solveLimb(limb.leg, limb.lower, target, pole, 0.40 * h, 0.40 * h);
 
         // Keep shoes level while allowing the rear foot to pivot.
         limb.foot.updateWorldMatrix(true, false);

@@ -3,8 +3,8 @@ import { renderSpinDye } from "@/lib/spinDye";
 import { DISCS, flightFor, flightLabel, type DiscType, type ThrowSettings } from "@/lib/game/physics";
 
 const SHAPES: Record<DiscType, { plate: number; depth: number; dome: number; edge: number }> = {
-  Putter: { plate: 0.86, depth: 0.19, dome: 0.035, edge: 0.055 },
-  Approach: { plate: 0.84, depth: 0.17, dome: 0.04, edge: 0.048 },
+  Putter: { plate: 0.9, depth: 0.2, dome: 0.02, edge: 0.09 },
+  Approach: { plate: 0.87, depth: 0.18, dome: 0.03, edge: 0.07 },
   Midrange: { plate: 0.80, depth: 0.15, dome: 0.055, edge: 0.040 },
   Fairway: { plate: 0.74, depth: 0.12, dome: 0.06, edge: 0.032 },
   Driver: { plate: 0.66, depth: 0.11, dome: 0.075, edge: 0.025 },
@@ -15,19 +15,21 @@ function createGeometry(type: DiscType) {
   const top = 0.07;
   const shoulder = top - s.dome;
   const bottom = shoulder - s.depth;
+  const blunt = type === "Putter" || type === "Approach";
+  const nose = shoulder - s.depth * (blunt ? 0.32 : 0.48);
   const points: Array<[number, number]> = [
     [0, top],
     [0.25, top - s.dome * 0.12],
     [0.48, top - s.dome * 0.45],
     [s.plate - 0.08, shoulder + 0.008],
     [s.plate, shoulder - 0.008],
-    [s.plate + (1 - s.plate) * 0.5, shoulder - s.depth * 0.28],
-    [0.985, shoulder - s.depth * 0.48],
-    [1, shoulder - s.depth * 0.48 - s.edge * 0.45],
-    [0.985, shoulder - s.depth * 0.48 - s.edge],
-    [0.94, bottom + 0.008],
-    [0.91, bottom],
-    [0.885, bottom + 0.012],
+    [s.plate + (1 - s.plate) * (blunt ? 0.7 : 0.5), shoulder - s.depth * (blunt ? 0.14 : 0.28)],
+    [0.985, nose],
+    [1, nose - s.edge * 0.45],
+    [0.985, nose - s.edge],
+    [blunt ? 0.96 : 0.94, bottom + 0.008],
+    [blunt ? 0.93 : 0.91, bottom],
+    [blunt ? 0.9 : 0.885, bottom + 0.012],
     [s.plate - 0.015, shoulder - 0.045],
     [s.plate - 0.06, shoulder - 0.025],
     [0.4, top - 0.045],
@@ -100,34 +102,12 @@ export function createGameDisc(shadows: boolean) {
   mesh.receiveShadow = shadows;
   spinner.add(mesh);
 
-  const ghostMaterial = new THREE.MeshBasicMaterial({
-    color: 0xe8f7ff,
-    transparent: true,
-    opacity: 0.32,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const ghostRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.27, 0.009, 8, 64),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }),
-  );
-  ghostRing.rotation.x = Math.PI / 2;
-  ghostRing.visible = false;
-  spinner.add(ghostRing);
-
   let currentKey = "";
   let currentType: DiscType = "Driver";
   let spinDirection = 1;
 
   function setDisc(settings: ThrowSettings) {
-    const ghost = Boolean(settings.needsDisc);
-    const nextMaterial = ghost ? ghostMaterial : material;
-    if (mesh.material !== nextMaterial) {
-      mesh.material = nextMaterial;
-      mesh.castShadow = !ghost && shadows;
-      mesh.receiveShadow = !ghost && shadows;
-    }
-    ghostRing.visible = ghost;
+    spinner.visible = !settings.needsDisc;
     const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
     spinDirection = settings.style === "backhand" ? 1 : -1;
     const key = `${disc.id}-${settings.stability}-${settings.dye ? JSON.stringify(settings.dye) : ""}`;
@@ -236,9 +216,6 @@ export function createGameDisc(shadows: boolean) {
     dispose() {
       texture.dispose();
       environment.dispose();
-      ghostMaterial.dispose();
-      ghostRing.geometry.dispose();
-      ghostRing.material.dispose();
     },
   };
 }

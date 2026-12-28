@@ -85,7 +85,7 @@ export function applyStraddle(
     const hip = model.legs[i].getWorldPosition(new THREE.Vector3());
     const foot = feet[i];
     const horizontal = Math.hypot(hip.x - foot.x, hip.z - foot.z);
-    const vertical = Math.sqrt(Math.max(0.04, 0.79 * 0.79 - horizontal * horizontal));
+    const vertical = Math.sqrt(Math.max(0.04, (0.79 * model.height) ** 2 - horizontal * horizontal));
     const excess = hip.y - foot.y - vertical;
     if (excess > 0) {
       model.body.position.y -= excess;
@@ -130,7 +130,7 @@ export function applyStraddle(
   const hand = point(handX, handF, handY);
   // Keep the hand within the arm's reach.
   const arm = hand.clone().sub(shoulder);
-  if (arm.length() > 0.55) hand.copy(shoulder).addScaledVector(arm.normalize(), 0.55);
+  if (arm.length() > 0.55 * model.height) hand.copy(shoulder).addScaledVector(arm.normalize(), 0.55 * model.height);
 
   const leftShoulder = model.arms[0].getWorldPosition(new THREE.Vector3());
   const leftHand = leftShoulder.clone()

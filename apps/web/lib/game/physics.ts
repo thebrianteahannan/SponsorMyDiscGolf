@@ -2,7 +2,7 @@ import { BASKET_SCALE, FT, MPH, scaledMove, basketOf, clamp, distance, headingTo
 import { hitsCeiling, terrainHeight } from "./terrain";
 import { canopyRadius, nearbyTrees, treeShape } from "./treeCollision";
 import { planUpshot, upshotPoint } from "./upshots";
-import { isPutting, realisticPutt } from "./puttingFlight";
+import { isPutting, realisticPutt } from "./puttingFlight"; import { windLiftForce, withChainCatch } from "./chainCatch";
 import { intentionalRoller, startRoller, stepRoller, type Roller } from "./rollers";
 import { isTombstone } from "./tombstones"; import { skipLanding } from "./skips";
 import type { SpinDye } from "../spinDye"; import { getStraddle, type StraddleChoice } from "./straddle"; import { getLowBranches } from "./lowBranches";
@@ -43,7 +43,7 @@ export function flightLabel(f: Flight) {
 
 export type ThrowStyle = "backhand" | "forehand";
 export type ThrowSettings = {
-  discId: string; needsDisc?: boolean; linedUp?: boolean;
+  discId: string; needsDisc?: boolean; linedUp?: boolean; sandbag?: boolean;
   stability: Stability;
   /** Degrees; positive aims right. */
   aim: number;
@@ -76,7 +76,7 @@ export type Simulation = {
   treeHits: number;
   carried: number;
   message: string;
-  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit; misfire?: { rating: number; chance: number; reason: string };
+  tombstone?: boolean; basketHit?: import("./closePuttMiss").BasketHit; chainHit?: import("./chainCatch").ChainHit; misfire?: { rating: number; chance: number; reason: string };
 };
 
 const RAD = Math.PI / 180;
@@ -112,8 +112,8 @@ export function simulateThrow(hole: Hole, start: Point, settings: ThrowSettings,
   const flight = simulateFlight(hole, start, settings, wind);
   const sim = settings.throwType === "skip" ? skipLanding(hole, start, settings, flight) : flight; const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
   return isPutting(distance(start, basketOf(hole)), settings, disc.type)
-    ? realisticPutt(hole, start, settings, sim)
-    : sim;
+    ? realisticPutt(hole, start, settings, sim, wind)
+    : withChainCatch(hole, start, settings, sim, wind);
 }
 
 function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind: Wind): Simulation {
@@ -220,7 +220,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
 
       // Air moving across the disc also carries it.
       fx += wind.x * 0.12;
-      fz += wind.z * 0.12;
+      fz += wind.z * 0.12; fy += windLiftForce(wind, vx, vz);
       if (air < 3) {
         fx = wind.x * 0.2;
         fz = wind.z * 0.2;

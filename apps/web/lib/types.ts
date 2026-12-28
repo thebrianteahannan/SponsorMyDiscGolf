@@ -135,6 +135,8 @@ export type PlayerProfile = {
   socialFollowers?: SocialFollowers;
   sponsorshipInterests: SponsorshipInterest[];
   sponsorshipOther?: string;
+  shirtSponsor?: string;
+  sandbagSponsor?: string;
   interestedInWorlds?: boolean;
   favoriteBrands?: string[];
   favoriteBrandsByItem?: import("@/lib/brandItems").FavoriteBrandsByItem;

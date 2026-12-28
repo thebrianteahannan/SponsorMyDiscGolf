@@ -81,7 +81,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const putting = isPutting(remaining, settings, disc.type);
   const wind = describeWind(round.wind, settings.aim); const unit = useDistanceUnit();
 
-  const skills = usePlayerSkills(hole, round.lie, settings, round.wind); const openStartSelection = useAutoDisc({ hole, round, skills, setSettings, aimAt: initialAim, canvasRef });
+  const skills = usePlayerSkills(hole, round.lie, settings, round.wind); useAutoDisc({ hole, round, skills, setSettings, aimAt: initialAim });
   const simulation = skills.preview.sim, awardCoins = skills.complete;
   const preview = useMemo(() => {
     if (round.finished || previewMode === "off") return [];
@@ -155,8 +155,9 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       avatar,
       camera,
       wind: round.wind,
+      celebrate: round.finished && round.strokes < hole.par,
     });
-  }, [round.lie, round.wind, settings, avatar, preview, disc.color, camera, sceneReady]);
+  }, [round.lie, round.wind, round.finished, round.strokes, hole.par, settings, avatar, preview, disc.color, camera, sceneReady]);
 
   useEffect(() => {
     sceneRef.current?.onAim((aim, launch) => {
@@ -251,7 +252,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     setMessage(distance(teeOf(hole), basketOf(hole)) <= 10 ? "Choose your putting style." : "Choose a disc before throwing.");
     setLastTrail(null);
     setAceReplay(null);
-    setCamera("player"); openStartSelection();
+    setCamera("player");
   }
 
   function change(patch: Partial<ThrowSettings>) {

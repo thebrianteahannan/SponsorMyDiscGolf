@@ -7,9 +7,10 @@ import { parseAceReplay, type Ace, type AceReplay as AceReplayData } from "@/lib
 
 const AceReplay = dynamic(() => import("./AceReplay"), { ssr: false });
 import { syncAces } from "@/lib/game/acesClient";
-import { getAccessToken } from "@/lib/storage";
+import { getAccessToken, getCurrentUser } from "@/lib/storage";
+import { shirtPrintFor, withShirtPrint, type ShirtPrint } from "@/lib/game/avatar";
 
-export default function ProfileAces({ userId, slug }: { userId?: string; slug?: string }) {
+export default function ProfileAces({ userId, slug, shirtPrint }: { userId?: string; slug?: string; shirtPrint?: ShirtPrint }) {
   const [aces, setAces] = useState<Ace[] | null>(null);
   const [error, setError] = useState("");
   const [replay, setReplay] = useState<AceReplayData | null>(null);
@@ -31,7 +32,8 @@ export default function ProfileAces({ userId, slug }: { userId?: string; slug?: 
       const data = await response.json();
       const parsed = response.ok ? parseAceReplay(data.replay) : null;
       if (!parsed) throw new Error("Could not load this replay.");
-      setReplay(parsed);
+      const print = shirtPrint ?? shirtPrintFor(userId ? getCurrentUser()?.profile : null);
+      setReplay({ ...parsed, avatar: withShirtPrint(parsed.avatar, print) });
     } catch {
       setReplayError("Could not load this replay. Please try again.");
     } finally {

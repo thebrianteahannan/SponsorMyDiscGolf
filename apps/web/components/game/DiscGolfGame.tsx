@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { withShirtPrint } from "@/lib/game/avatar";
 import CoursePicker from "./CoursePicker";
 import GamePlay from "./GamePlay";
 import HoleEditor from "./HoleEditor";
@@ -26,6 +27,7 @@ export default function DiscGolfGame() {
   const [editing, setEditing] = useState<Hole | null>(null);
   const [error, setError] = useState("");
   const avatarState = useAvatar();
+  const gameAvatar = useMemo(() => withShirtPrint(avatarState.avatar, avatarState.shirtPrint), [avatarState.avatar, avatarState.shirtPrint]);
 
   useEffect(() => {
     retainGameReturn();
@@ -144,7 +146,7 @@ export default function DiscGolfGame() {
       {error ? <p role="alert" className="mb-3 text-sm text-[#ff8f8f]">{error}</p> : null}
 
       <div hidden={view !== "play"}>
-        <GamePlay key={active.key} hole={active.hole} notice={active.notice} avatar={avatarState.avatar} />
+        <GamePlay key={active.key} hole={active.hole} notice={active.notice} avatar={gameAvatar} />
         {active.hole.id !== STARTER_HOLE.id ? (
           <button type="button" onClick={() => play(STARTER_HOLE)} className="mt-4 rounded-full border border-line px-4 py-2 text-sm">
             Play starter hole
@@ -174,6 +176,7 @@ export default function DiscGolfGame() {
                 key={avatarState.userId ?? "guest"}
                 initial={avatarState.avatar}
                 loggedIn={Boolean(avatarState.userId)}
+                shirtPrint={avatarState.shirtPrint}
                 onSave={async (avatar) => {
                   await avatarState.save(avatar);
                   setView("play");

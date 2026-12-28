@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { AvatarModel } from "./avatarModel";
+import { createBackhandGrip } from "./backhandGrip";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -51,16 +52,26 @@ export function createGripHand(model: AvatarModel, hand: THREE.Mesh, shadows: bo
   const thumb = chain(4, 0.021);
   const fingers = Array.from({ length: 4 }, (_, i) => chain(4, i === 3 ? 0.014 : 0.017));
 
+  const backhand = createBackhandGrip(model.group, hand.material as THREE.Material, shadows);
+
   function hide() {
     group.visible = false;
+    backhand.hide();
     hand.visible = true;
   }
 
   return {
     hide,
-    show(disc: THREE.Group, forehand: boolean) {
+    show(disc: THREE.Group, forehand: boolean, power = false) {
       model.group.updateMatrixWorld(true);
       disc.updateMatrixWorld(true);
+      if (power && !forehand) {
+        group.visible = false;
+        backhand.place(disc, hand);
+        hand.visible = false;
+        return;
+      }
+      backhand.hide();
       const center = disc.getWorldPosition(new THREE.Vector3());
       const wristWorld = hand.getWorldPosition(new THREE.Vector3());
       const normal = UP.clone().applyQuaternion(disc.getWorldQuaternion(new THREE.Quaternion())).normalize();

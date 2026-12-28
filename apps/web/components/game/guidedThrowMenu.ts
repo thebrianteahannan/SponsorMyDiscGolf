@@ -4,9 +4,9 @@ import type { ThrowGuide } from "@/lib/game/lineUp";
 import { recommendationTitle, type DiscRecommendation } from "@/lib/game/recommendDisc";
 import { SHORT_GAME, THROW_TYPES, type ThrowHandler, type ThrowType } from "@/lib/game/shortGame";
 import { formatDistance, getDistanceUnit } from "@/lib/game/units";
-import { renderAngleReminder } from "./angleReminder"; import { createQuickThrow } from "./quickThrow";
+import { createQuickThrow } from "./quickThrow";
 
-type Step = "disc" | "type" | "putt" | "line" | "angles" | "ready";
+type Step = "disc" | "type" | "putt" | "line" | "ready";
 
 export function createGuidedThrowMenu({
   menu, unavailable, close, throwDisc, open,
@@ -95,18 +95,16 @@ export function createGuidedThrowMenu({
         }
       }
       if (s !== old) internalDiscChange = false;
-      if (step === "line" && s.linedUp && !old.linedUp) step = "angles";
-      if ((step === "ready" || step === "angles") && !s.linedUp) step = "line";
+      if (step === "line" && s.linedUp && !old.linedUp) step = "ready";
+      if (step === "ready" && !s.linedUp) step = "line";
       if (s !== old && awaitingLineUp) {
         awaitingLineUp = false;
       } else if (s !== old && step === "ready" && s.linedUp) {
         const lineChanged = (["aim", "launch", "hyzer", "nose", "velocity", "spin", "straddle", "puttingStance", "puttingRelease"] as const)
           .some((key) => s[key] !== old[key]);
         if (lineChanged) scheduleThrow(1500);
-      } else if (s !== old && step === "angles" && s.linedUp) {
-        scheduleThrow(1500);
       }
-      if (step !== "ready" && step !== "angles") throwPromptAt = 0;
+      if (step !== "ready") throwPromptAt = 0;
     }
     if (quick.sync(next)) { step = "ready"; throwPromptAt = 0; }
     previous = guide;
@@ -185,9 +183,8 @@ export function createGuidedThrowMenu({
     const s = g.settings;
     const key = JSON.stringify([
       step, s.discId, s.stability, s.needsDisc, s.style, s.throwType, s.puttType,
-      s.puttingStance, s.puttingRelease, s.dye?.base, g.remaining, h.putting, getDistanceUnit(),
+      s.puttingStance, s.puttingRelease, s.sandbag, s.dye?.base, g.remaining, h.putting, getDistanceUnit(),
       ...(step === "disc" ? [h.skill?.id, h.skill?.rating] : []),
-      ...(step === "angles" ? [s.hyzer, s.nose] : []),
     ]);
     if (key === lastKey) return;
     lastKey = key;
@@ -195,7 +192,7 @@ export function createGuidedThrowMenu({
 
     const closeToBasket = g.remaining <= 60;
     const directPutt = g.remaining <= 10 && !otherDisc && (step === "disc" || puttingFlow);
-    const sequence: Step[] = directPutt || puttingFlow ? ["disc", "ready"] : ["disc", "type", ...(closeToBasket ? ["putt" as const] : []), "line", "angles", "ready"];
+    const sequence: Step[] = directPutt || puttingFlow ? ["disc", "ready"] : ["disc", "type", ...(closeToBasket ? ["putt" as const] : []), "line", "ready"];
     const index = sequence.indexOf(step);
     text(`Step ${index + 1} of ${sequence.length}`, "text-[11px] font-semibold uppercase tracking-wide text-neon");
 
@@ -204,13 +201,13 @@ export function createGuidedThrowMenu({
       type: "How do you want to throw?",
       putt: "You're close to the basket. Would you like to putt?",
       line: "How do you want to line up?",
-      angles: "Check hyzer and nose angle",
       ready: h.putting ? "Ready to putt" : "Ready to throw",
     };
     const title = text(titles[step], "mb-1 text-sm font-bold");
     title.setAttribute("aria-live", "polite");
 
     const disc = DISCS.find((d) => d.id === s.discId) ?? DISCS[0];
+    const sandbag = () => button(s.sandbag ? "Sand bag used ✓" : "Use sand bag", () => root.dispatchEvent(new CustomEvent("smdg:use-sandbag", { bubbles: true })), { detail: s.sandbag ? "Grip is ready for this throw" : "Dry your hands for a better grip" });
 
     if (step === "disc" && directPutt) {
       text("Stance", "text-xs text-muted");
@@ -247,6 +244,7 @@ export function createGuidedThrowMenu({
         lastKey = "";
         render();
       });
+      sandbag();
       return;
     }
 
@@ -277,6 +275,7 @@ export function createGuidedThrowMenu({
       root.appendChild(details);
       if (g.remaining > 10 && g.remaining <= 60 && h.select) for (const type of ["jump", "step"] as const) button(type === "jump" ? "Jump putt" : "Step putt", () => { puttingFlow = true; internalDiscChange = true; handler?.guide?.prepareLongPutt(type); step = "ready"; lastKey = ""; awaitingLineUp = true; throwPromptAt = 0; render(); open(); }, { span: "col-span-3" });
       quick.add(root, unavailable);
+      sandbag();
       if (g.remaining <= 10 && otherDisc) {
         button("Back to putting styles", () => {
           otherDisc = false;
@@ -388,26 +387,19 @@ export function createGuidedThrowMenu({
       for (const mode of ["manual", "recommended"] as const) {
         button(mode === "manual" ? "Line up manually" : "Recommend a line", () => {
           handler?.lineUp?.(mode);
-          step = "angles";
+          step = "ready";
           lastKey = "";
           awaitingLineUp = true;
           scheduleThrow(mode === "recommended" ? 500 : 1500);
           close();
         }, { primary: mode === "recommended" });
       }
-    } else if (step === "angles") {
-      summary.remove();
-      renderAngleReminder(root, g, unavailable, () => {
-        setStep("ready");
-        throwPromptAt = 0;
-        open();
-      }, () => setStep("line"));
-      return;
     } else if (step === "ready") {
       text("Check your line and adjust it if needed, then release the disc.", "mb-1 text-xs text-muted");
       const release = button(h.putting ? "Putt" : "Throw", throwDisc, { primary: true });
       release.setAttribute("aria-label", h.putting ? "Putt disc" : "Throw disc");
       button("Change line", () => setStep("line"));
+      if (!s.sandbag) sandbag();
     }
 
     if (step === "type" || step === "putt" || step === "line") quick.add(root, unavailable);
@@ -437,7 +429,7 @@ export function createGuidedThrowMenu({
       button("Next", () => {
         const current = handler?.guide?.settings;
         if (current?.linedUp) {
-          step = "angles";
+          step = "ready";
           lastKey = "";
           awaitingLineUp = false;
           scheduleThrow(0);
@@ -445,7 +437,7 @@ export function createGuidedThrowMenu({
           return;
         }
         handler?.lineUp?.("recommended");
-        step = "angles";
+        step = "ready";
         lastKey = "";
         awaitingLineUp = true;
         scheduleThrow(500);
@@ -458,7 +450,6 @@ export function createGuidedThrowMenu({
     sync,
     render,
     ready: () => step === "ready",
-    angles: () => step === "angles",
     changeLine: () => {
       if (puttingFlow && handler?.guide) {
         puttingFlow = false;
@@ -472,8 +463,8 @@ export function createGuidedThrowMenu({
     },
     throwPromptDue(blocked: boolean) {
       if (!throwPromptAt) return false;
-      if ((step !== "ready" && step !== "angles") || !handler?.linedUp) {
-        if (step !== "ready" && step !== "angles") throwPromptAt = 0;
+      if (step !== "ready" || !handler?.linedUp) {
+        if (step !== "ready") throwPromptAt = 0;
         return false;
       }
       if (blocked) {

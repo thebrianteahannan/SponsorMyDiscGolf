@@ -6,9 +6,13 @@ import { createAvatarModel, type AvatarModel } from "./avatarModel";
 import { createThrowRig, throwDuration, type ThrowMode } from "./throwAnimation";
 import { createThrowPlayback, getThrowMode } from "@/components/game/throwPlayback";
 import { applyIdleStance } from "./idleStance";
+import { applyPickDiscStance, resetBagDiscs } from "./pickDiscStance";
+import { atBasket, createRetrieveDisc } from "./retrieveDisc";
+import { createSandbagAnimation } from "./sandbagAnimation";
 import { applyPutting } from "./puttingAnimation";
 import { createGripHand } from "./gripHand";
-import type { Hole, Point } from "@/lib/game/holes";
+import { holdBackhandDisc } from "./backhandGrip";
+import { FT, type Hole, type Point } from "@/lib/game/holes";
 import { getLowStance as getStraddle } from "@/lib/game/lowBranches";
 import { applyStraddle } from "./straddleStance";
 import { hasTerrain, terrainHeight } from "@/lib/game/terrain";
@@ -33,6 +37,8 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
   let gripHand: ReturnType<typeof createGripHand> | null = null;
   let idleTime = 0;
   let previousIdle = "";
+  const retrieve = createRetrieveDisc(scene, basket, hole);
+  const sandbag = createSandbagAnimation(scene, shadows, hole);
 
   function remove() {
     if (!model) return;
@@ -66,6 +72,7 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
         remove();
         if (avatar) {
           model = createAvatarModel(avatar, shadows);
+          model.group.name = "game-avatar";
           rig = createThrowRig(model, shadows);
           gripHand = createGripHand(model, rig.rightHand, shadows);
           scene.add(model.group);
@@ -75,6 +82,12 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       if (!model || !rig) return;
 
       const [left, right] = model.arms;
+      const bag = scene.getObjectByName("disc-bag");
+      const gimme = Math.hypot(tee.x - state.lie.x, tee.z - state.lie.z) >= 0.1 &&
+        Math.hypot(basket.x - state.lie.x, basket.z - state.lie.z) <= 5 * FT + 0.0001;
+      const picking = Boolean(bag && !flying && !motion && state.settings?.needsDisc && !gimme);
+      if (!picking || sandbag.active()) resetBagDiscs(bag);
+      if (motion || flying || atBasket(state, basket)) sandbag.update(model, rig, state, disc, bag, true, delta);
       if (motion) {
         motion.time += delta;
         const t = motion.time / motion.release;
@@ -114,6 +127,27 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       left.rotation.set(0, 0, -0.1);
       right.rotation.set(0, 0, 0.1);
       model.heldDisc.visible = false;
+      if (!flying && !motion && atBasket(state, basket)) {
+        retrieve.update(model, rig, gripHand, disc, state, delta);
+        rigged = true;
+        previousIdle = "";
+        return;
+      }
+      retrieve.stop();
+      if (!flying) disc.scale.setScalar(1);
+      if (!flying && !motion && sandbag.update(model, rig, state, disc, bag, false, delta)) {
+        gripHand?.hide();
+        rigged = true;
+        previousIdle = "";
+        return;
+      }
+      if (picking && bag) {
+        applyPickDiscStance(model, rig, state, disc, bag, time, hole);
+        gripHand?.hide();
+        rigged = true;
+        previousIdle = "";
+        return;
+      }
       if (!flying) {
         const mode = getThrowMode(state, basket, tee);
         const idleKey = `${state.lie.x},${state.lie.z},${state.settings?.style ?? "backhand"},${mode}`;
@@ -146,7 +180,8 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
         } else {
           applyIdleStance(model, rig, state, disc, mode, idleTime);
         }
-        gripHand?.show(disc, state.settings?.style === "forehand" && mode !== "jump" && mode !== "step");
+        gripHand?.show(disc, state.settings?.style === "forehand" && mode !== "jump" && mode !== "step",
+          mode === "drive" || mode === "approach" || mode === "short");
         rigged = true;
       }
       const heldMaterial = model.heldDisc.material as THREE.MeshStandardMaterial;
@@ -183,11 +218,14 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
     },
     motion: () => motion,
     grip: () => grip,
-    holdGrip(forehand: boolean) {
-      gripHand?.show(disc, forehand);
+    holdGrip(forehand: boolean, power = false) {
+      gripHand?.show(disc, forehand, power);
+    },
+    holdBackhand(preferred: THREE.Vector3) {
+      if (rig) holdBackhandDisc(disc, rig.rightHand, preferred, 0.4);
     },
     position: () => model?.group.position ?? null,
-    dispose: remove,
+    dispose: () => { sandbag.dispose(); remove(); },
   };
   if (hasTerrain(hole)) {
     const update = api.update;
@@ -220,5 +258,5 @@ export function createGameAvatar(scene: THREE.Scene, shadows: boolean, disc: THR
       }
     };
   }
-  return Object.assign(api, { playback: createThrowPlayback(api, disc, basket, tee) });
+  return Object.assign(api, { playback: createThrowPlayback(api, disc, basket, tee), retrieve, sandbag });
 }

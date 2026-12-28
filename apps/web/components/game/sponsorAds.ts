@@ -153,7 +153,7 @@ export function createSponsorAds(scene: THREE.Scene, hole: Hole) {
         const p = { x: basket.x + Math.sin(a) * radius, z: basket.z + Math.cos(a) * radius };
         const outward = { x: basket.x + Math.sin(a) * 3, z: basket.z + Math.cos(a) * 3 };
         const width = 2 * radius * Math.tan(Math.PI / count);
-        panel(basketTexture, width, width / 2, p, width / 4 + 0.03, outward, basketAd);
+        panel(basketTexture, width, width / 2, p, width / 4 + 0.03, outward, basketAd).userData.basketAd = true;
       }
       used.push(basketAd.id);
     }

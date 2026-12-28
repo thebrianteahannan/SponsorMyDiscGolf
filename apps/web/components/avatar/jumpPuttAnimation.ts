@@ -167,7 +167,7 @@ export function applyJumpPutt(
   const hand = shoulder.clone().addScaledVector(right, hx).addScaledVector(forward, hf);
   hand.y += hy;
   const reach = hand.clone().sub(shoulder);
-  if (reach.length() > 0.56) hand.copy(shoulder).addScaledVector(reach.normalize(), 0.56);
+  if (reach.length() > 0.56 * model.height) hand.copy(shoulder).addScaledVector(reach.normalize(), 0.56 * model.height);
 
   const leftShoulder = model.arms[0].getWorldPosition(new THREE.Vector3());
   const support = hand.clone().addScaledVector(right, -0.25).addScaledVector(forward, 0.03);
@@ -189,7 +189,7 @@ export function applyJumpPutt(
       if (feet[i].y > lie.y + 0.10) continue;
       const hip = model.legs[i].getWorldPosition(new THREE.Vector3());
       const horizontal = Math.hypot(hip.x - feet[i].x, hip.z - feet[i].z);
-      const vertical = Math.sqrt(Math.max(0.04, 0.795 * 0.795 - horizontal * horizontal));
+      const vertical = Math.sqrt(Math.max(0.04, (0.795 * model.height) ** 2 - horizontal * horizontal));
       const excess = hip.y - feet[i].y - vertical;
       if (excess > 0) {
         model.body.position.y -= excess;

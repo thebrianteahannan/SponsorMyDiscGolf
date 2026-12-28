@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { AvatarModel } from "./avatarModel";
 import type { createThrowRig, ThrowMode } from "./throwAnimation";
 import type { SceneState } from "@/components/game/gameScene";
+import { holdBackhandDisc } from "./backhandGrip";
 
 const smooth = (x: number) => {
   const t = THREE.MathUtils.clamp(x, 0, 1);
@@ -77,19 +78,19 @@ export function applyIdleStance(
   if (routine) {
     const launch = (state.settings?.launch ?? 0) * Math.PI / 180;
     const extended = shoulder.clone()
-      .addScaledVector(forward, 0.43)
-      .addScaledVector(right, -0.35);
-    extended.y = 1.52 + Math.sin(launch) * 0.18;
+      .addScaledVector(forward, 0.36)
+      .addScaledVector(right, -0.36);
+    extended.y = 1.42 * model.height + Math.sin(launch) * 0.15;
     const lowered = shoulder.clone()
       .addScaledVector(forward, 0.10)
       .addScaledVector(right, -0.43);
-    lowered.y = 1.18;
+    lowered.y = 1.18 * model.height;
     hand = lowered.lerp(extended, arm);
   } else {
     hand = shoulder.clone()
       .addScaledVector(forward, forehand ? 0.40 : 0.22)
       .addScaledVector(right, forehand ? 0.12 : -0.50);
-    hand.y = forehand ? 1.30 : 1.55;
+    hand.y = (forehand ? 1.30 : 1.55) * model.height;
   }
 
   const feet: [THREE.Vector3, THREE.Vector3] = routine
@@ -113,7 +114,14 @@ export function applyIdleStance(
     footYaw: routine ? [yaw * 0.85, yaw * 0.65] : [yaw, yaw],
     leftHand,
     leftLift: foot,
+    // Keep the elbow up so the forearm stays near the plane of the disc.
+    elbow: routine ? right.clone().multiplyScalar(0.8).addScaledVector(forward, 0.4).setY(-0.35) : undefined,
   });
+
+  if (routine) {
+    holdBackhandDisc(disc, rig.rightHand, rim.clone().negate(), 0.7);
+    return;
+  }
 
   // Apply the disc's own orientation so the hand stays on its rim.
   // Keep the wrist just outside the rim so the fingers can wrap around it.

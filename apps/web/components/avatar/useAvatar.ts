@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { parseAvatar, type Avatar } from "@/lib/game/avatar";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { parseAvatar, shirtPrintFor, type Avatar } from "@/lib/game/avatar";
 import { securityRequest } from "@/lib/securityClient";
 import { getCurrentUser } from "@/lib/storage";
 
@@ -21,6 +21,23 @@ export default function useAvatar() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [shirtName, setShirtName] = useState("");
+  const [shirtSponsor, setShirtSponsor] = useState("");
+  const [sandbagSponsor, setSandbagSponsor] = useState("");
+
+  useEffect(() => {
+    const sync = () => {
+      const print = shirtPrintFor(getCurrentUser()?.profile);
+      setShirtName(print.shirtName);
+      setShirtSponsor(print.shirtSponsor);
+      setSandbagSponsor(print.sandbagSponsor ?? "");
+    };
+    void Promise.resolve().then(sync);
+    const events = ["focus", "storage", "smdg-user"];
+    events.forEach((e) => window.addEventListener(e, sync));
+    return () => events.forEach((e) => window.removeEventListener(e, sync));
+  }, []);
+  const shirtPrint = useMemo(() => ({ shirtName, shirtSponsor, sandbagSponsor }), [shirtName, shirtSponsor, sandbagSponsor]);
 
   useEffect(() => {
     let active = true;
@@ -78,5 +95,5 @@ export default function useAvatar() {
     setError("");
   }, [userId]);
 
-  return { avatar, save, userId, loaded, error };
+  return { avatar, save, userId, loaded, error, shirtPrint };
 }

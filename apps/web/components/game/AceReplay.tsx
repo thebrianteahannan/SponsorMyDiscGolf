@@ -82,6 +82,7 @@ export default function AceReplay({ replay, onClose }: { replay: ReplayData; onC
                 avatar: replay.avatar,
                 camera: "player",
                 wind: replay.wind,
+                celebrate: true,
               });
               setStatus("done");
             });

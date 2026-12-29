@@ -287,6 +287,7 @@
 
 .root:has([data-exploring]) .message,
 .root:has([data-nature]) .message,
+.root:has([data-glow-ask]:not([hidden])) .message,
 .root:has([data-stuck-disc]) .message,
 .root:has([data-marshal]) .message,
 .root:has([data-lightning-result]) .message {

@@ -7,10 +7,17 @@ import { ROUND_LENGTHS, TEST_COURSE, type RoundLength } from "./rounds";
 export const CARD_SIZE = 4;
 export const CARD_COLORS = ["#3dff6e", "#4cc9f0", "#ffb703", "#f72585"];
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const COURSES: GameCourse[] = [TEST_COURSE];
+const known = new Map<string, GameCourse>([[TEST_COURSE.id, TEST_COURSE]]);
+const courseId = (v: unknown) => typeof v === "string" && /^[a-zA-Z0-9-]{8,64}$/.test(v) ? v : null;
 
-export const cardCourse = (id: unknown) => COURSES.find((c) => c.id === id) ?? null;
-export const canHostCard = (course: GameCourse) => cardCourse(course.id) !== null;
+export function rememberCourse(course: GameCourse) {
+  if (courseId(course.id) && course.holes.length) known.set(course.id, course);
+}
+export const cardCourse = (id: unknown) => {
+  const key = courseId(id);
+  return key ? known.get(key) ?? null : null;
+};
+export const canHostCard = (course: GameCourse) => Boolean(courseId(course.id) && course.holes.length);
 
 export function newCardCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(5));
@@ -55,15 +62,16 @@ function point(v: unknown): Point | null {
 
 export function parseMember(v: unknown): CardMember | null {
   if (!obj(v)) return null;
-  const id = idOf(v.id), course = cardCourse(v.course), length = v.length as RoundLength;
-  if (!id || !course || !ROUND_LENGTHS.includes(length) || course.holes.length < length || !num(v.joined, 0, 1e14)) return null;
+  const id = idOf(v.id), course = courseId(v.course), length = v.length as RoundLength;
+  const loaded = course ? cardCourse(course) : null;
+  if (!id || !course || !ROUND_LENGTHS.includes(length) || (loaded && loaded.holes.length < length) || !num(v.joined, 0, 1e14)) return null;
   const base = parseAvatar(v.avatar);
   const a = obj(v.avatar) ? v.avatar : {};
   const avatar = base ? withShirtPrint(base, {
     shirtName: text(a.shirtName, 60), shirtSponsor: text(a.shirtSponsor, 40),
     sandbagSponsor: text(a.sandbagSponsor, 40), retrieverSponsor: text(a.retrieverSponsor, 40),
   }) : null;
-  return { id, name: text(v.name, 24) || "Player", avatar, course: course.id, length, joined: v.joined, timed: v.timed !== false, ...(typeof v.ready === "number" && int(v.ready, 0, 1e6) ? { ready: v.ready } : {}) };
+  return { id, name: text(v.name, 24) || "Player", avatar, course, length, joined: v.joined, timed: v.timed !== false, ...(typeof v.ready === "number" && int(v.ready, 0, 1e6) ? { ready: v.ready } : {}) };
 }
 
 export function parseSettings(v: unknown): ThrowSettings | null {

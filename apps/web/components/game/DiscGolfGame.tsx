@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { withShirtPrint } from "@/lib/game/avatar";
 import CoursePicker from "./CoursePicker";
 import GamePlay from "./GamePlay";
@@ -16,6 +16,8 @@ import { TEST_COURSE, nextHole, roundLengthsFor, startRound, type CourseRound, t
 import { RoundChooser } from "./CourseRound";
 import { CourseRoundContext } from "./roundContext";
 import { CardLobby } from "./MultiplayerCard";
+import StartCourseMenu from "./StartCourseMenu";
+import { rememberCourse } from "@/lib/game/multiplayer";
 import { currentCard, joinCard, leaveCard, nextMatch, savedCard, updateCardAvatar, useCard } from "./cardSession";
 import { cleanCode, validCode } from "@/lib/game/multiplayer";
 import { formatDistance, useDistanceUnit } from "@/lib/game/units";
@@ -33,6 +35,9 @@ export default function DiscGolfGame() {
   const [editing, setEditing] = useState<Hole | null>(null);
   const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
+  const [startMenu, setStartMenu] = useState(false);
+  const [startMode, setStartMode] = useState<"solo" | "card">("solo");
+  const [lobbyCourse, setLobbyCourse] = useState<GameCourse>(TEST_COURSE);
   const card = useCard();
   const avatarState = useAvatar();
   const gameAvatar = useMemo(() => withShirtPrint(avatarState.avatar, avatarState.shirtPrint), [avatarState.avatar, avatarState.shirtPrint]);
@@ -77,7 +82,9 @@ export default function DiscGolfGame() {
   useEffect(() => trackRound(active.round ?? null), [active.round]);
 
   function enterCard(round: CourseRound) {
+    rememberCourse(round.course);
     setActive((a) => ({ hole: round.holes[round.index], key: a.key + 1, round }));
+    setStartMenu(false);
     setView("play");
   }
 
@@ -90,14 +97,17 @@ export default function DiscGolfGame() {
       if (!mounted) return;
       if (validCode(invited)) {
         window.history.replaceState(window.history.state, "", "/game");
-        if (saved?.code !== invited) { setInvite(invited); setView("courses"); return; }
+        if (saved?.code !== invited) { setInvite(invited); setStartMode("card"); setStartMenu(true); setView("play"); return; }
       }
-      if (!saved || currentCard()) return;
+      if (!saved || currentCard()) {
+        if (!saved && new URLSearchParams(window.location.search).get("playAs") !== "me") setStartMenu(true);
+        return;
+      }
       try {
         const round = await joinCard(saved.code, saved.name, null, saved);
         if (mounted) enterCard({ ...round, match: currentCard()?.match ?? 0 });
         else void leaveCard(true);
-      } catch { /* Start a solo round if the card has ended. */ }
+      } catch { if (mounted) setStartMenu(true); }
     });
     return () => { mounted = false; if (currentCard()) void leaveCard(true); };
   }, []);
@@ -114,6 +124,7 @@ export default function DiscGolfGame() {
   function play(hole: Hole, notice?: string) {
     if (currentCard()) void leaveCard();
     setActive((a) => ({ hole, key: a.key + 1, notice }));
+    setStartMenu(false);
     setView("play");
   }
 
@@ -121,8 +132,23 @@ export default function DiscGolfGame() {
     const round = startRound(course, length);
     if (!round) return play(course.holes[0], notice);
     if (currentCard()) void leaveCard();
+    rememberCourse(course);
     setActive((a) => ({ hole: round.holes[0], key: a.key + 1, notice, round }));
+    setStartMenu(false);
     setView("play");
+  }
+
+  function chooseCourse(course: GameCourse, generated: boolean) {
+    if (!course.holes[0]) { setError("This course has no playable holes."); return; }
+    const notice = course.id === TEST_COURSE.id ? undefined : generated ? "New course map generated and saved." : "Loaded the saved course map.";
+    if (view === "play" && startMode === "card" && startMenu) {
+      rememberCourse(course);
+      setLobbyCourse(course);
+      return;
+    }
+    const length = roundLengthsFor(course).at(-1);
+    if (length) playRound(course, length, notice);
+    else play(course.holes[0], notice);
   }
 
   const round = active.round;
@@ -222,25 +248,27 @@ export default function DiscGolfGame() {
       {error ? <p role="alert" className="mb-3 text-sm text-[#ff8f8f]">{error}</p> : null}
 
       <div hidden={view !== "play"}>
-        <GameStage active={active} avatar={gameAvatar} roundContext={roundContext} onTestCourse={() => playRound(TEST_COURSE)} />
+        <GameStage active={active} avatar={gameAvatar} roundContext={roundContext} onTestCourse={() => playRound(TEST_COURSE)} startMenu={view === "play" && startMenu ? (
+          <StartCourseMenu
+            mode={startMode}
+            invite={invite}
+            avatar={gameAvatar}
+            course={lobbyCourse}
+            onMode={setStartMode}
+            onRound={playRound}
+            onHole={(hole) => play(hole)}
+            onCourse={chooseCourse}
+            onEnter={enterCard}
+            onClose={() => setStartMenu(false)}
+          />
+        ) : null} />
       </div>
 
       {view === "courses" ? (
         <div className="space-y-6">
         <RoundChooser course={TEST_COURSE} onRound={playRound} onHole={(hole) => play(hole)} />
         <CardLobby course={TEST_COURSE} avatar={gameAvatar} invite={invite} onEnter={enterCard} />
-        <CoursePicker
-          onPlay={(course, generated) => {
-            if (course.holes[0]) {
-              const notice = generated ? "New course map generated and saved." : "Loaded the saved course map.";
-              const length = roundLengthsFor(course).at(-1);
-              if (length) playRound(course, length, notice);
-              else play(course.holes[0], notice);
-            } else {
-              setError("This course has no playable holes.");
-            }
-          }}
-        />
+        <CoursePicker onPlay={chooseCourse} />
         </div>
       ) : null}
 
@@ -307,11 +335,12 @@ export default function DiscGolfGame() {
   );
 }
 
-function GameStage({ active, avatar, roundContext, onTestCourse }: {
+function GameStage({ active, avatar, roundContext, onTestCourse, startMenu }: {
   active: { hole: Hole; key: number; notice?: string; round?: CourseRound | null };
   avatar: ReturnType<typeof withShirtPrint>;
   roundContext: { round: CourseRound; next: (strokes: number) => void; restart: () => void; leave: () => void } | null;
   onTestCourse: () => void;
+  startMenu: ReactNode;
 }) {
   const gameRoot = useRef<HTMLDivElement>(null);
   const fs = useGameFullscreen(gameRoot);
@@ -321,6 +350,7 @@ function GameStage({ active, avatar, roundContext, onTestCourse }: {
         <CourseRoundContext.Provider value={roundContext}>
           <GamePlay key={active.key} hole={active.hole} notice={active.notice} avatar={avatar} fs={fs} />
         </CourseRoundContext.Provider>
+        {startMenu}
       </div>
       {active.round?.course.id !== TEST_COURSE.id ? (
         <button type="button" onClick={onTestCourse} className="mt-4 rounded-full border border-line px-4 py-2 text-sm">

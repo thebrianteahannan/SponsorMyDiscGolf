@@ -79,6 +79,7 @@ export default function CoursePicker({
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Could not open this course.");
       onPlay(data.course as GameCourse, Boolean(data.generated));
+      setOpening("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not open this course.");
       setOpening("");

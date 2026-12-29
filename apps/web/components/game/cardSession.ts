@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_AVATAR, type Avatar } from "@/lib/game/avatar";
 import {
-  CARD_COLORS, CARD_SIZE, cardCourse, encodeThrow, newCardCode, parseMember, parseState, parseThrow, validCode,
+  CARD_COLORS, CARD_SIZE, cardCourse, encodeThrow, newCardCode, parseMember, parseState, parseThrow, rememberCourse, validCode,
   type CardMember, type CardState, type CardThrow,
 } from "@/lib/game/multiplayer";
 import type { GameCourse, Point } from "@/lib/game/holes";
@@ -139,7 +139,22 @@ function avatarFor(avatar: Avatar | null | undefined, name: string, seed: number
   return avatar ?? { ...DEFAULT_AVATAR, shirt: CARD_COLORS[seed % CARD_COLORS.length], shirtName: name };
 }
 
+async function courseForCard(id: string) {
+  const known = cardCourse(id);
+  if (known) return known;
+  const response = await fetch("/api/game/courses", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  const data = await response.json() as { course?: GameCourse; error?: string };
+  if (!response.ok || !data.course?.holes?.length) throw new Error(data.error || "Could not load that card's course.");
+  rememberCourse(data.course);
+  return data.course;
+}
+
 export async function hostCard(course: GameCourse, length: RoundLength, name: string, avatar: Avatar | null, timed = true) {
+  rememberCourse(course);
   await leaveCard();
   const id = crypto.randomUUID(), next = newCardCode();
   const ch = await open(next, id);
@@ -162,7 +177,10 @@ export async function joinCard(next: string, name: string, avatar: Avatar | null
   if (!found.length) return fail("No card was found with that code.");
   if (found.length >= CARD_SIZE) return fail(`That card is full. Cards hold up to ${CARD_SIZE} players.`);
   const host = [...found].sort((a, b) => a.joined - b.joined)[0];
-  const course = cardCourse(host.course)!;
+  let course: GameCourse;
+  try { course = await courseForCard(host.course); }
+  catch (e) { return fail(e instanceof Error ? e.message : "Could not load that card's course."); }
+  if (course.holes.length < host.length) return fail("That card's course is missing holes.");
   match = saved?.match ?? 0;
   await enter(ch, next, {
     id, name, avatar: avatarFor(avatar, name, found.length), course: course.id, length: host.length, joined: saved?.joined ?? Date.now(), timed: host.timed !== false,

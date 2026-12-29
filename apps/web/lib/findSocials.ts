@@ -1,8 +1,7 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { curlText } from "@/lib/curlText";
 import { EMPTY_FOLLOWERS, type SocialFollowers, type SocialLinks } from "@/lib/types";
 
-const execFileAsync = promisify(execFile);
+export { curlText };
 
 function decode(value: string) {
   return value
@@ -11,33 +10,6 @@ function decode(value: string) {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, " ");
-}
-
-export async function curlText(url: string, userAgent?: string) {
-  const { stdout } = await execFileAsync(
-    "curl",
-    [
-      "-sL",
-      "--max-time",
-      "5",
-      "-A",
-      userAgent ||
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-      "-H",
-      "Accept: text/html,application/xhtml+xml",
-      "-H",
-      "Accept-Language: en-US,en;q=0.9",
-      "-H",
-      "Sec-Fetch-Dest: document",
-      "-H",
-      "Sec-Fetch-Mode: navigate",
-      "-H",
-      "Sec-Fetch-Site: none",
-      url,
-    ],
-    { maxBuffer: 3_000_000 },
-  );
-  return stdout;
 }
 
 export function nameParts(name: string) {
@@ -221,6 +193,7 @@ function usablePhoto(url: string) {
 }
 
 export function parseSocialPhoto(html: string) {
+  if (!html) return "";
   const og = usablePhoto(html.match(/property="og:image" content="([^"]+)"/)?.[1] ?? "");
   if (og) return og;
   const tiktok = usablePhoto(
@@ -233,6 +206,7 @@ export function parseSocialPhoto(html: string) {
 }
 
 export function parseFollowers(network: keyof SocialLinks, html: string) {
+  if (!html) return 0;
   if (network === "instagram") {
     const json =
       html.match(/\\?"followers?_count\\?":(\d+)/) ?? html.match(/\\?"edge_followed_by\\?":\{\\?"count\\?":(\d+)/);

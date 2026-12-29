@@ -17,7 +17,17 @@ function handleFromUrl(url: string) {
 function hrefFor(url: string) {
   const trimmed = url.trim();
   if (!trimmed) return "";
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const href = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(href);
+    const part = parsed.pathname.split("/").filter(Boolean);
+    if (/(^|\.)youtube\.com$/i.test(parsed.hostname) && part.length === 1 && !part[0].startsWith("@") && !/^UC[\w-]{20,}$/.test(part[0])) {
+      parsed.pathname = `/@${part[0]}`;
+    }
+    return parsed.toString().replace(/\/$/, "");
+  } catch {
+    return href;
+  }
 }
 
 export async function fetchSocialProfileHtml(network: keyof SocialLinks, url: string) {

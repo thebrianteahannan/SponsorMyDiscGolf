@@ -14,7 +14,7 @@ const SOCIAL_PREFIX: Record<keyof SocialLinks, string> = {
 const SOCIAL_BASE: Record<keyof SocialLinks, string> = {
   facebook: "https://www.facebook.com/",
   instagram: "https://www.instagram.com/",
-  youtube: "https://www.youtube.com/",
+  youtube: "https://www.youtube.com/@",
   tiktok: "https://www.tiktok.com/@",
   website: "https://",
 };
@@ -47,6 +47,10 @@ function storedValue(network: keyof SocialLinks, typed: string) {
     try {
       const parsed = new URL(socialHref(trimmed));
       if (network !== "website") parsed.pathname = parsed.pathname.toLowerCase();
+      if (network === "youtube") {
+        const part = parsed.pathname.split("/").filter(Boolean);
+        if (part.length === 1 && !part[0].startsWith("@") && !/^uc[\w-]{20,}$/.test(part[0])) parsed.pathname = `/@${part[0]}`;
+      }
       return parsed.toString().replace(/\/$/, "");
     } catch {
       return socialHref(trimmed);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { holeBounds, type Hole, type Point } from "@/lib/game/holes";
+import { COLOR_LOOK } from "@/lib/game/layouts";
 import { terrainHeight } from "@/lib/game/terrain";
 import { addTeeMulch } from "./teeMulch";
 
@@ -13,6 +14,24 @@ export function addTeeAndMarkers(scene: THREE.Scene, tee: Point, bounds: ReturnT
   pad.position.copy(vec(tee.x, 0.04, tee.z));
   pad.receiveShadow = shadows;
   scene.add(pad);
+  if (hole?.band) {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.03, 0.18),
+      new THREE.MeshStandardMaterial({ color: COLOR_LOOK[hole.band].pad, roughness: 0.7 }),
+    );
+    stripe.position.copy(vec(tee.x, 0.09, tee.z - 1.2));
+    scene.add(stripe);
+  }
+  for (const spot of hole?.tees ?? []) {
+    if (Math.hypot(spot.x - tee.x, spot.z - tee.z) < 0.35) continue;
+    const extra = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.08, 3),
+      new THREE.MeshStandardMaterial({ color: COLOR_LOOK[spot.color].pad, roughness: 0.9 }),
+    );
+    extra.position.copy(vec(spot.x, 0.04 + terrainHeight(hole, spot), spot.z));
+    extra.receiveShadow = shadows;
+    scene.add(extra);
+  }
   addTeeMulch(scene, tee, shadows);
   // Boundary markers show where the playable area ends.
   const markerGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6);

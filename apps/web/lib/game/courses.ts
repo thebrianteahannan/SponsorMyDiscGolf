@@ -3,6 +3,7 @@ import {
   segmentDistance, suggestedPar,
   type CourseInfo, type Density, type Hole, type Point, type Tree, type Water,
 } from "./holes";
+import { attachMappedLayouts, colorFromTags } from "./layouts";
 
 export const FEATURED_COURSES: CourseInfo[] = [
   { id: "node-2573194906", name: "Cliff Stephens Disc Golf", location: "Clearwater, Florida", lat: 27.9743554, lon: -82.720077 },
@@ -409,5 +410,14 @@ export async function generateCourse(id: string): Promise<{ name: string; holes:
     trees.slice(0, 100),
     water,
   );
-  return { name, holes: [hole] };
+  const holeNo = Number.parseInt(String(holeTags.ref ?? holeTags["disc_golf:hole"] ?? ""), 10);
+  const sameHole = (e: Element) => Number.isFinite(holeNo) && holeNumber(e) === holeNo;
+  const laid = mappedLayout
+    ? attachMappedLayouts(
+      hole,
+      tees.filter(sameHole).map((e) => ({ ...transform(project(locationOf(e)!)), color: colorFromTags(e.tags) })),
+      baskets.filter(sameHole).map((e) => ({ ...transform(project(locationOf(e)!)), color: colorFromTags(e.tags) })),
+    )
+    : hole;
+  return { name, holes: [laid] };
 }

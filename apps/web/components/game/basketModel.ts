@@ -1,6 +1,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RAISED_POLE_BOTTOM } from "@/lib/game/raisedBasket";
+import { loadGameAds, shuffledAds } from "@/lib/game/adsClient";
+import { COLOR_LOOK } from "@/lib/game/layouts";
+import type { BasketStyle, PinColor } from "@/lib/game/holes";
+import { bandTexture, paintBand } from "./basketBand";
+
+export type BasketLook = { color?: PinColor; style?: BasketStyle };
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
@@ -83,42 +89,6 @@ function galvanizedTexture() {
   return texture;
 }
 
-function bandTexture() {
-  const texture = canvasTexture(2048, 102, (ctx) => {
-    const g = ctx.createLinearGradient(0, 0, 0, 102);
-    g.addColorStop(0, "#ffd84a");
-    g.addColorStop(0.5, "#f6c21f");
-    g.addColorStop(1, "#d9a40f");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 2048, 102);
-    ctx.fillStyle = "#1d2329";
-    ctx.fillRect(0, 10, 2048, 6);
-    ctx.fillRect(0, 86, 2048, 6);
-    ctx.font = "bold 44px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    for (let i = 0; i < 4; i++) ctx.fillText("DISC GOLF", 256 + i * 512, 53);
-    const rand = noise(23);
-    for (let i = 0; i < 800; i++) {
-      ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.08)" : "rgba(80,50,0,0.08)";
-      ctx.fillRect(rand() * 2048, rand() * 102, 1 + rand() * 6, 1 + rand() * 2);
-    }
-    // Scuffs where discs strike the band.
-    for (let i = 0; i < 30; i++) {
-      ctx.strokeStyle = "rgba(255,245,210,0.25)";
-      ctx.lineWidth = 1 + rand() * 2;
-      const x = rand() * 2048;
-      const y = 24 + rand() * 54;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + 10 + rand() * 30, y + (rand() - 0.5) * 8);
-      ctx.stroke();
-    }
-  });
-  texture.wrapS = THREE.RepeatWrapping;
-  return texture;
-}
-
 function dirtTexture() {
   return canvasTexture(128, 128, (ctx) => {
     const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
@@ -177,26 +147,42 @@ function linkGeometry(detail: boolean) {
   return geometry.scale(1, 1.65, 1);
 }
 
-export function createBasketModel(shadows: boolean, raised = false) {
+export function createBasketModel(shadows: boolean, raised = false, look: BasketLook = {}) {
   const group = new THREE.Group();
   group.name = "basket";
   const detail = shadows;
+  const color = look.color ?? "yellow";
+  const style = look.style ?? "classic";
+  const paint = COLOR_LOOK[color];
   const env = environmentTexture();
   const steelMap = galvanizedTexture();
-  const bandMap = bandTexture();
+  const bandMap = bandTexture(color);
+  let disposed = false;
+  void loadGameAds().then((ads) => {
+    if (disposed) return;
+    const canvas = bandMap.image as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    paintBand(ctx, shuffledAds(ads, "basket")[0]?.business ?? "Sponsor My Disc Golf", color);
+    bandMap.needsUpdate = true;
+  }).catch(() => {
+    // The stock band stays if the sponsor cannot be loaded.
+  });
   const dirtMap = dirtTexture();
 
   const steel = new THREE.MeshStandardMaterial({
-    map: steelMap, color: 0xb8bec4, metalness: 0.8, roughness: 0.32, envMap: env, envMapIntensity: 1,
+    map: steelMap,
+    color: style === "tour" ? 0x9aa3aa : style === "park" ? 0xd0d4d8 : 0xb8bec4,
+    metalness: 0.8, roughness: style === "park" ? 0.42 : 0.32, envMap: env, envMapIntensity: 1,
   });
   const chainMetal = new THREE.MeshStandardMaterial({
-    color: 0xc3c8cd, metalness: 0.9, roughness: 0.28, envMap: env, envMapIntensity: 1.15,
+    color: style === "tour" ? 0xb0b6bc : 0xc3c8cd, metalness: 0.9, roughness: 0.28, envMap: env, envMapIntensity: 1.15,
   });
   const band = new THREE.MeshStandardMaterial({
     map: bandMap, metalness: 0.15, roughness: 0.42, envMap: env, envMapIntensity: 0.5,
-    emissive: 0x2a1e00,
+    emissive: paint.emissive,
   });
-  const bandInner = new THREE.MeshStandardMaterial({ color: 0xd9a40f, metalness: 0.15, roughness: 0.5, side: THREE.BackSide });
+  const bandInner = new THREE.MeshStandardMaterial({ color: paint.inner, metalness: 0.15, roughness: 0.5, side: THREE.BackSide });
   const dirt = new THREE.MeshStandardMaterial({
     map: dirtMap, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
   });
@@ -239,7 +225,7 @@ export function createBasketModel(shadows: boolean, raised = false) {
   parts.push(hoop(floorR, 0.007, trayFloor, 64));
   parts.push(hoop(midR, 0.005, midY, 64));
   parts.push(hoop(floorR * 0.55, 0.005, trayFloor - 0.004, 36));
-  const wires = detail ? 28 : 18;
+  const wires = style === "park" ? (detail ? 18 : 12) : style === "tour" ? (detail ? 32 : 20) : (detail ? 28 : 18);
   for (let i = 0; i < wires; i++) {
     const a = (i / wires) * TAU;
     parts.push(tube([
@@ -292,10 +278,20 @@ export function createBasketModel(shadows: boolean, raised = false) {
   const strands: { start: number; end: number; anchor: THREE.Vector3; angle: number }[] = [];
   const rand = noise(41);
   const pitch = detail ? 0.02 : 0.025;
-  const rows = [
-    { count: 12, r: bandR - 0.012, y: bandY - 0.055, offset: 0 },
-    { count: 12, r: 0.2, y: bandY - 0.035, offset: 0.5 },
-  ];
+  const rows = style === "park"
+    ? [
+      { count: 9, r: bandR - 0.012, y: bandY - 0.055, offset: 0 },
+      { count: 7, r: 0.2, y: bandY - 0.035, offset: 0.5 },
+    ]
+    : style === "tour"
+      ? [
+        { count: 18, r: bandR - 0.012, y: bandY - 0.055, offset: 0 },
+        { count: 14, r: 0.2, y: bandY - 0.035, offset: 0.5 },
+      ]
+      : [
+        { count: 12, r: bandR - 0.012, y: bandY - 0.055, offset: 0 },
+        { count: 12, r: 0.2, y: bandY - 0.035, offset: 0.5 },
+      ];
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const twist = new THREE.Quaternion();
@@ -371,6 +367,7 @@ export function createBasketModel(shadows: boolean, raised = false) {
       chains.instanceMatrix.needsUpdate = true;
     },
     dispose() {
+      disposed = true;
       env.dispose();
       steelMap.dispose();
       bandMap.dispose();

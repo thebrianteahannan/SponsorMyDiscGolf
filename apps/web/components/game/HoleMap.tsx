@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, type PointerEvent } from "react";
-import { basketOf, holeBounds, pointAlong, teeOf, type Hole, type Point } from "@/lib/game/holes";
+import { basketOf, distance, holeBounds, pointAlong, teeOf, type Hole, type Point } from "@/lib/game/holes";
+import { COLOR_LOOK } from "@/lib/game/layouts";
 import { TREE_TYPES, canopyWidth, hasTerrain, terrainHeight } from "@/lib/game/terrain";
 import { courseDressing } from "@/lib/game/courseDressing";
 import type { Frame } from "@/lib/game/physics";
@@ -131,9 +132,15 @@ export default function HoleMap({
           strokeWidth={0.7 * unit}
         />
       ) : null}
-      <rect x={tee.x - 1.5 * unit} y={-tee.z - 2 * unit} width={3 * unit} height={4 * unit} fill="#e5e0d2" />
-      {hole.raisedBasket ? <circle cx={basket.x} cy={-basket.z} r={3.6 * unit} fill="none" stroke="#ffd23f" strokeWidth={0.6 * unit} strokeDasharray={`${unit} ${unit}`} /> : null}
-      <circle cx={basket.x} cy={-basket.z} r={2.2 * unit} fill="#ffd23f" stroke="#111" strokeWidth={0.5 * unit} />
+      {(hole.tees ?? []).filter((spot) => distance(spot, tee) > 0.35).map((spot) => (
+        <rect key={`t${spot.color}${spot.x}`} x={spot.x - 1.2 * unit} y={-spot.z - 1.6 * unit} width={2.4 * unit} height={3.2 * unit} fill={COLOR_LOOK[spot.color].map} />
+      ))}
+      <rect x={tee.x - 1.5 * unit} y={-tee.z - 2 * unit} width={3 * unit} height={4 * unit} fill={hole.band ? COLOR_LOOK[hole.band].map : "#e5e0d2"} />
+      {(hole.pins ?? []).filter((spot) => distance(spot, basket) > 0.4).map((spot) => (
+        <circle key={`p${spot.color}${spot.x}`} cx={spot.x} cy={-spot.z} r={1.6 * unit} fill={COLOR_LOOK[spot.color].map} stroke="#111" strokeWidth={0.35 * unit} />
+      ))}
+      {hole.raisedBasket ? <circle cx={basket.x} cy={-basket.z} r={3.6 * unit} fill="none" stroke={hole.band ? COLOR_LOOK[hole.band].map : "#ffd23f"} strokeWidth={0.6 * unit} strokeDasharray={`${unit} ${unit}`} /> : null}
+      <circle cx={basket.x} cy={-basket.z} r={2.2 * unit} fill={hole.band ? COLOR_LOOK[hole.band].map : "#ffd23f"} stroke="#111" strokeWidth={0.5 * unit} />
       {lie ? <circle cx={lie.x} cy={-lie.z} r={1.7 * unit} fill="#ff5c8a" stroke="#fff" strokeWidth={0.5 * unit} /> : null}
     </svg>
   );

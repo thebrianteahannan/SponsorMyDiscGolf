@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import HoleMap from "./HoleMap"; import WeatherBadge from "./WeatherBadge";
+import HoleMap from "./HoleMap"; import WeatherBadge from "./WeatherBadge"; import { useLaidHole } from "./LayoutPicker"; import { applyLayout } from "@/lib/game/layouts";
 import { CourseAdLinks, ScoreAd } from "./GameAdBanner";
 import GamePopups from "./GamePopups"; import QuickThrowControls from "./QuickThrowControls";
 import FullscreenGame, { useGameFullscreen } from "./FullscreenGame";
@@ -55,16 +55,18 @@ function newRound(hole: Hole): Round {
   return { lie: { ...teeOf(hole) }, strokes: 0, penalties: 0, finished: false, wind: { x: 1.5, z: -1 }, history: [] };
 }
 
-export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?: string; avatar?: Avatar | null }) {
+export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole; notice?: string; avatar?: Avatar | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRoot = useRef<HTMLDivElement>(null);
   const fs = useGameFullscreen(gameRoot);
   const sceneRef = useRef<GameScene | null>(null);
-  const [round, setRound] = useState<Round>(() => newRound(hole));
-  const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(hole));
+  const layoutLock = useRef(false);
+  const startHole = applyLayout(source);
+  const [round, setRound] = useState<Round>(() => newRound(startHole));
+  const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(startHole));
   const [flying, setFlying] = useState(false);
   const flyingRef = useRef(false);
-  const [message, setMessage] = useState(() => distance(teeOf(hole), basketOf(hole)) <= 10 ? "Choose your putting style." : "Choose your throw.");
+  const [message, setMessage] = useState(() => distance(teeOf(startHole), basketOf(startHole)) <= 10 ? "Choose your putting style." : "Choose your throw.");
   const [previewMode, setPreviewMode] = useState<"full" | "short" | "off">("full");
   const [sceneError, setSceneError] = useState(false);
   const [sceneReady, setSceneReady] = useState(0);
@@ -73,6 +75,8 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const [aceStatus, setAceStatus] = useState("");
   const [aceReplay, setAceReplay] = useState<AceReplayData | null>(null);
   const [showReplay, setShowReplay] = useState(false);
+  layoutLock.current = round.strokes > 0 || flying;
+  const { hole, picker, color } = useLaidHole(source, layoutLock); const layoutColor = useRef(color);
 
   const basket = basketOf(hole);
   const remaining = distance(round.lie, basket);
@@ -105,6 +109,11 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
       // Scores still work when browser storage is unavailable.
     }
   }, [hole.id]);
+
+  useEffect(() => {
+    if (layoutColor.current === color || flyingRef.current || round.strokes > 0) return;
+    layoutColor.current = color; setRound((r) => ({ ...newRound(hole), wind: r.wind })); setSettings(initialSettings(hole)); setMessage(`Playing ${color}. Choose your throw.`); setLastTrail(null);
+  }, [color, hole, round.strokes]);
 
   useEffect(() => {
     if (showReplay) return;
@@ -369,7 +378,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
         </div>
 
         <div data-game="scene" className="relative overflow-hidden rounded-xl border border-line bg-[#23452b]">
-          <canvas ref={canvasRef} className="block h-[420px] w-full sm:h-[560px]" aria-label="3D disc golf course" />
+          <canvas ref={canvasRef} className="block h-[420px] w-full sm:h-[560px]" aria-label="3D disc golf course" />{picker}
           {sceneError ? (
             <div className="absolute inset-0 flex items-center justify-center bg-desk/80 p-6 text-center">
               3D view is unavailable. You can still play using Map &amp; score.
@@ -431,7 +440,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
                 if (distance(p, round.lie) > 0.5) change({ aim: clamp(headingTo(round.lie, p) * DEG, -180, 180) });
               }}
             />
-            <p className="mt-2 text-xs text-muted">Click or drag on the map to aim. Pink marks your lie; yellow marks the basket.</p>
+            <p className="mt-2 text-xs text-muted">Click or drag on the map to aim. Pink marks your lie; the outlined basket is the one you are playing.</p>
           </div>
           <div className="rounded-xl border border-line bg-card p-4">
             <h2 className="font-display text-xl">{hole.name}</h2>

@@ -14,7 +14,8 @@ import { createPreviewAnchor } from "./previewAnchor";
 import { createCanopyVisibility } from "./canopyVisibility";
 import { createTombstoneCelebration } from "./tombstoneCelebration";
 import { createBasketHitEffect } from "./basketHitEffect";
-import { createBasketModel } from "./basketModel";
+import { createBasketModel } from "./basketModel"; import { createBasketFlag } from "./basketFlag"; import { addExtraPins } from "./extraPins";
+import { applyLayout, pinLook } from "@/lib/game/layouts";
 import { addRaisedBasketSupport } from "./raisedBasketModel";
 import { basketLift } from "@/lib/game/raisedBasket";
 import { createMisfireEffect } from "./misfireEffect";
@@ -59,7 +60,8 @@ const discSpin = (s: ThrowSettings | undefined, d: number) =>
 const RAD = Math.PI / 180;
 const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 
-export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene | null {
+export function mountGameScene(canvas: HTMLCanvasElement, source: Hole): GameScene | null {
+  const hole = applyLayout(source, source.band);
   if (!acquireSceneSlot()) return null;
   let renderer: THREE.WebGLRenderer;
   const quality = detectQuality();
@@ -166,26 +168,15 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
 
   const canopyVisibility = createCanopyVisibility(scene, hole, leaves, pines, extra);
   const basket = basketOf(hole);
-  const basketModel = createBasketModel(shadows, Boolean(hole.raisedBasket));
+  const basketModel = createBasketModel(shadows, Boolean(hole.raisedBasket), pinLook(hole));
+  const extraPins = addExtraPins(scene, hole, shadows);
   const pin = basketModel.group;
   pin.scale.setScalar(BASKET_SCALE);
   pin.position.copy(vec(basket.x, terrainHeight(hole, basket) + basketLift(hole), basket.z));
   scene.add(pin);
   addRaisedBasketSupport(scene, hole, shadows, bark, leaves);
 
-  const beacon = new THREE.Group();
-  const beaconMaterial = new THREE.MeshBasicMaterial({ color: 0xffdc45, transparent: true, opacity: 0.85 });
-  const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.65), beaconMaterial);
-  diamond.position.y = 4.2;
-  beacon.add(diamond);
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.06, 2, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffdc45, transparent: true, opacity: 0.45 }),
-  );
-  beam.position.y = 2.9;
-  beacon.add(beam);
-  beacon.position.copy(pin.position);
-  if (hole.raisedBasket?.style === "tree") beacon.position.y += 4.5;
+  const beacon = createBasketFlag(pin, hole, shadows);
   scene.add(beacon);
 
   const puttingCircles = createPuttingCircles(scene, canvas, hole);
@@ -389,7 +380,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     camera.lookAt(look);
     snap = false;
     sky.mesh.position.copy(camera.position);
-    diamond.rotation.y += delta * 1.5;
+    beacon.userData.update(delta, time, state.wind);
 
     puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie, avatar.retrieve.cheering() || avatar.sandbag.active() || avatar.marshal.active() || nature.active() || ambience.companions.focused());
     angleHover.render();
@@ -399,7 +390,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     sceneTrees.update(delta, state.wind, camera, terrainHeight(hole, focus ?? state.lie));
     canopyVisibility.update(camera, nature.active() || ambience.companions.focused() ? { ...state, camera: "player" } : state, nature.clear() ?? ambience.companions.clear() ?? focus, nature.active() || ambience.companions.focused() ? !(nature.clear() ?? ambience.companions.clear()) : cameraTilt.exploring());
     basketHitEffect.update(delta, camera, animation);
-    basketModel.update(delta);
+    basketModel.update(delta); extraPins.update(delta);
     weather.update(delta, time, camera, state.wind);
     ambience.update(delta, time, state.wind, animation); lightning.follow(animation, state, delta, time);
     glow.update(delta, camera, state, Boolean(animation), avatar.position());
@@ -488,7 +479,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
       disposeMandos();
       glow.dispose();
       discModel.dispose();
-      basketModel.dispose();
+      beacon.userData.disposeFlag(); basketModel.dispose(); extraPins.dispose();
       avatar.dispose();
       rough.dispose();
       fairwayTexture.dispose();

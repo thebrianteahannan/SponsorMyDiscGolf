@@ -8,12 +8,14 @@ import { createWildlife } from "./wildlife";
 import type { MarshalHud } from "@/lib/game/marshal";
 import { glowMode } from "@/lib/game/glow";
 import { createCompanions } from "./companions";
+import { createPollinators } from "./scenePollinators";
 
 /** Wildlife, sound effects, and the marshal scene for a mounted hole. */
 export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTMLCanvasElement, shadows: boolean, avatar: ReturnType<typeof createGameAvatar>, camera: THREE.PerspectiveCamera) {
   const wildlife = createWildlife(scene, hole, shadows);
   const audio = createGameAudio(canvas, hole);
   const companions = createCompanions(scene, hole, canvas, camera, shadows, () => avatar.position(), () => avatar.marshal.active() || avatar.sandbag.active());
+  const pollinators = createPollinators(scene, hole, canvas, camera, shadows, () => avatar.position());
   const parent = canvas.parentElement;
   let flight: Simulation | null = null;
   let seen = -1;
@@ -47,6 +49,7 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
       const night = !animalReplay && ((canvas.getAttribute("data-lightning-replay") ?? glowMode()) !== "off" || canvas.hasAttribute("data-night"));
       wildlife.update(delta, time, !animalReplay && (kind === "storm" || night));
       companions.update(delta, time);
+      pollinators.update(delta, time, !animalReplay && (kind === "storm" || night));
       audio.update(delta, Math.hypot(wind.x, wind.z), stormy, night);
 
       if (animation?.sim.animal) {
@@ -94,6 +97,7 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
       parent?.removeEventListener("smdg:animal", bonk);
       wildlife.dispose();
       companions.dispose();
+      pollinators.dispose();
       audio.dispose();
     },
   };

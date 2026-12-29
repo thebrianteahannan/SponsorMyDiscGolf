@@ -15,6 +15,10 @@ export type Mound = { x: number; z: number; height: number; radius: number };
 export type Terrain = { elevation: number; undulation: number; mounds?: Mound[] };
 export type Water = { x: number; z: number; rx: number; rz: number; rotation: number };
 export type Density = "open" | "scattered" | "wooded" | "dense";
+export type PinColor = "blue" | "yellow" | "red" | "white" | "orange";
+export type BasketStyle = "classic" | "park" | "tour";
+export type LayoutTee = Point & { color: PinColor };
+export type LayoutPin = Point & { color: PinColor; style?: BasketStyle };
 
 export type Hole = {
   id: string;
@@ -31,6 +35,10 @@ export type Hole = {
   forest?: TreeType | "mixed";
   raisedBasket?: RaisedBasket;
   mandos?: Mando[];
+  tees?: LayoutTee[];
+  pins?: LayoutPin[];
+  style?: BasketStyle;
+  band?: PinColor;
 };
 
 export type GameCourse = {
@@ -119,8 +127,9 @@ export function inWater(p: Point, w: Water, margin = 0) {
 }
 
 export function holeBounds(h: Hole) {
-  const xs = h.path.map((p) => p.x);
-  const zs = h.path.map((p) => p.z);
+  const spots = [...h.path, ...(h.tees ?? []), ...(h.pins ?? [])];
+  const xs = spots.map((p) => p.x);
+  const zs = spots.map((p) => p.z);
   return {
     minX: Math.min(...xs) - 45,
     maxX: Math.max(...xs) + 45,
@@ -266,6 +275,23 @@ function num(v: unknown, min: number, max: number): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 }
 
+const PIN_COLORS: PinColor[] = ["blue", "yellow", "red", "white", "orange"];
+const isPinColor = (v: unknown): v is PinColor => typeof v === "string" && PIN_COLORS.includes(v as PinColor);
+const isBasketStyle = (v: unknown): v is BasketStyle => v === "classic" || v === "park" || v === "tour";
+
+function parseSpots<T extends LayoutTee>(v: unknown, pin: boolean): T[] | undefined {
+  if (!Array.isArray(v) || v.length < 1 || v.length > 8) return undefined;
+  const spots: T[] = [];
+  for (const item of v) {
+    if (!obj(item) || !num(item.x, -1000, 1000) || !num(item.z, -1000, 1000) || !isPinColor(item.color)) return undefined;
+    spots.push({
+      x: item.x, z: item.z, color: item.color,
+      ...(pin && isBasketStyle(item.style) ? { style: item.style } : {}),
+    } as T);
+  }
+  return spots;
+}
+
 /** Validate holes saved in the browser. */
 export function parseHole(v: unknown): Hole | null {
   if (!obj(v) || typeof v.id !== "string" || typeof v.name !== "string") return null;
@@ -306,6 +332,10 @@ export function parseHole(v: unknown): Hole | null {
     ...(v.forest === "mixed" || isTreeType(v.forest) ? { forest: v.forest } : {}),
     ...(parseRaisedBasket(v.raisedBasket) ? { raisedBasket: parseRaisedBasket(v.raisedBasket) } : {}),
     ...(parseMandos(v.mandos) ? { mandos: parseMandos(v.mandos) } : {}),
+    ...(parseSpots<LayoutTee>(v.tees, false) ? { tees: parseSpots<LayoutTee>(v.tees, false) } : {}),
+    ...(parseSpots<LayoutPin>(v.pins, true) ? { pins: parseSpots<LayoutPin>(v.pins, true) } : {}),
+    ...(isBasketStyle(v.style) ? { style: v.style } : {}),
+    ...(isPinColor(v.band) ? { band: v.band } : {}),
   };
 }
 

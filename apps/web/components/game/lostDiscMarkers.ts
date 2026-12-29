@@ -32,14 +32,25 @@ export function showLostDiscs(scene: THREE.Scene, hole: Hole, discs: LostDisc[])
     const map = stamp(disc.ownerName, disc.color);
     textures.push(map);
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.02, 24),
-      new THREE.MeshStandardMaterial({ map, roughness: 0.45 }),
+      new THREE.CylinderGeometry(0.28, 0.28, 0.035, 24),
+      new THREE.MeshStandardMaterial({ map, roughness: 0.4, emissive: new THREE.Color(disc.color), emissiveIntensity: 0.45 }),
     );
-    const side = (disc.tree % 5) * 0.08;
-    mesh.position.set(tree.x + 0.35 + side, terrainHeight(hole, tree) + disc.height, -(tree.z + 0.15));
+    const tee = hole.path[0] ?? tree;
+    const dx = tee.x - tree.x, dz = tee.z - tree.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const reach = 1.2 + tree.scale * 0.85;
+    const x = tree.x + (dx / len) * reach;
+    const z = tree.z + (dz / len) * reach;
+    mesh.position.set(x, terrainHeight(hole, tree) + disc.height, -z);
     mesh.rotation.set(1.15, disc.tree * 0.4, 0.2);
     mesh.userData.lostId = disc.id;
-    group.add(mesh);
+    const glow = new THREE.MeshBasicMaterial({ color: 0x3dff6e });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 28), glow);
+    ring.position.copy(mesh.position);
+    ring.rotation.copy(mesh.rotation);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 8), glow);
+    beam.position.set(mesh.position.x, mesh.position.y + 1.8, mesh.position.z);
+    group.add(mesh, ring, beam);
   }
   scene.add(group);
   return () => {

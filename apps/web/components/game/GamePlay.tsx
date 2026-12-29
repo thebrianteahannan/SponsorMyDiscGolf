@@ -74,7 +74,7 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
   const [lastTrail, setLastTrail] = useState<Simulation | null>(null);
   const [aceStatus, setAceStatus] = useState("");
   const [aceReplay, setAceReplay] = useState<AceReplayData | null>(null);
-  const [showReplay, setShowReplay] = useState(false);
+  const [showReplay, setShowReplay] = useState(false); const [lostHold, setLostHold] = useState(true);
   layoutLock.current = round.strokes > 0 || flying;
   const { hole, picker, color } = useLaidHole(source, layoutLock); const layoutColor = useRef(color);
 
@@ -218,7 +218,7 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
   }, [hole, round.strokes, awardCoins, skills.skill]);
 
   function throwDisc() {
-    if (flyingRef.current || round.finished || round.water || round.stuck || round.marshal || round.lightning || skills.stateRef.current.loading || cardWaiting(card) || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage(remaining <= 10 ? "Choose your putting style." : "Choose your throw."); return; } if (!settings.linedUp && !sceneError) { setMessage("Line up your throw before throwing."); return; }
+    if (flyingRef.current || round.finished || round.water || round.stuck || lostHold || round.marshal || round.lightning || skills.stateRef.current.loading || cardWaiting(card) || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage(remaining <= 10 ? "Choose your putting style." : "Choose your throw."); return; } if (!settings.linedUp && !sceneError) { setMessage("Line up your throw before throwing."); return; }
     flyingRef.current = true;
     setFlying(true);
     setMessage("Disc in flight…");
@@ -249,9 +249,9 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
     else complete(sim);
   }
 
-  useGimme({ hole, lie: round.lie, strokes: round.strokes, finished: round.finished || Boolean(round.water || round.stuck || round.marshal || round.lightning), flying, settings, sceneRef, flyingRef, setSettings, setFlying, setMessage, complete });
+  useGimme({ hole, lie: round.lie, strokes: round.strokes, finished: round.finished || Boolean(round.water || round.stuck || lostHold || round.marshal || round.lightning), flying, settings, sceneRef, flyingRef, setSettings, setFlying, setMessage, complete });
   useEffect(() => {
-    sceneRef.current?.onThrow(round.finished || round.water || round.stuck || round.marshal || round.lightning ? null : withLineUp(throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text), skills.skill), { hole, lie: round.lie, settings, wind: round.wind, skill: skills.skill, change, setMessage: (text) => setMessage(text), showPreview: () => { if (previewMode === "off") setPreviewMode("full"); } }));
+    sceneRef.current?.onThrow(round.finished || round.water || round.stuck || lostHold || round.marshal || round.lightning ? null : withLineUp(throwHandler(throwDisc, hole, round.lie, settings, (patch) => change(patch), (text) => setMessage(text), skills.skill), { hole, lie: round.lie, settings, wind: round.wind, skill: skills.skill, change, setMessage: (text) => setMessage(text), showPreview: () => { if (previewMode === "off") setPreviewMode("full"); } }));
   });
 
   function restart() {
@@ -328,7 +328,7 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
             <button
               type="button"
               onClick={throwDisc}
-              disabled={round.finished || cardWaiting(card) || Boolean(round.stuck || round.marshal || round.lightning) || settings.needsDisc || (!settings.linedUp && !sceneError)}
+              disabled={round.finished || cardWaiting(card) || Boolean(round.stuck || lostHold || round.marshal || round.lightning) || settings.needsDisc || (!settings.linedUp && !sceneError)}
               className="rounded-full bg-neon px-7 py-2.5 font-sport text-lg font-bold uppercase tracking-wider text-desk disabled:opacity-40"
             >
               {putting ? "Putt" : "Throw disc"}
@@ -406,13 +406,13 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
           </button> : null}
           </div>
 
-          {!flying && !round.finished && !round.stuck && !round.marshal && !round.lightning && !sceneError ? (
+          {!flying && !round.finished && !round.stuck && !lostHold && !round.marshal && !round.lightning && !sceneError ? (
             <div data-game="hint" className="pointer-events-none absolute top-16 left-[214px] max-w-[calc(100%-226px)] max-sm:top-auto max-sm:bottom-28 max-sm:left-2 max-sm:max-w-[calc(100%-16px)] rounded-lg bg-desk/85 px-3 py-1.5 text-xs text-ink">
               Drag the trajectory line left or right to aim, up or down to change launch angle · Hover {unit === "m" ? "3–4.5 m" : "10–15 ft"} along it to adjust hyzer or anhyzer
             </div>
           ) : null}
 
-          {!flying && !round.finished && !round.water && !round.stuck && !round.marshal && !round.lightning && !showReplay ? <QuickThrowControls hole={hole} lie={round.lie} settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
+          {!flying && !round.finished && !round.water && !round.stuck && !lostHold && !round.marshal && !round.lightning && !showReplay ? <QuickThrowControls hole={hole} lie={round.lie} settings={settings} onChange={change} fullscreen={fs.active} estimatedDistance={feet(simulation.carried)} /> : null}
           <GamePopups root={gameRoot} fullscreen={fs.active} actions={actions} ads={<CourseAdLinks />} map={
         <div data-game="maps" className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="rounded-xl border border-line bg-card p-3">
@@ -470,7 +470,7 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
         </div>
           } />
           {!showReplay ? <fieldset data-game="skills" disabled={flying} className="absolute bottom-3 left-3 z-[32] m-0 min-w-0 w-fit max-w-[calc(100%-16px)] max-h-[calc(100%-140px)] overflow-y-auto rounded-lg border-0 bg-desk/95 p-0 text-ink shadow-lg" style={fs.active ? { bottom: "calc(12px + env(safe-area-inset-bottom, 0px))", left: "calc(10px + env(safe-area-inset-left, 0px))" } : undefined} onPointerDown={(e) => e.stopPropagation()}><PlayerSkillsPanel /></fieldset> : null}
-          <ShotClock round={round} setRound={setRound} setMessage={setMessage} paused={flying || showReplay || cardWaiting(card) || card?.timed === false || (!sceneReady && !sceneError) || (round.strokes > 0 && remaining <= 5 * FT)} noScene={sceneError} putt={remaining <= 10} />{showReplay ? null : <GlowAsk />}<SignupReminder paused={flying || round.finished || Boolean(round.water || round.stuck || round.marshal || round.lightning) || showReplay} />{round.animal ? <AnimalHitNotice key={round.strokes} hit={round.animal} hidden={flying || showReplay} onWatch={(r) => { setAceReplay(r); setShowReplay(true); }} onDone={() => setRound((r) => ({ ...r, animal: undefined }))} /> : null}{round.lightning && !showReplay ? <LightningResult strike={round.lightning} onWatch={(r) => { setAceReplay(r); setShowReplay(true); }} onDone={() => { setAceReplay(null); setRound((r) => ({ ...r, lightning: undefined })); }} /> : null}<LostDiscs hole={hole} scene={sceneReady ? sceneRef.current : null} stuck={round.stuck} sponsor={avatar?.retrieverSponsor} hidden={showReplay || flying || Boolean(round.water || round.marshal || round.lightning)} onStuckDone={(text) => { setRound((r) => ({ ...r, stuck: undefined })); setMessage(text); }} onReward={() => skills.act({ action: "found" })} /><WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
+          <ShotClock round={round} setRound={setRound} setMessage={setMessage} paused={flying || showReplay || lostHold || cardWaiting(card) || card?.timed === false || (!sceneReady && !sceneError) || (round.strokes > 0 && remaining <= 5 * FT)} noScene={sceneError} putt={remaining <= 10} />{showReplay ? null : <GlowAsk />}<SignupReminder paused={flying || round.finished || Boolean(round.water || round.stuck || lostHold || round.marshal || round.lightning) || showReplay} />{round.animal ? <AnimalHitNotice key={round.strokes} hit={round.animal} hidden={flying || showReplay} onWatch={(r) => { setAceReplay(r); setShowReplay(true); }} onDone={() => setRound((r) => ({ ...r, animal: undefined }))} /> : null}{round.lightning && !showReplay ? <LightningResult strike={round.lightning} onWatch={(r) => { setAceReplay(r); setShowReplay(true); }} onDone={() => { setAceReplay(null); setRound((r) => ({ ...r, lightning: undefined })); }} /> : null}<LostDiscs key={hole.id} hole={hole} scene={sceneReady ? sceneRef.current : null} stuck={round.stuck} sponsor={avatar?.retrieverSponsor} hidden={showReplay || flying || Boolean(round.water || round.marshal || round.lightning)} onHold={setLostHold} onStuckDone={(text) => { setRound((r) => ({ ...r, stuck: undefined })); setMessage(text); }} onReward={() => skills.act({ action: "found" })} /><WaterChoice hole={hole} round={round} setRound={setRound} setSettings={setSettings} setMessage={setMessage} aimAt={initialAim} />{round.finished ? (
             <div data-game="result" className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-4 text-center sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">
               <h2 className="font-display text-3xl text-neon">{scoreName(round.strokes, hole.par)}</h2>
               <p className="mt-1">

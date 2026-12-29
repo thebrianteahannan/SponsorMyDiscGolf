@@ -9,25 +9,30 @@ import type { GameScene } from "./gameScene";
 import StuckDiscGame from "./StuckDiscGame";
 import { showLostDiscs } from "./lostDiscMarkers";
 
-export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onStuckDone, onReward }: {
+export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onHold, onStuckDone, onReward }: {
   hole: Hole;
   scene: GameScene | null;
   stuck?: StuckDisc;
   sponsor?: string;
   hidden: boolean;
+  onHold: (hold: boolean) => void;
   onStuckDone: (message: string) => void;
   onReward: () => void;
 }) {
   const [discs, setDiscs] = useState<LostDisc[]>([]);
   const [found, setFound] = useState<LostDisc | null>(null);
   const [note, setNote] = useState("");
+  const [ready, setReady] = useState(false);
+  const [answered, setAnswered] = useState(false);
   const user = typeof window === "undefined" ? null : getCurrentUser();
   const me = ownerId(user?.id ?? null);
   const myName = user?.profile?.name?.trim() || "A player";
+  const mine = discs.filter((disc) => disc.ownerId === me);
+  const waiting = !hidden && !stuck && (!ready || Boolean(found) || (!answered && mine.length > 0));
 
   useEffect(() => {
     let live = true;
-    void loadLostDiscs(hole.id).then((next) => { if (live) setDiscs(next); });
+    void loadLostDiscs(hole.id).then((next) => { if (live) { setDiscs(next); setReady(true); } });
     if (me) void loadDiscNotes(me).then((notes) => { if (live && notes[0]) setNote(notes[0].text); });
     return () => { live = false; };
   }, [hole.id, me]);
@@ -36,6 +41,9 @@ export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onStuck
     if (!scene) return;
     return showLostDiscs(scene.scene, hole, discs);
   }, [scene, hole, discs]);
+
+  useEffect(() => { onHold(waiting); }, [waiting, onHold]);
+  useEffect(() => () => onHold(false), [onHold]);
 
   async function leave(stuckDisc: StuckDisc) {
     const disc: LostDisc = {
@@ -52,12 +60,13 @@ export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onStuck
 
   async function finishFound(disc: LostDisc, left: boolean, message: string) {
     setFound(null);
+    setAnswered(true);
     if (left) return;
-    const mine = disc.ownerId === me;
+    const own = disc.ownerId === me;
     setDiscs((list) => list.filter((item) => item.id !== disc.id));
     const ok = await takeLostDisc(disc, { id: me, name: myName });
-    if (!mine && ok) onReward();
-    setNote(mine ? "You got your disc back." : ok ? `${message} You returned it to ${disc.ownerName} and earned ${RETURN_REWARD} coins.` : message);
+    if (!own && ok) onReward();
+    setNote(own ? "You got your disc back." : ok ? `${message} You returned it to ${disc.ownerName} and earned ${RETURN_REWARD} coins.` : message);
   }
 
   if (hidden) return null;
@@ -70,7 +79,7 @@ export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onStuck
   }
 
   if (found) {
-    return <StuckDiscGame stuck={found} sponsor={sponsor} ownerName={found.ownerName} mine={found.ownerId === me} onDone={(result) => { void finishFound(found, result.left, result.message); }} />;
+    return <StuckDiscGame stuck={found} sponsor={sponsor} ownerName={found.ownerName} mine={found.ownerId === me} recover onDone={(result) => { void finishFound(found, result.left, result.message); }} />;
   }
 
   return (
@@ -81,7 +90,14 @@ export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onStuck
           <button type="button" className="ml-2 font-semibold text-neon" onClick={() => { setNote(""); void clearDiscNotes(me); }}>OK</button>
         </p>
       ) : null}
-      {discs.length ? (
+      {waiting && mine[0] ? (
+        <div data-lost-discs="" role="dialog" aria-label="Your disc is still in a tree" className="absolute inset-x-3 bottom-3 z-40 rounded-xl border border-neon bg-desk/95 p-3 text-center text-ink shadow-lg sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-[400px] sm:-translate-x-1/2">
+          <h2 className="font-display text-2xl">Your disc is still in a tree</h2>
+          <p className="mt-1 text-sm text-muted">It is still lodged up in the branches from an earlier round. The green marker shows where it is.</p>
+          <button type="button" autoFocus onClick={() => setFound(mine[0])} className="mt-3 w-full rounded-full bg-neon px-5 py-2 font-semibold text-desk">Try to get it down</button>
+          <button type="button" onClick={() => setAnswered(true)} className="mt-2 w-full rounded-full border border-line px-5 py-2 text-sm font-semibold text-ink">Leave it for now</button>
+        </div>
+      ) : discs.length ? (
         <div data-lost-discs="" className="absolute bottom-28 right-3 z-20 flex max-w-[220px] flex-col gap-1">
           {discs.slice(0, 3).map((disc) => (
             <button key={disc.id} type="button" onClick={() => setFound(disc)} className="cursor-pointer rounded-lg border border-line bg-desk/90 px-2 py-1.5 text-left text-xs font-semibold text-ink hover:border-neon">

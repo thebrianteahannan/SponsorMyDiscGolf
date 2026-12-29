@@ -10,7 +10,7 @@ const NEEDED = 3;
 const HIT_LINES = ["Thwack! It wobbled.", "Bonk! It's hanging by a leaf.", "Timber! Your disc is free!"];
 const MISS_LINES = ["Whiffed it. The tree looks smug.", "Just leaves that time.", "Close! A squirrel is judging you.", "The stick went on its own adventure."];
 
-export default function StuckDiscGame({ stuck, sponsor = "", ownerName = "", mine = true, onDone }: { stuck: StuckDisc; sponsor?: string; ownerName?: string; mine?: boolean; onDone: (result: { left: boolean; message: string }) => void }) {
+export default function StuckDiscGame({ stuck, sponsor = "", ownerName = "", mine = true, recover = false, onDone }: { stuck: StuckDisc; sponsor?: string; ownerName?: string; mine?: boolean; recover?: boolean; onDone: (result: { left: boolean; message: string }) => void }) {
   const unit = useDistanceUnit();
   const canvas = useRef<HTMLCanvasElement>(null);
   const marker = useRef<HTMLDivElement>(null);
@@ -136,12 +136,12 @@ export default function StuckDiscGame({ stuck, sponsor = "", ownerName = "", min
 
   return (
     <div data-game="result" data-stuck-disc="" role="dialog" aria-label="Disc stuck in a tree" className="absolute inset-x-3 bottom-3 z-40 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-neon/50 bg-desk/95 p-3 text-center text-ink sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-[400px] sm:-translate-x-1/2">
-      <h2 className="font-display text-2xl">{mine ? "Disc stuck in a tree!" : "A disc is stuck in a tree!"}</h2>
-      <p className="text-xs text-muted">{ownerName && !mine ? `${ownerName}'s disc is` : "It's"} lodged {formatDistance(stuck.height, unit)} up.{mine ? " No penalty, and you'll play from beneath it." : ""}</p>
+      <h2 className="font-display text-2xl">{recover && mine ? "Your disc is still in a tree" : mine ? "Disc stuck in a tree!" : "A disc is stuck in a tree!"}</h2>
+      <p className="text-xs text-muted">{ownerName && !mine ? `${ownerName}'s disc is` : "It's"} lodged {formatDistance(stuck.height, unit)} up.{mine && !recover ? " No penalty, and you'll play from beneath it." : ""}</p>
       <canvas ref={canvas} width={ART_W} height={ART_H} className="mx-auto mt-2 block h-auto max-h-[30vh] w-auto max-w-full rounded-lg" aria-hidden="true" />
       <p role="status" className="mt-2 min-h-5 text-sm font-semibold">{line}</p>
       {freed ? (
-        <button type="button" autoFocus onClick={finish} className="mt-2 w-full rounded-full bg-neon px-5 py-2 font-semibold text-desk">{mine ? "Play from beneath the tree" : "Return the disc"}</button>
+        <button type="button" autoFocus onClick={finish} className="mt-2 w-full rounded-full bg-neon px-5 py-2 font-semibold text-desk">{mine ? (recover ? "Got my disc back" : "Play from beneath the tree") : "Return the disc"}</button>
       ) : failed ? (
         <button type="button" autoFocus onClick={leave} className="mt-2 w-full rounded-full bg-neon px-5 py-2 font-semibold text-desk">Leave it in the tree</button>
       ) : poking ? null : (

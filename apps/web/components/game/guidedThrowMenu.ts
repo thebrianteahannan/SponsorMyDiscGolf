@@ -4,9 +4,11 @@ import { recommendationTitle } from "@/lib/game/recommendDisc";
 import type { ThrowHandler } from "@/lib/game/shortGame";
 import { DEFAULT_POWER, LINE_KINDS, inferLine, lineShape, recommendFittingDisc, rollerShape, type LineKind, type ThrowPick } from "@/lib/game/throwPlan";
 import { powerPercent } from "@/lib/game/flightScale";
+import { canChoosePutt } from "@/lib/game/upshots";
 import { createQuickThrow } from "./quickThrow";
 
-type Step = "style" | "lineType" | "disc" | "hyzer" | "nose" | "power" | "line" | "ready" | "putt";
+type Step = "style" | "lineType" | "disc" | "hyzer" | "nose" | "power" | "line" | "ready" | "putt" | "close";
+type LongPutt = "long" | "jump" | "step";
 
 export function createGuidedThrowMenu({
   menu, unavailable, close, throwDisc, open,
@@ -33,13 +35,16 @@ export function createGuidedThrowMenu({
   let puttStance: "stagger" | "straddle" | "turbo" = "stagger";
   let puttRelease: "push" | "spin" = "push";
   let putting = false;
+  let longPutt: LongPutt | null = null;
 
   const quick = createQuickThrow(close, throwDisc, menu, unavailable);
   menu.addEventListener("smdg:guided-action", (e) => { render(); [...root.querySelectorAll("button")].find((b) => b.firstChild?.textContent === (e as CustomEvent<string>).detail)?.click(); });
 
   function sequence(): Step[] {
     if (step === "putt" || putting) return ["putt", "ready"];
-    return pick === "roller" ? ["style", "disc", "hyzer", "nose", "power", "line", "ready"] : ["style", "lineType", "disc", "hyzer", "nose", "power", "line", "ready"];
+    const drive: Step[] = pick === "roller" ? ["style", "disc", "hyzer", "nose", "power", "line", "ready"] : ["style", "lineType", "disc", "hyzer", "nose", "power", "line", "ready"];
+    if (!handler?.guide || !canChoosePutt(handler.guide.remaining)) return drive;
+    return longPutt ? ["close", "ready"] : ["close", ...drive];
   }
 
   function setStep(next: Step) {
@@ -62,7 +67,8 @@ export function createGuidedThrowMenu({
       puttRelease = s.puttingRelease ?? "push";
       throwPromptAt = 0;
       putting = guide.remaining <= 10;
-      step = putting ? "putt" : "style";
+      longPutt = null;
+      step = putting ? "putt" : canChoosePutt(guide.remaining) ? "close" : "style";
       if (!s.needsDisc && s.linedUp) step = "ready";
     } else if (step === "disc" && previous.settings.needsDisc && !s.needsDisc) {
       step = "hyzer";
@@ -134,7 +140,7 @@ export function createGuidedThrowMenu({
     if (!h || !g) return;
     for (const child of Array.from(menu.children)) if (child !== root) (child as HTMLElement).hidden = true;
     const s = g.settings;
-    const key = JSON.stringify([step, pick, line, s.discId, s.stability, s.needsDisc, s.style, s.throwType, s.hyzer, s.nose, s.velocity, s.linedUp, g.remaining, puttStance, puttRelease]);
+    const key = JSON.stringify([step, pick, line, s.discId, s.stability, s.needsDisc, s.style, s.throwType, s.hyzer, s.nose, s.velocity, s.linedUp, g.remaining, puttStance, puttRelease, longPutt]);
     if (key === lastKey) return;
     lastKey = key;
     root.replaceChildren();
@@ -150,8 +156,9 @@ export function createGuidedThrowMenu({
       nose: "Set the nose angle",
       power: "Set the power",
       line: "Set the line",
-      ready: h.putting ? "Ready to putt" : "Ready to throw",
+      ready: h.putting || longPutt ? "Ready to putt" : "Ready to throw",
       putt: "Choose your putting style",
+      close: "Do you want to putt?",
     };
     text(titles[step], "mb-1 text-sm font-bold").setAttribute?.("aria-live", "polite");
 
@@ -163,7 +170,15 @@ export function createGuidedThrowMenu({
         button(label, () => { puttRelease = value; lastKey = ""; render(); }, { span: "col-span-3", active: puttRelease === value });
       }
       button("Next", () => { putting = true; g.preparePutt(puttStance, puttRelease); setStep("ready"); open(); }, { primary: true });
-      if (g.remaining > 10 && h.select) for (const type of ["jump", "step"] as const) button(type === "jump" ? "Jump putt" : "Step putt", () => { g.prepareLongPutt(type); setStep("ready"); open(); }, { span: "col-span-3" });
+      quick.add(root, unavailable);
+      return;
+    }
+
+    if (step === "close") {
+      for (const [value, label] of [["long", "Long putt"], ["jump", "Jump putt"], ["step", "Step putt"]] as const) {
+        button(label, () => { longPutt = value; g.prepareLongPutt(value); setStep("ready"); open(); }, { span: "col-span-2" });
+      }
+      button("Throw instead", () => { longPutt = null; setStep("style"); }, { span: "col-span-6" });
       quick.add(root, unavailable);
       return;
     }
@@ -201,16 +216,16 @@ export function createGuidedThrowMenu({
       button("Use recommended line", () => { lineUp(); setStep("ready"); close(); }, { primary: true });
     } else if (step === "ready") {
       text("Adjust anything you want, then throw.", "text-xs text-muted");
-      button(h.putting ? "Putt" : "Throw", throwDisc, { primary: true });
+      button(h.putting || longPutt ? "Putt" : "Throw", throwDisc, { primary: true });
       button("Change line", () => setStep("line"));
     }
 
     if (step !== "ready") quick.add(root, unavailable);
-    if (step !== "style") {
+    if (step !== "style" || sequence()[0] === "close") {
       button("Back", () => {
         const steps = sequence();
-        setStep(steps[Math.max(0, steps.indexOf(step) - 1)] ?? "style");
-      }, { span: step === "ready" ? "col-span-6" : "col-span-3" });
+        setStep(steps[Math.max(0, steps.indexOf(step) - 1)] ?? "close");
+      }, { span: step === "ready" || step === "style" ? "col-span-6" : "col-span-3" });
     }
     if (step !== "ready" && step !== "line") {
       button("Next", () => {

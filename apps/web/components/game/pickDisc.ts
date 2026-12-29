@@ -143,7 +143,8 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
         prompt.hidden = true;
         return;
       }
-      const label = (handler?.guide?.remaining ?? 0) <= 10 ? "Choose putting style" : "Choose throw";
+      const left = handler?.guide?.remaining ?? 0;
+      const label = left <= 10 ? "Choose putting style" : left <= 60 ? "Choose putt or throw" : "Choose throw";
       if (prompt.textContent !== label) prompt.textContent = label;
       const anchor = project(bag.position.clone().setY(bag.position.y + 0.45));
       const avatar = scene.getObjectByName("game-avatar");

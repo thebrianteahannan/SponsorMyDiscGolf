@@ -22,7 +22,7 @@ export type ThrowGuide = {
   change: (patch: Partial<ThrowSettings>) => void;
   preparePutt: (stance: NonNullable<ThrowSettings["puttingStance"]>, release: NonNullable<ThrowSettings["puttingRelease"]>) => void;
   quickThrow: () => ThrowSettings;
-  prepareLongPutt: (type: "jump" | "step") => void;
+  prepareLongPutt: (type: "long" | "jump" | "step") => void;
 };
 
 export function updateThrowSettings(s: ThrowSettings, patch: Partial<ThrowSettings>): ThrowSettings {

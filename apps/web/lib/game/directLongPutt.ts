@@ -2,7 +2,7 @@ import { clamp, distance, headingTo, basketOf, type Hole, type Point } from "./h
 import type { ThrowSettings } from "./physics";
 import { shortGameSettings } from "./shortGame";
 
-export function directLongPutt(hole: Hole, lie: Point, settings: ThrowSettings, type: "jump" | "step"): ThrowSettings {
+export function directLongPutt(hole: Hole, lie: Point, settings: ThrowSettings, type: "long" | "jump" | "step"): ThrowSettings {
   const d = distance(lie, basketOf(hole));
   return {
     ...shortGameSettings(hole, lie, settings, type),

@@ -1,5 +1,5 @@
 import {
-  basketOf, distance, hashString, headingTo, holeLength, inWater, teeOf,
+  basketOf, distance, hashString, teeOf,
   type BasketStyle, type Hole, type LayoutPin, type LayoutTee, type PinColor, type Point,
 } from "./holes";
 
@@ -22,50 +22,9 @@ export const COLOR_LOOK: Record<PinColor, {
   orange: { band: ["#ffc48a", "#ef7a22", "#c45a10"], stripe: "#3a1c08", text: "#1d2329", inner: 0xc45a10, emissive: 0x2a1204, map: "#ef7a22", pad: 0xe07a28 },
 };
 
-export const STYLE_LABEL: Record<BasketStyle, string> = {
-  classic: "Classic",
-  park: "Park",
-  tour: "Tour",
-};
-
 export function colorFromTags(tags?: Record<string, string>): PinColor | undefined {
   const raw = `${tags?.colour ?? ""} ${tags?.color ?? ""} ${tags?.["disc_golf:colour"] ?? ""}`.toLowerCase();
   return PIN_COLORS.find((color) => raw.includes(color));
-}
-
-const round = (n: number) => Math.round(n * 100) / 100;
-
-function offset(origin: Point, heading: number, forward: number, side: number): Point {
-  return {
-    x: round(origin.x + Math.sin(heading) * forward + Math.cos(heading) * side),
-    z: round(origin.z + Math.cos(heading) * forward - Math.sin(heading) * side),
-  };
-}
-
-function blocked(hole: Hole, spot: Point, clear: number) {
-  if (hole.water.some((water) => inWater(spot, water, 2.5))) return true;
-  return hole.trees.some((tree) => distance(tree, spot) < clear);
-}
-
-/** Place a tee or pin away from the main spot, then slide it until the ground is open. */
-function openSpot(hole: Hole, origin: Point, heading: number, forward: number, side: number, clear: number): Point {
-  const tries: [number, number][] = [
-    [forward, side],
-    [forward * 0.75, side],
-    [forward, side * 0.65],
-    [forward * 0.55, side * 1.15],
-    [forward, -side],
-    [forward * 0.4, side],
-  ];
-  for (const [ahead, across] of tries) {
-    const spot = offset(origin, heading, ahead, across);
-    if (!blocked(hole, spot, clear)) return spot;
-  }
-  return offset(origin, heading, forward * 0.45, side * 0.5);
-}
-
-function mappedHole(hole: Hole) {
-  return Boolean(hole.note?.includes("OpenStreetMap"));
 }
 
 function styleFor(hole: Hole, salt = 0): BasketStyle {
@@ -80,30 +39,13 @@ export function withLayouts(hole: Hole): Hole {
   const style = styleFor(hole);
   const hash = hashString(hole.id + ":layout");
   const primary = hole.band ?? PIN_COLORS[(hash >>> 3) % PIN_COLORS.length];
-  const tee = teeOf(hole);
-  const pin = basketOf(hole);
-  const teeHeading = hole.path.length > 1 ? headingTo(tee, hole.path[1]) : 0;
-  const pinHeading = hole.path.length > 1 ? headingTo(hole.path[hole.path.length - 2], pin) : 0;
-  const multi = !mappedHole(hole) && !hole.raisedBasket
-    && (hole.id === "starter-1" || hole.id === "starter-2" || hash % 4 === 0);
-  const colors: PinColor[] = multi ? ["blue", "yellow", "red"] : [primary];
-  const length = holeLength(hole);
-  const shortTee = Math.min(26, Math.max(14, length * 0.16));
-  const longTee = Math.min(34, Math.max(16, length * 0.2));
-  const pinSide = Math.min(22, Math.max(12, hole.fairwayWidth * 0.48));
-  const pinDepth = Math.min(16, Math.max(8, length * 0.1));
-  const tees: LayoutTee[] = colors.map((color) => {
-    if (color === (multi ? "yellow" : primary)) return { ...tee, color };
-    if (color === "blue") return { ...openSpot(hole, tee, teeHeading, shortTee, -4, 4), color };
-    return { ...openSpot(hole, tee, teeHeading, -longTee, 5, 4), color };
-  });
-  const pins: LayoutPin[] = colors.map((color, i) => {
-    const style = BASKET_STYLES[(hash + i) % BASKET_STYLES.length];
-    if (color === (multi ? "yellow" : primary)) return { ...pin, color, style };
-    if (color === "blue") return { ...openSpot(hole, pin, pinHeading, -pinDepth, -pinSide, 3.2), color, style };
-    return { ...openSpot(hole, pin, pinHeading, pinDepth, pinSide, 3.2), color, style };
-  });
-  return { ...hole, tees, pins, style, band: multi ? "yellow" : primary };
+  return {
+    ...hole,
+    tees: [{ ...teeOf(hole), color: primary }],
+    pins: [{ ...basketOf(hole), color: primary, style }],
+    style,
+    band: primary,
+  };
 }
 
 export function layoutColors(hole: Hole): PinColor[] {

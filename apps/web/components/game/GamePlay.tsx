@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import HoleMap from "./HoleMap"; import WeatherBadge from "./WeatherBadge"; import { useLaidHole } from "./LayoutPicker"; import { applyLayout } from "@/lib/game/layouts";
+import HoleMap from "./HoleMap"; import WeatherBadge from "./WeatherBadge"; import { applyLayout } from "@/lib/game/layouts";
 import { CourseAdLinks, ScoreAd } from "./GameAdBanner";
 import GamePopups from "./GamePopups"; import QuickThrowControls from "./QuickThrowControls";
 import FullscreenGame, { useGameFullscreen } from "./FullscreenGame";
@@ -60,7 +60,6 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
   const gameRoot = useRef<HTMLDivElement>(null);
   const fs = useGameFullscreen(gameRoot);
   const sceneRef = useRef<GameScene | null>(null);
-  const layoutLock = useRef(false);
   const startHole = applyLayout(source);
   const [round, setRound] = useState<Round>(() => newRound(startHole));
   const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(startHole));
@@ -75,8 +74,7 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
   const [aceStatus, setAceStatus] = useState("");
   const [aceReplay, setAceReplay] = useState<AceReplayData | null>(null);
   const [showReplay, setShowReplay] = useState(false); const [lostHold, setLostHold] = useState(true);
-  layoutLock.current = round.strokes > 0 || flying;
-  const { hole, picker, color } = useLaidHole(source, layoutLock); const layoutColor = useRef(color);
+  const hole = useMemo(() => applyLayout(source), [source]);
 
   const basket = basketOf(hole);
   const remaining = distance(round.lie, basket);
@@ -109,11 +107,6 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
       // Scores still work when browser storage is unavailable.
     }
   }, [hole.id]);
-
-  useEffect(() => {
-    if (layoutColor.current === color || flyingRef.current || round.strokes > 0) return;
-    layoutColor.current = color; setRound((r) => ({ ...newRound(hole), wind: r.wind })); setSettings(initialSettings(hole)); setMessage(`Playing ${color}. Choose your throw.`); setLastTrail(null);
-  }, [color, hole, round.strokes]);
 
   useEffect(() => {
     if (showReplay) return;
@@ -378,7 +371,7 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
         </div>
 
         <div data-game="scene" className="relative overflow-hidden rounded-xl border border-line bg-[#23452b]">
-          <canvas ref={canvasRef} className="block h-[420px] w-full sm:h-[560px]" aria-label="3D disc golf course" />{picker}
+          <canvas ref={canvasRef} className="block h-[420px] w-full sm:h-[560px]" aria-label="3D disc golf course" />
           {sceneError ? (
             <div className="absolute inset-0 flex items-center justify-center bg-desk/80 p-6 text-center">
               3D view is unavailable. You can still play using Map &amp; score.

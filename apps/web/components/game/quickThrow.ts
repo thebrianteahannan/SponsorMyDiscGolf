@@ -43,7 +43,7 @@ export function createQuickThrow(close: () => void, throwDisc: () => void, menu?
     b.textContent = handler?.guide && handler.guide.remaining <= 10 ? "Quick putt" : "Quick throw";
     const detail = document.createElement("span");
     detail.className = "mt-0.5 block text-[11px] font-normal text-muted";
-    detail.textContent = "Use all recommended settings and release";
+    detail.textContent = "Keep your choices and use defaults for the rest";
     b.appendChild(detail);
     b.addEventListener("click", () => {
       if (unavailable()) return;

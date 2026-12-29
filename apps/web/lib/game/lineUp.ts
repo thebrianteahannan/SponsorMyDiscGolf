@@ -6,10 +6,12 @@ import type { ThrowHandler } from "./shortGame";
 import { recommendDisc, type DiscRecommendation } from "./recommendDisc";
 import { basketOf, distance, teeOf } from "./holes";
 import { recommendThrowType, type ThrowTypeRecommendation } from "./recommendThrowType";
+import { completeThrow } from "./throwPlan";
 import { canChoosePutt } from "./upshots";
 import { directLongPutt } from "./directLongPutt";
 
 export type ThrowGuide = {
+  hole: Hole;
   lie: Point;
   wind: Wind;
   settings: ThrowSettings;
@@ -47,7 +49,7 @@ export function withLineUp(
   const { hole, lie, settings, wind, skill, change, setMessage, showPreview } = options;
   handler.linedUp = Boolean(settings.linedUp);
   handler.guide = {
-    lie, wind, settings,
+    hole, lie, wind, settings,
     remaining: distance(lie, basketOf(hole)),
     onTee: distance(lie, teeOf(hole)) < 0.1,
     recommend: () => recommendDisc(hole, lie, settings, wind, skill),
@@ -62,15 +64,7 @@ export function withLineUp(
           discId: "putter", needsDisc: false, puttType: undefined, throwType: undefined, linedUp: true,
         };
       } else {
-        const recommended = recommendDisc(hole, lie, settings, wind, skill);
-        let selected: ThrowSettings = {
-          ...settings, discId: recommended.discId, stability: recommended.stability,
-          needsDisc: false, style: "backhand", straddle: undefined, puttType: undefined,
-          throwType: "air", spin: 75, linedUp: false,
-        };
-        const type = recommendThrowType(hole, lie, selected, wind, skill).type;
-        selected = { ...selected, throwType: type };
-        next = { ...recommendLine(hole, lie, selected, wind, skill), linedUp: true };
+        next = completeThrow(hole, lie, settings, wind, skill);
       }
       change(next);
       return next;
@@ -103,7 +97,14 @@ export function withLineUp(
       setMessage("Adjust your line. The throw option will appear when the line is steady.");
     } else {
       const recommended = recommendLine(hole, lie, settings, wind, skill);
-      change({ ...recommended, linedUp: true });
+      change({
+        ...recommended,
+        launch: settings.launch,
+        hyzer: settings.hyzer,
+        nose: settings.nose,
+        velocity: settings.velocity,
+        linedUp: true,
+      });
       setMessage("Recommended line set. Adjust it if you like, or throw.");
     }
   };

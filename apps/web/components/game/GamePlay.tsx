@@ -64,7 +64,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   const [settings, setSettings] = useState<ThrowSettings>(() => initialSettings(hole));
   const [flying, setFlying] = useState(false);
   const flyingRef = useRef(false);
-  const [message, setMessage] = useState(() => distance(teeOf(hole), basketOf(hole)) <= 10 ? "Choose your putting style." : "Choose a disc before throwing.");
+  const [message, setMessage] = useState(() => distance(teeOf(hole), basketOf(hole)) <= 10 ? "Choose your putting style." : "Choose your throw.");
   const [previewMode, setPreviewMode] = useState<"full" | "short" | "off">("full");
   const [sceneError, setSceneError] = useState(false);
   const [sceneReady, setSceneReady] = useState(0);
@@ -209,7 +209,7 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
   }, [hole, round.strokes, awardCoins, skills.skill]);
 
   function throwDisc() {
-    if (flyingRef.current || round.finished || round.water || round.stuck || round.marshal || round.lightning || skills.stateRef.current.loading || cardWaiting(card) || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage(remaining <= 10 ? "Choose your putting style." : "Choose a disc before throwing."); return; } if (!settings.linedUp && !sceneError) { setMessage("Line up your throw before throwing."); return; }
+    if (flyingRef.current || round.finished || round.water || round.stuck || round.marshal || round.lightning || skills.stateRef.current.loading || cardWaiting(card) || (round.strokes > 0 && remaining <= 5 * FT)) return; if (settings.needsDisc) { setMessage(remaining <= 10 ? "Choose your putting style." : "Choose your throw."); return; } if (!settings.linedUp && !sceneError) { setMessage("Line up your throw before throwing."); return; }
     flyingRef.current = true;
     setFlying(true);
     setMessage("Disc in flight…");
@@ -249,13 +249,13 @@ export default function GamePlay({ hole, notice, avatar }: { hole: Hole; notice?
     if (flyingRef.current) return;
     const wind = randomWind(); setRound({ ...newRound(hole), wind });
     setSettings(resetThrowSettings(hole, teeOf(hole), initialSettings(hole), wind, skills.skill, initialAim(hole, teeOf(hole))));
-    setMessage(distance(teeOf(hole), basketOf(hole)) <= 10 ? "Choose your putting style." : "Choose a disc before throwing.");
+    setMessage(distance(teeOf(hole), basketOf(hole)) <= 10 ? "Choose your putting style." : "Choose your throw.");
     setLastTrail(null);
     setAceReplay(null);
   }
 
   function change(patch: Partial<ThrowSettings>) {
-    if (!flyingRef.current && settings.needsDisc && patch.discId !== undefined && !patch.needsDisc) setMessage("Choose your throw type: air throw, roller, or skip throw."); if (!flyingRef.current) setSettings((s) => updateThrowSettings(s, patch));
+    if (!flyingRef.current && settings.needsDisc && patch.discId !== undefined && !patch.needsDisc) setMessage("Fine-tune the throw, or throw with the defaults."); if (!flyingRef.current) setSettings((s) => updateThrowSettings(s, patch));
   }
 
   function lineUpPutt() {

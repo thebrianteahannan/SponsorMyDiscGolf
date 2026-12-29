@@ -87,8 +87,7 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
 
   function open() {
     if (!available()) return;
-    if ((handler?.guide?.remaining ?? 0) > 10) prompt.dispatchEvent(new CustomEvent("smdg:open-disc-bag", { bubbles: true }));
-    else parent.dispatchEvent(new CustomEvent("smdg:show-throw-menu"));
+    parent.dispatchEvent(new CustomEvent("smdg:show-throw-menu"));
   }
 
   function down(e: PointerEvent) {
@@ -142,7 +141,7 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
         prompt.hidden = true;
         return;
       }
-      const label = (handler?.guide?.remaining ?? 0) <= 10 ? "Choose putting style" : "Pick a disc";
+      const label = (handler?.guide?.remaining ?? 0) <= 10 ? "Choose putting style" : "Choose throw";
       if (prompt.textContent !== label) prompt.textContent = label;
       const anchor = project(bag.position.clone().setY(bag.position.y + 0.45));
       const avatar = scene.getObjectByName("game-avatar");

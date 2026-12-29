@@ -202,7 +202,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
   }
 
   function overDisc(e: PointerEvent) {
-    if (e.target !== canvas || unavailable() || handler?.discSettings?.needsDisc) return false;
+    if (e.target !== canvas || unavailable() || (handler?.discSettings?.needsDisc && !handler.guide)) return false;
     const rect = canvas.getBoundingClientRect();
     const b = bounds();
     if (!b.visible) return false;
@@ -429,7 +429,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       lastActivity = Date.now();
       return;
     }
-    if (visible || handler?.discSettings?.needsDisc || Date.now() - lastActivity < 5000) return;
+    if (visible || (handler?.discSettings?.needsDisc && !handler.guide) || Date.now() - lastActivity < 5000) return;
     const b = bounds();
     if (!b.visible || b.x < 0 || b.x > canvas.clientWidth || b.y < 0 || b.y > canvas.clientHeight) return;
     idleShown = true;

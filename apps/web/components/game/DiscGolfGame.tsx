@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { withShirtPrint } from "@/lib/game/avatar";
 import CoursePicker from "./CoursePicker";
 import GamePlay from "./GamePlay";
 import HoleEditor from "./HoleEditor";
 import Link from "next/link";
-import { FullscreenMenuContext } from "./FullscreenGame";
+import { FullscreenMenuContext, useGameFullscreen } from "./FullscreenGame";
 import { clearGameReturn, GameHoleContext, getGameReturn, retainGameReturn, trackRound } from "./gameReturn";
 import fullscreenStyles from "./fullscreen.module.css";
 import dynamic from "next/dynamic";
@@ -222,14 +222,7 @@ export default function DiscGolfGame() {
       {error ? <p role="alert" className="mb-3 text-sm text-[#ff8f8f]">{error}</p> : null}
 
       <div hidden={view !== "play"}>
-        <CourseRoundContext.Provider value={roundContext}>
-          <GamePlay key={active.key} hole={active.hole} notice={active.notice} avatar={gameAvatar} />
-        </CourseRoundContext.Provider>
-        {round?.course.id !== TEST_COURSE.id ? (
-          <button type="button" onClick={() => playRound(TEST_COURSE)} className="mt-4 rounded-full border border-line px-4 py-2 text-sm">
-            Play test course
-          </button>
-        ) : null}
+        <GameStage active={active} avatar={gameAvatar} roundContext={roundContext} onTestCourse={() => playRound(TEST_COURSE)} />
       </div>
 
       {view === "courses" ? (
@@ -311,5 +304,29 @@ export default function DiscGolfGame() {
     </div>
     </GameHoleContext.Provider>
     </FullscreenMenuContext.Provider>
+  );
+}
+
+function GameStage({ active, avatar, roundContext, onTestCourse }: {
+  active: { hole: Hole; key: number; notice?: string; round?: CourseRound | null };
+  avatar: ReturnType<typeof withShirtPrint>;
+  roundContext: { round: CourseRound; next: (strokes: number) => void; restart: () => void; leave: () => void } | null;
+  onTestCourse: () => void;
+}) {
+  const gameRoot = useRef<HTMLDivElement>(null);
+  const fs = useGameFullscreen(gameRoot);
+  return (
+    <>
+      <div ref={gameRoot} className={`grid gap-4 ${fs.className}`}>
+        <CourseRoundContext.Provider value={roundContext}>
+          <GamePlay key={active.key} hole={active.hole} notice={active.notice} avatar={avatar} fs={fs} />
+        </CourseRoundContext.Provider>
+      </div>
+      {active.round?.course.id !== TEST_COURSE.id ? (
+        <button type="button" onClick={onTestCourse} className="mt-4 rounded-full border border-line px-4 py-2 text-sm">
+          Play test course
+        </button>
+      ) : null}
+    </>
   );
 }

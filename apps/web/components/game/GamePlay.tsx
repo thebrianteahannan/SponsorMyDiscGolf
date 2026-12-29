@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HoleMap from "./HoleMap"; import WeatherBadge from "./WeatherBadge"; import { applyLayout } from "@/lib/game/layouts";
 import { CourseAdLinks, ScoreAd } from "./GameAdBanner";
 import GamePopups from "./GamePopups"; import QuickThrowControls from "./QuickThrowControls";
-import FullscreenGame, { useGameFullscreen } from "./FullscreenGame";
+import FullscreenGame, { type useGameFullscreen } from "./FullscreenGame";
 import type { GameScene } from "./gameScene";
 import type { Avatar } from "@/lib/game/avatar";
 import dynamic from "next/dynamic";
@@ -55,10 +55,9 @@ function newRound(hole: Hole): Round {
   return { lie: { ...teeOf(hole) }, strokes: 0, penalties: 0, finished: false, wind: { x: 1.5, z: -1 }, history: [] };
 }
 
-export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole; notice?: string; avatar?: Avatar | null }) {
+export default function GamePlay({ hole: source, notice, avatar, fs }: { hole: Hole; notice?: string; avatar?: Avatar | null; fs: ReturnType<typeof useGameFullscreen> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const gameRoot = useRef<HTMLDivElement>(null);
-  const fs = useGameFullscreen(gameRoot);
+  const gameRoot = fs.root;
   const sceneRef = useRef<GameScene | null>(null);
   const startHole = applyLayout(source);
   const [round, setRound] = useState<Round>(() => newRound(startHole));
@@ -352,7 +351,7 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
   );
 
   return (
-    <PlayerSkillsContext.Provider value={skills}><div ref={gameRoot} className={`grid gap-4 ${fs.className}`}>
+    <PlayerSkillsContext.Provider value={skills}>
       <div className="min-w-0 space-y-4">
         <div data-game="score" className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-card p-3 text-center sm:grid-cols-6">
           {[
@@ -488,6 +487,6 @@ export default function GamePlay({ hole: source, notice, avatar }: { hole: Hole;
 
       <FullscreenGame fs={fs} finished={round.finished} message={convertDistanceText(message, unit)} />
       {showReplay && aceReplay ? <AceReplay replay={aceReplay} onClose={() => setShowReplay(false)} /> : null}
-    </div></PlayerSkillsContext.Provider>
+    </PlayerSkillsContext.Provider>
   );
 }

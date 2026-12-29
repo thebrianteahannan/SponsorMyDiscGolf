@@ -9,6 +9,7 @@ import { recommendThrowType, type ThrowTypeRecommendation } from "./recommendThr
 import { completeThrow } from "./throwPlan";
 import { canChoosePutt } from "./upshots";
 import { directLongPutt } from "./directLongPutt";
+import { clearQuickThrow } from "./clearThrow";
 
 export type ThrowGuide = {
   hole: Hole;
@@ -69,6 +70,7 @@ export function withLineUp(
       } else {
         next = completeThrow(hole, lie, settings, wind, skill);
       }
+      if (remaining > 10) next = clearQuickThrow(hole, lie, next, wind, skill);
       change(next);
       return next;
     },

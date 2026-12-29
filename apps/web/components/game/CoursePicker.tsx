@@ -134,20 +134,19 @@ export default function CoursePicker({
         </section>
       ) : null}
 
-      <section>
-        <h3 className="mb-3 font-display text-xl">{searched ? "Search results" : "Courses"}</h3>
-        {loading ? <p role="status" className="text-muted">Loading courses…</p> : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {courses.filter((c) => searched || !savedIds.has(c.id)).map(card)}
-            </div>
-            {!courses.length ? <p className="text-muted">No courses found. Try another course name or city.</p> : null}
-            {!searched && courses.length > 0 && courses.every((c) => savedIds.has(c.id)) ? (
-              <p className="text-sm text-muted">Search above to find more courses.</p>
-            ) : null}
-          </>
-        )}
-      </section>
+      {searched || loading || courses.some((c) => !savedIds.has(c.id)) ? (
+        <section>
+          <h3 className="mb-3 font-display text-xl">{searched ? "Search results" : "Courses"}</h3>
+          {loading ? <p role="status" className="text-muted">Loading courses…</p> : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {courses.filter((c) => searched || !savedIds.has(c.id)).map(card)}
+              </div>
+              {!courses.length ? <p className="text-muted">No courses found. Try another course name or city.</p> : null}
+            </>
+          )}
+        </section>
+      ) : null}
       <p className="text-xs text-muted">Course search and map data © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>.</p>
     </div>
   );

@@ -8,10 +8,6 @@ import { LIMONA_ID, limonaCourse } from "./limona";
 
 export const FEATURED_COURSES: CourseInfo[] = [
   { id: LIMONA_ID, name: "Limona DGC", location: "Brandon, Florida", lat: 27.960737, lon: -82.310241 },
-  { id: "node-2573194906", name: "Cliff Stephens Disc Golf", location: "Clearwater, Florida", lat: 27.9743554, lon: -82.720077 },
-  { id: "node-6820721620", name: "Northeast Coachman Park Disc Golf Course", location: "Clearwater, Florida", lat: 27.9763767, lon: -82.7372096 },
-  { id: "node-7903697194", name: "Maple Hill Disc Golf", location: "Leicester, Massachusetts", lat: 42.2762112, lon: -71.8954562 },
-  { id: "way-581337514", name: "Winthrop University Disc Golf Course", location: "Rock Hill, South Carolina", lat: 34.9410751, lon: -81.0130626 },
 ];
 
 const UA = "SponsorMyDiscGolf/1.0 (disc golf course game)";

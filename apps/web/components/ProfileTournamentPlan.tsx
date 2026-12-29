@@ -5,6 +5,8 @@ import LocationRegion from "@/components/LocationRegion";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import DesiredTournamentEditor from "@/components/DesiredTournamentEditor";
+import TournamentOfferInbox from "@/components/TournamentOfferInbox";
+import TournamentSponsorActions from "@/components/TournamentSponsorActions";
 import TournamentCalendar, { type CalendarTournament } from "@/components/TournamentCalendar";
 import {
   dateRange,
@@ -164,6 +166,10 @@ export default function ProfileTournamentPlan({
     }
   }
 
+  function reloadPlan() {
+    void tournamentPlanRequest(isOwner ? undefined : player.slug).then(setData).catch(() => undefined);
+  }
+
   function editScheduled(event: Tournament, details?: DesiredTournament) {
     setEditing(
       details ?? {
@@ -177,6 +183,7 @@ export default function ProfileTournamentPlan({
 
   return (
     <div className="space-y-6">
+      {isOwner ? <TournamentOfferInbox onChange={reloadPlan} /> : null}
       {showScheduled ? (
         <section className="rounded-2xl border border-line bg-card p-5">
           <h2 className="font-display text-2xl text-forest-dark">Upcoming tournaments</h2>
@@ -329,7 +336,9 @@ export default function ProfileTournamentPlan({
                       <button type="button" className="text-forest" onClick={() => setEditing(event)}>Edit</button>
                       <button type="button" disabled={busy} className="text-muted hover:text-ink" onClick={() => void change({ action: "delete", id: event.id })}>Remove</button>
                     </div>
-                  ) : null}
+                  ) : (
+                    <TournamentSponsorActions player={player} event={event} onPaid={reloadPlan} />
+                  )}
                 </li>
               ))}
             </ul>

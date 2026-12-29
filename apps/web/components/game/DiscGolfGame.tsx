@@ -346,7 +346,7 @@ function GameStage({ active, avatar, roundContext, onTestCourse, startMenu }: {
   const fs = useGameFullscreen(gameRoot);
   return (
     <>
-      <div ref={gameRoot} className={`grid gap-4 ${fs.className}`}>
+      <div ref={gameRoot} data-game-stage="" className={`relative grid gap-4 ${fs.className}`}>
         <CourseRoundContext.Provider value={roundContext}>
           <GamePlay key={active.key} hole={active.hole} notice={active.notice} avatar={avatar} fs={fs} />
         </CourseRoundContext.Provider>

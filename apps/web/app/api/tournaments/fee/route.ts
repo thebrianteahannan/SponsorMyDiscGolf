@@ -1,7 +1,7 @@
 import { parsePdgaDates, validDate } from "@/lib/desiredTournaments";
 
 type DivisionFee = { division: string; name: string; fee: number };
-type FeeResult = { divisions: DivisionFee[]; source?: string };
+type FeeResult = { divisions: DivisionFee[]; source?: string; registrationUrl?: string };
 
 const cache = new Map<string, { at: number; data: FeeResult }>();
 
@@ -70,6 +70,7 @@ export async function GET(request: Request) {
       const registration = event.match(/<li\b[^>]*class="[^"]*online-registration[^"]*"[\s\S]*?<a\b[^>]*href="([^"]+)"/i)?.[1];
       if (registration) {
         const url = new URL(decode(registration), "https://www.pdga.com");
+        if (url.protocol === "https:") data = { divisions: [], registrationUrl: url.toString() };
         const match = url.pathname.match(/^\/tournaments?\/([^/]+)/i);
         if (["www.discgolfscene.com", "discgolfscene.com"].includes(url.hostname) && match) {
           const source = `https://www.discgolfscene.com/tournament/${match[1]}`;
@@ -86,7 +87,7 @@ export async function GET(request: Request) {
             if (amount) divisions.push({ division, name: cells[1], fee: Number(amount[1].replace(/,/g, "")) });
             else if (/^free$/i.test(price)) divisions.push({ division, name: cells[1], fee: 0 });
           }
-          data = { divisions, source };
+          data = { divisions, source, registrationUrl: data.registrationUrl };
         }
       }
     }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import AdForm from "./AdForm";
+import SponsorOfferList from "./SponsorOfferList";
 import AdPreview from "./AdPreview";
 import { AD_PLACEMENTS, money, placementLabel, type AdPrices, type SponsorAccount, type SponsorAd } from "@/lib/game/ads";
 import { securityButton, securityCard, securityInput, securityRequest, securitySecondary } from "@/lib/securityClient";
@@ -163,6 +164,7 @@ export default function SponsorPortal() {
               })}
             </div>
           </section>
+          <SponsorOfferList />
         </>
       ) : (
         <div className="grid gap-6 md:grid-cols-2">

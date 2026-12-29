@@ -33,7 +33,7 @@ export function sponsorSigns(hole: Hole): Solid[] {
   }
 
   const length = holeLength(hole);
-  for (const fraction of [0.16, 0.36, 0.56, 0.76, 0.94]) {
+  for (const fraction of [0.18, 0.40]) {
     for (const side of [-1, 1]) {
       const candidates = [0, -4, 4, -8, 8].flatMap((shift) =>
         [1.5, 0, -1.5, -3].map((edge) => {

@@ -4,7 +4,7 @@ import { useRef, type PointerEvent } from "react";
 import { basketOf, distance, holeBounds, pointAlong, teeOf, type Hole, type Point } from "@/lib/game/holes";
 import { COLOR_LOOK } from "@/lib/game/layouts";
 import { TREE_TYPES, canopyWidth, hasTerrain, terrainHeight } from "@/lib/game/terrain";
-import { courseDressing } from "@/lib/game/courseDressing";
+import { courseDressing, woodedHole } from "@/lib/game/courseDressing";
 import type { Frame } from "@/lib/game/physics";
 import MandoMap from "./MandoMap";
 
@@ -72,7 +72,7 @@ export default function HoleMap({
       }}
     >
       <rect x={b.minX - 100} y={-b.maxZ - 100} width={b.width + 200} height={b.height + 200} fill="#23452b" />
-      <polyline points={ribbon} fill="none" stroke="#4d8b43" strokeWidth={hole.fairwayWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={ribbon} fill="none" stroke={woodedHole(hole) ? "#6a6844" : "#4d8b43"} strokeWidth={hole.fairwayWidth} strokeLinecap="round" strokeLinejoin="round" />
       {hole.canopy && (
         <polyline points={ribbon} fill="none" stroke="#0d2b18" strokeOpacity={0.28} strokeWidth={canopyWidth(hole)} strokeLinejoin="round" />
       )}
@@ -85,7 +85,9 @@ export default function HoleMap({
             strokeWidth={hole.fairwayWidth} />
         );
       })}
-      {courseDressing(hole).patches.map((p, i) => (
+      {courseDressing(hole).patches.map((p, i) => p.kind === "concrete" ? (
+        <rect key={`p${i}`} x={p.x - p.rx} y={-p.z - p.rz} width={p.rx * 2} height={p.rz * 2} transform={`rotate(${(p.rotation * 180) / Math.PI} ${p.x} ${-p.z})`} fill="#c5c1b8" />
+      ) : (
         <ellipse key={`p${i}`} cx={p.x} cy={-p.z} rx={p.rx} ry={p.rz} transform={`rotate(${(p.rotation * 180) / Math.PI} ${p.x} ${-p.z})`} fill={p.kind === "sand" ? "#d8c48a" : "#8a6844"} fillOpacity={0.9} />
       ))}
       {courseDressing(hole).bushes.map((b, i) => (

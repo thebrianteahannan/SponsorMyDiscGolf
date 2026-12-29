@@ -47,7 +47,8 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
       const kind = weatherFor(hole.id)?.kind;
       const stormy = kind === "rain" || kind === "storm" || kind === "snow";
       const night = !animalReplay && ((canvas.getAttribute("data-lightning-replay") ?? glowMode()) !== "off" || canvas.hasAttribute("data-night"));
-      wildlife.update(delta, time, !animalReplay && (kind === "storm" || night));
+      const here = avatar.position();
+      wildlife.update(delta, time, !animalReplay && (kind === "storm" || night), here ? { x: here.x, z: -here.z } : undefined);
       companions.update(delta, time);
       pollinators.update(delta, time, !animalReplay && (kind === "storm" || night));
       audio.update(delta, Math.hypot(wind.x, wind.z), stormy, night);

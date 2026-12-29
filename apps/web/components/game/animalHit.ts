@@ -45,6 +45,7 @@ export function createAnimalHit(scene: THREE.Scene, canvas: HTMLCanvasElement, h
     const end = Math.min(sim.frames.length - 1, sim.chainHit?.frame ?? Infinity, sim.basketHit?.frame ?? Infinity);
     let best: { a: Animal; frame: number } | null = null;
     for (const a of wildlife.animals) {
+      if (!a.body.visible) continue;
       const reach = a.kind === "bird" ? 1.1 : Math.max(0.7, a.lift);
       for (let i = 1; i < (best?.frame ?? end); i++) {
         const f = sim.frames[i], g = sim.frames[i - 1];

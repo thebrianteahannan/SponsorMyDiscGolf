@@ -7,6 +7,7 @@ import { RadioButton, SoundButton } from "./RadioPanel";
 import { ShotClockToggle } from "./ShotClock";
 import GlowToggle from "./GlowToggle";
 import CompanionControls from "./CompanionControls";
+import WildlifeAmount from "./WildlifeAmount";
 
 export default function GamePopups({
   root, fullscreen, map, actions, ads,
@@ -122,6 +123,7 @@ export default function GamePopups({
                     </button>
                     <ShotClockToggle />
                     <GlowToggle />
+                    <WildlifeAmount />
                     <CompanionControls />
                     {fullscreen ? ads : null}
                   </>

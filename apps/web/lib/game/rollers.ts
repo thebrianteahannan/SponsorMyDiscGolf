@@ -57,7 +57,7 @@ export function stepRoller(
   const fairway = pathDistance(r, hole.path) <= hole.fairwayWidth / 2;
   const spin = clamp(settings.spin / 100, 0.1, 1);
   const surface = groundDrag(hole, r);
-  const friction = (fairway && surface === 4.5 ? 4.5 : Math.max(fairway ? 4.5 : 6.2, surface)) * (1.15 - 0.3 * spin) * (flight.speed <= 3 ? 1.2 : 1);
+  const friction = (surface < 4.5 ? surface : fairway && surface === 4.5 ? 4.5 : Math.max(fairway ? 4.5 : 6.2, surface)) * (1.15 - 0.3 * spin) * (flight.speed <= 3 ? 1.2 : 1);
   let slope = 0;
   if (hasTerrain(hole)) {
     const ahead = { x: r.x + Math.sin(r.heading) * 0.5, z: r.z + Math.cos(r.heading) * 0.5 };

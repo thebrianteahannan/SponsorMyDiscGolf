@@ -36,7 +36,7 @@ export function createNatureFocus({ canvas, camera, hole, wildlife, audio, getSt
   tag.hidden = true;
   parent.append(tag);
 
-  const birds = () => wildlife.visible() ? wildlife.animals.filter((a) => a.kind === "bird" && a.id && BIRD_GUIDE[a.id]) : [];
+  const birds = () => wildlife.visible() ? wildlife.animals.filter((a) => a.kind === "bird" && a.id && BIRD_GUIDE[a.id] && a.body.visible) : [];
   /** The nearest example of each kind of tree on the hole. */
   function trees() {
     const nearest = new Map<TreeKind, Tree>();

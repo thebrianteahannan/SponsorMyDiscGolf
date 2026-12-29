@@ -173,12 +173,14 @@ export function populateHole(
   if (addWater) {
     const p = pointAlong(base.path, 0.45 + rand() * 0.25);
     const side = rand() < 0.5 ? -1 : 1;
-    const offset = side * (base.fairwayWidth / 2 + 3);
+    const large = rand() < 0.7 || holeLength(base) > 120;
+    const rx = large ? 16 + rand() * 10 : 6 + rand() * 3;
+    const rz = large ? 22 + rand() * 12 : 10 + rand() * 6;
+    const offset = side * (base.fairwayWidth / 2 + (large ? rx * 0.45 : 3));
     const w: Water = {
       x: p.x + Math.cos(p.heading) * offset,
       z: p.z - Math.sin(p.heading) * offset,
-      rx: 6 + rand() * 3,
-      rz: 10 + rand() * 6,
+      rx, rz,
       rotation: -p.heading,
     };
     if (!inWater(tee, w, 2) && !inWater(basket, w, 2)) water.push(w);

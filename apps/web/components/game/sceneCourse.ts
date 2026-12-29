@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { courseDressing } from "@/lib/game/courseDressing";
+import { courseBenches } from "@/lib/game/coursePerches";
 import type { Hole } from "@/lib/game/holes";
 import { hasTerrain, terrainHeight } from "@/lib/game/terrain";
 import { drape } from "./sceneTerrain";
@@ -7,9 +8,61 @@ import { createFoliageGeometry } from "./treeFoliage";
 
 const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
 
+function forestFloorTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const image = ctx.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 256; x++) {
+        const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        const speck = n - Math.floor(n);
+        const dirt = speck > 0.72;
+        const leaf = speck < 0.28;
+        const i = (y * 256 + x) * 4;
+        image.data[i] = dirt ? 122 : leaf ? 78 : 96;
+        image.data[i + 1] = dirt ? 96 : leaf ? 92 : 98;
+        image.data[i + 2] = dirt ? 58 : leaf ? 52 : 62;
+        image.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function addCourseDressing(scene: THREE.Scene, hole: Hole, shadows: boolean, bark: THREE.Texture) {
   const dress = courseDressing(hole);
   const dummy = new THREE.Object3D();
+  const floors: THREE.Texture[] = [];
+  if (dress.wooded) {
+    const groundFloor = forestFloorTexture();
+    groundFloor.repeat.set(64, 64);
+    const fairwayFloor = groundFloor.clone();
+    fairwayFloor.repeat.set(4, 4);
+    fairwayFloor.needsUpdate = true;
+    floors.push(groundFloor, fairwayFloor);
+    const ground = scene.getObjectByName("course-ground") as THREE.Mesh | undefined;
+    const groundMaterial = ground?.material as THREE.MeshStandardMaterial | undefined;
+    if (groundMaterial) {
+      groundMaterial.map = groundFloor;
+      groundMaterial.color.set(0xffffff);
+      groundMaterial.needsUpdate = true;
+    }
+    scene.traverse((object) => {
+      if (object.name !== "course-fairway") return;
+      const material = (object as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      material.map = fairwayFloor;
+      material.color.set(0xffffff);
+      material.needsUpdate = true;
+    });
+  }
 
   const bushGeometry = createFoliageGeometry("broadleaf", shadows ? 0.8 : 0.6);
   const bushMaterial = new THREE.MeshStandardMaterial({ color: 0x3f7a32, roughness: 1 });
@@ -34,17 +87,46 @@ export function addCourseDressing(scene: THREE.Scene, hole: Hole, shadows: boole
     bushMaterial.dispose();
   }
 
+  const benches = courseBenches(hole);
+  if (benches.length) {
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.86 });
+    const seatGeo = new THREE.BoxGeometry(1.5, 0.08, 0.42);
+    const legGeo = new THREE.BoxGeometry(0.08, 0.42, 0.08);
+    const benchMesh = new THREE.Group();
+    benchMesh.name = "course-benches";
+    for (const bench of benches) {
+      const seat = new THREE.Mesh(seatGeo, wood);
+      const base = terrainHeight(hole, bench);
+      seat.position.copy(vec(bench.x, base + 0.42, bench.z));
+      seat.rotation.y = bench.yaw;
+      seat.castShadow = shadows;
+      seat.receiveShadow = shadows;
+      benchMesh.add(seat);
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(legGeo, wood);
+        leg.position.copy(vec(
+          bench.x + Math.cos(bench.yaw) * side * 0.58,
+          base + 0.21,
+          bench.z - Math.sin(bench.yaw) * side * 0.58,
+        ));
+        leg.castShadow = shadows;
+        benchMesh.add(leg);
+      }
+    }
+    scene.add(benchMesh);
+  }
+
   for (const patch of dress.patches) {
-    const geometry = new THREE.CircleGeometry(1, 28);
+    const geometry = patch.kind === "concrete" ? new THREE.PlaneGeometry(2, 2) : new THREE.CircleGeometry(1, 28);
     const material = new THREE.MeshStandardMaterial({
-      color: patch.kind === "sand" ? 0xd8c48a : 0x8a6844,
+      color: patch.kind === "sand" ? 0xd8c48a : patch.kind === "concrete" ? 0xb7b3aa : 0x8a6844,
       roughness: 1,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = patch.kind === "sand" ? "course-sand" : "course-dirt";
+    mesh.name = patch.kind === "sand" ? "course-sand" : patch.kind === "concrete" ? "course-concrete" : "course-dirt";
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = patch.rotation;
     mesh.scale.set(patch.rx, patch.rz, 1);
@@ -54,7 +136,23 @@ export function addCourseDressing(scene: THREE.Scene, hole: Hole, shadows: boole
     scene.add(mesh);
   }
 
-  if (!dress.limbs.length) return;
+  if (dress.roots.length) {
+    const rootGeometry = new THREE.CylinderGeometry(0.07, 0.12, 1, 5);
+    const rootMaterial = new THREE.MeshStandardMaterial({ map: bark, color: 0x6d5844, roughness: 1 });
+    const roots = new THREE.InstancedMesh(rootGeometry, rootMaterial, dress.roots.length);
+    roots.name = "course-roots";
+    dress.roots.forEach((root, i) => {
+      dummy.position.copy(vec(root.x, terrainHeight(hole, root) + 0.04, root.z));
+      dummy.rotation.set(Math.PI / 2, root.rot, 0);
+      dummy.scale.set(1, root.len, 1);
+      dummy.updateMatrix();
+      roots.setMatrixAt(i, dummy.matrix);
+    });
+    roots.receiveShadow = shadows;
+    scene.add(roots);
+  }
+
+  if (!dress.limbs.length) return floors;
   const limbGeometry = new THREE.CylinderGeometry(0.55, 1, 1, 7);
   const limbMaterial = new THREE.MeshStandardMaterial({ map: bark, color: 0xc4b09a, roughness: 1 });
   const limbs = new THREE.InstancedMesh(limbGeometry, limbMaterial, dress.limbs.length);
@@ -125,4 +223,5 @@ export function addCourseDressing(scene: THREE.Scene, hole: Hole, shadows: boole
     }
     scene.add(rootMesh);
   }
+  return floors;
 }

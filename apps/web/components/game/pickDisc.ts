@@ -4,6 +4,7 @@ import { terrainHeight } from "@/lib/game/terrain";
 import type { ThrowHandler } from "@/lib/game/shortGame";
 import type { SceneState } from "./gameScene";
 import { BAG } from "./discBagModel";
+import { hitsSandbag } from "./sandbagControl";
 
 export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled }: {
   scene: THREE.Scene;
@@ -92,6 +93,7 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
 
   function down(e: PointerEvent) {
     pressed = null;
+    if (hitsSandbag(scene, camera, canvas, e)) return;
     if ((e.pointerType === "mouse" && e.button !== 0) || !over(e)) return;
     e.stopImmediatePropagation();
     pressed = { x: e.clientX, y: e.clientY, wasOpen: menuOpen() };
@@ -112,7 +114,7 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
   }
 
   function move(e: PointerEvent) {
-    hovered = e.pointerType !== "touch" && over(e);
+    hovered = e.pointerType !== "touch" && over(e) && !hitsSandbag(scene, camera, canvas, e);
     if (hovered) canvas.style.cursor = "pointer";
   }
 

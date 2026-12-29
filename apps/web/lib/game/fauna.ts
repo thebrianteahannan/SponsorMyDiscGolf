@@ -62,7 +62,7 @@ const GROUND = {
 };
 
 const REGIONS: Record<string, Fauna> = {
-  florida: { region: "florida", birds: [BIRDS.mockingbird, BIRDS.cardinal, BIRDS.laughinggull, BIRDS.heron, BIRDS.osprey, BIRDS.ibis, BIRDS.anhinga, BIRDS.crow, BIRDS.hawk, BIRDS.duck], ground: [GROUND.graySquirrel, GROUND.armadillo, GROUND.rabbit, GROUND.snake, GROUND.gator] },
+  florida: { region: "florida", birds: [BIRDS.mockingbird, BIRDS.cardinal, BIRDS.laughinggull, BIRDS.heron, BIRDS.osprey, BIRDS.ibis, BIRDS.anhinga, BIRDS.crow, BIRDS.hawk, BIRDS.duck], ground: [GROUND.graySquirrel, GROUND.armadillo, GROUND.rabbit, GROUND.snake, GROUND.gator, GROUND.deer] },
   southeast: { region: "southeast", birds: [BIRDS.cardinal, BIRDS.jay, BIRDS.mockingbird, BIRDS.robin, BIRDS.crow, BIRDS.dove, BIRDS.woodpecker, BIRDS.hawk], ground: [GROUND.graySquirrel, GROUND.deer, GROUND.rabbit] },
   northeast: { region: "northeast", birds: [BIRDS.jay, BIRDS.chickadee, BIRDS.robin, BIRDS.crow, BIRDS.hawk, BIRDS.cardinal, BIRDS.woodpecker, BIRDS.goldfinch], ground: [GROUND.graySquirrel, GROUND.chipmunk, GROUND.deer] },
   midwest: { region: "midwest", birds: [BIRDS.robin, BIRDS.jay, BIRDS.crow, BIRDS.cardinal, BIRDS.hawk, BIRDS.goldfinch, BIRDS.dove, BIRDS.goose], ground: [GROUND.squirrel, GROUND.rabbit, GROUND.deer] },
@@ -71,12 +71,12 @@ const REGIONS: Record<string, Fauna> = {
   desert: { region: "desert", birds: [BIRDS.dove, BIRDS.raven, BIRDS.hawk, BIRDS.crow, BIRDS.wren], ground: [GROUND.rabbit, GROUND.squirrel, GROUND.chipmunk] },
   europe: { region: "europe", birds: [BIRDS.blackbird, BIRDS.eumagpie, BIRDS.carrion, BIRDS.gull, BIRDS.eurobin, BIRDS.woodpigeon, BIRDS.gswood], ground: [GROUND.squirrel, GROUND.rabbit, GROUND.deer] },
   tropics: { region: "tropics", birds: [BIRDS.laughinggull, BIRDS.heron, BIRDS.mockingbird, BIRDS.ibis, BIRDS.osprey, BIRDS.dove], ground: [GROUND.squirrel, GROUND.rabbit] },
-  woods: { region: "woods", birds: [BIRDS.robin, BIRDS.jay, BIRDS.cardinal, BIRDS.chickadee, BIRDS.crow, BIRDS.woodpecker, BIRDS.goldfinch, BIRDS.dove], ground: [GROUND.squirrel, GROUND.chipmunk, GROUND.rabbit] },
+  woods: { region: "woods", birds: [BIRDS.robin, BIRDS.jay, BIRDS.cardinal, BIRDS.chickadee, BIRDS.crow, BIRDS.woodpecker, BIRDS.goldfinch, BIRDS.dove], ground: [GROUND.squirrel, GROUND.chipmunk, GROUND.rabbit, GROUND.deer] },
 };
 
 export function regionOf(place: Place | null, holeId: string) {
   const course = courseOfHole(holeId);
-  if (course === "node-2573194906" || course === "node-6820721620") return "florida";
+  if (course === "node-2573194906" || course === "node-6820721620" || course === "way-678302371") return "florida";
   if (course === "node-7903697194") return "northeast";
   if (course === "way-581337514") return "southeast";
   if (!place) return "woods";

@@ -189,13 +189,14 @@ export function createSceneTrees(scene: THREE.Scene, hole: Hole, shadows: boolea
     if (mesh.boundingSphere) mesh.boundingSphere.radius += 1.5;
     scene.add(mesh);
   }
-  addCourseDressing(scene, hole, shadows, bark);
+  const floors = addCourseDressing(scene, hole, shadows, bark);
   return {
     bark, leaves, pines, extra,
     update: wind.update,
     dispose() {
       wind.dispose();
       birchTexture.dispose();
+      floors.forEach((texture) => texture.dispose());
     },
   };
 }

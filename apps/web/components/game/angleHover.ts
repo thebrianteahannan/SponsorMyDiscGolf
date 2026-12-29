@@ -30,7 +30,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
   const discHover = attachDiscHover({ canvas, camera, disc, disabled, dragging: () => dragging() || Boolean(discAngleDrag?.active()) });
   const discBag = attachDiscBag({ scene, hole, canvas, camera, disc, disabled, dragging });
   const pickDisc = attachPickDisc({ scene, hole, canvas, camera, getState, disabled });
-  sandbag = attachSandbag({ scene, hole, canvas, getState, disabled: blocked });
+  sandbag = attachSandbag({ scene, hole, canvas, camera, getState, disabled: blocked });
   const retriever = attachRetriever({ scene, canvas, getState });
   discAngleDrag = attachDiscAngleDrag({
     canvas, camera, disc, getState, disabled,
@@ -292,7 +292,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     },
     render,
     /** True when a press belongs to the disc, bag, a sign, or the trajectory line. */
-    claims: (e: PointerEvent) => overGear(e) || Boolean(discAngleDrag?.overArrow(e)) || signHover.over(e) || nearLine(e.clientX, e.clientY, e.pointerType === "touch" ? 26 : 24) !== null,
+    claims: (e: PointerEvent) => overGear(e) || Boolean(sandbag?.over(e)) || Boolean(discAngleDrag?.overArrow(e)) || signHover.over(e) || nearLine(e.clientX, e.clientY, e.pointerType === "touch" ? 26 : 24) !== null,
     dispose() {
       hide();
       contextualView.dispose();

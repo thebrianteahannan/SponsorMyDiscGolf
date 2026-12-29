@@ -5,7 +5,7 @@ import {
 import { DISCS, flightFor, type Frame, type Outcome, type Simulation, type ThrowSettings } from "./physics";
 import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
 import { treeShape } from "./treeCollision";
-import { hitsBrush, surfaceAt } from "./courseDressing";
+import { courseDressing, hitsBrush, surfaceAt } from "./courseDressing";
 import { basketClearance, basketFootprint } from "./raisedBasket";
 import { hitSponsorSign } from "./sponsorSigns";
 
@@ -86,7 +86,8 @@ function skip(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation
         outcome = "water";
       } else if (bounces < 3 && speed > 3) {
         bounces++;
-        speed *= surfaceAt(hole, { x, z }) === "sand" ? 0.38 : fairway({ x, z }) ? 0.72 : 0.5;
+        const ground = surfaceAt(hole, { x, z });
+        speed *= ground === "sand" ? 0.38 : ground === "concrete" ? 0.88 : ground === "dirt" ? 0.55 : courseDressing(hole).wooded ? 0.58 : fairway({ x, z }) ? 0.72 : 0.5;
         vy = Math.max(1.4, Math.abs(vy) * 0.65);
         heading -= hand * (0.08 + flight.fade * 0.025);
       } else {

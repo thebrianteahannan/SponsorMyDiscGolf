@@ -28,7 +28,8 @@ import { createRemotePlayers } from "./remotePlayers";
 import { addTeeAndMarkers } from "./teeAndMarkers";
 import { createCameraTilt } from "./cameraTilt";
 import { createSceneTrees } from "./sceneTrees";
-import { applyTerrain, placeOnTerrain, subdividedCircle } from "./sceneTerrain";
+import { applyTerrain, placeOnTerrain } from "./sceneTerrain";
+import { addHoleWater } from "./sceneWater";
 import { hasTerrain, terrainHeight } from "@/lib/game/terrain";
 
 export type CameraMode = "player" | "overview";
@@ -108,6 +109,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, source: Hole): GameSce
     new THREE.PlaneGeometry(1600, 1600),
     new THREE.MeshStandardMaterial({ map: rough, color: 0xb5c9a5, roughness: 1 }),
   );
+  ground.name = "course-ground";
   ground.rotation.x = -Math.PI / 2;
   ground.position.copy(vec(cx, -0.02, cz));
   ground.receiveShadow = shadows;
@@ -125,6 +127,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, source: Hole): GameSce
     for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * hole.fairwayWidth / 8, uv.getY(j) * len / 8);
     geometry.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geometry, fairwayMaterial);
+    mesh.name = "course-fairway";
     mesh.position.copy(vec((a.x + b.x) / 2, 0.01 + i * 0.001, (a.z + b.z) / 2));
     mesh.rotation.y = -Math.atan2(b.x - a.x, b.z - a.z);
     mesh.receiveShadow = shadows;
@@ -135,6 +138,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, source: Hole): GameSce
     const uv = geometry.attributes.uv;
     for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * hole.fairwayWidth / 8, uv.getY(j) * hole.fairwayWidth / 8);
     const mesh = new THREE.Mesh(geometry, fairwayMaterial);
+    mesh.name = "course-fairway";
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.copy(vec(p.x, 0.008, p.z));
     mesh.receiveShadow = shadows;
@@ -144,25 +148,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, source: Hole): GameSce
   applyTerrain(scene, hole, ground, fairwayMaterial);
   const tee = teeOf(hole);
   addTeeAndMarkers(scene, tee, bounds, shadows, hole);
-  const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x287fa8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.92 });
-  for (const w of hole.water) {
-    const geometry = hasTerrain(hole) ? subdividedCircle(1, 10, 48) : new THREE.CircleGeometry(1, 48);
-    const positions = geometry.attributes.position;
-    for (let i = 0; i < positions.count; i++) {
-      const u = positions.getX(i) * w.rx;
-      const v = positions.getY(i) * w.rz;
-      const c = Math.cos(w.rotation);
-      const s = Math.sin(w.rotation);
-      const x = u * c + v * s;
-      const z = -u * s + v * c;
-      positions.setXYZ(i, w.x + x, 0.035 + terrainHeight(hole, { x: w.x + x, z: w.z + z }), -(w.z + z));
-    }
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geometry, waterMaterial);
-    mesh.material.side = THREE.DoubleSide;
-    scene.add(mesh);
-  }
+  addHoleWater(scene, hole);
 
   const sceneTrees = createSceneTrees(scene, hole, shadows), { bark, leaves, pines, extra } = sceneTrees;
 

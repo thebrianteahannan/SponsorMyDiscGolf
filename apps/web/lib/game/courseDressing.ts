@@ -1,11 +1,13 @@
 import {
-  basketOf, clamp, distance, hashString, holeLength, inWater, pathDistance, pointAlong, randomGenerator, teeOf,
+  basketOf, clamp, distance, hashString, holeBounds, holeLength, inWater, pathDistance, pointAlong, randomGenerator, teeOf,
   type Hole, type Point,
 } from "./holes";
 import { terrainHeight } from "./terrain";
 
 export type Bush = { x: number; z: number; r: number; h: number };
-export type GroundPatch = { x: number; z: number; rx: number; rz: number; rotation: number; kind: "dirt" | "sand" };
+export type GroundKind = "dirt" | "sand" | "concrete";
+export type GroundPatch = { x: number; z: number; rx: number; rz: number; rotation: number; kind: GroundKind };
+export type Root = { x: number; z: number; rot: number; len: number };
 export type Limb = {
   x0: number; z0: number; y0: number;
   x1: number; z1: number; y1: number;
@@ -13,13 +15,19 @@ export type Limb = {
   leaves: number;
   banyan: boolean;
 };
-export type CourseDressing = { bushes: Bush[]; patches: GroundPatch[]; limbs: Limb[]; region: string };
+export type CourseDressing = { bushes: Bush[]; patches: GroundPatch[]; limbs: Limb[]; roots: Root[]; region: string; wooded: boolean };
+
+export function woodedHole(hole: Hole) {
+  const b = holeBounds(hole);
+  const area = Math.max(1, (b.maxX - b.minX) * (b.maxZ - b.minZ));
+  return Boolean(hole.canopy) || hole.trees.length / area >= 0.013;
+}
 
 const cache = new WeakMap<Hole, CourseDressing>();
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export function holeRegion(holeId: string) {
-  if (holeId.includes("2573194906") || holeId.includes("6820721620")) return "florida";
+  if (holeId.includes("2573194906") || holeId.includes("6820721620") || holeId.includes("678302371")) return "florida";
   if (holeId.includes("7903697194")) return "northeast";
   if (holeId.includes("581337514")) return "southeast";
   return "woods";
@@ -58,13 +66,23 @@ function build(hole: Hole): CourseDressing {
   const length = holeLength(hole);
   const clear = (p: Point, teeGap: number, basketGap: number) =>
     distance(p, tee) > teeGap && distance(p, basket) > basketGap && !hole.water.some((w) => inWater(p, w, 1.2));
+  const fits = (patch: GroundPatch, teeGap: number, basketGap: number) => {
+    if (!clear(patch, teeGap, basketGap)) return false;
+    const c = Math.cos(patch.rotation), s = Math.sin(patch.rotation);
+    for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const) {
+      const p = { x: patch.x + (u * patch.rx) * c + (v * patch.rz) * s, z: patch.z - (u * patch.rx) * s + (v * patch.rz) * c };
+      if (hole.water.some((w) => inWater(p, w, 0.4))) return false;
+    }
+    return true;
+  };
 
+  const wooded = woodedHole(hole);
   const bushes: Bush[] = [];
-  const bushTarget = 12 + Math.floor(rand() * 6);
+  const bushTarget = (wooded ? 26 : 12) + Math.floor(rand() * 6);
   for (let attempt = 0; attempt < bushTarget * 10 && bushes.length < bushTarget; attempt++) {
     const along = pointAlong(hole.path, 0.06 + rand() * 0.88);
     const side = rand() < 0.5 ? -1 : 1;
-    const out = edge * (0.72 + rand() * 0.2) + 0.4 + rand() * 4.5;
+    const out = wooded ? edge * (0.35 + rand() * 0.7) + rand() * 5 : edge * (0.72 + rand() * 0.2) + 0.4 + rand() * 4.5;
     const bush: Bush = {
       x: round(along.x + Math.cos(along.heading) * side * out),
       z: round(along.z - Math.sin(along.heading) * side * out),
@@ -98,6 +116,94 @@ function build(hole: Hole): CourseDressing {
       rotation: -along.heading + (rand() - 0.5) * 0.6, kind: "dirt",
     };
     if (clear(patch, 8, 5) && pathDistance(patch, hole.path) < edge + 2) patches.push(patch);
+  }
+  if (wooded) {
+    for (let i = 0; i < 8; i++) {
+      const along = pointAlong(hole.path, 0.12 + rand() * 0.76);
+      const side = rand() < 0.5 ? -1 : 1;
+      const out = rand() * (edge + 6);
+      const patch: GroundPatch = {
+        x: round(along.x + Math.cos(along.heading) * side * out),
+        z: round(along.z - Math.sin(along.heading) * side * out),
+        rx: 1.1 + rand() * 2.2, rz: 1.4 + rand() * 2.6,
+        rotation: rand() * Math.PI, kind: "dirt",
+      };
+      if (clear(patch, 6, 4)) patches.push(patch);
+    }
+    for (let i = 0; i < 10; i++) {
+      const along = pointAlong(hole.path, 0.14 + rand() * 0.72);
+      const side = rand() < 0.5 ? -1 : 1;
+      const patch: GroundPatch = {
+        x: round(along.x + Math.cos(along.heading) * side * rand() * edge * 0.8),
+        z: round(along.z - Math.sin(along.heading) * side * rand() * edge * 0.8),
+        rx: 1.8 + rand() * 2.4, rz: 2.2 + rand() * 3.2,
+        rotation: rand() * Math.PI, kind: "dirt",
+      };
+      if (clear(patch, 7, 4.5)) patches.push(patch);
+    }
+  }
+  const groundRoll = rand();
+  if (groundRoll < 0.72) {
+    const sand = groundRoll < 0.34 || region === "florida";
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const along = pointAlong(hole.path, 0.28 + rand() * 0.4);
+      const side = attempt % 2 === 0 ? -1 : 1;
+      const patch: GroundPatch = {
+        x: round(along.x + Math.cos(along.heading) * side * (edge + 2 + rand() * 6)),
+        z: round(along.z - Math.sin(along.heading) * side * (edge + 2 + rand() * 6)),
+        rx: 9 + rand() * 8, rz: 14 + rand() * 12,
+        rotation: -along.heading + (rand() - 0.5) * 0.5,
+        kind: sand ? "sand" : "dirt",
+      };
+      if (!fits(patch, 10, 8)) continue;
+      patches.push(patch);
+      break;
+    }
+  }
+  if (wooded && !patches.some((patch) => patch.kind === "dirt" && Math.max(patch.rx, patch.rz) >= 12)) {
+    const along = pointAlong(hole.path, 0.55);
+    const dirt: GroundPatch = {
+      x: round(along.x + Math.cos(along.heading) * (edge * 0.2)),
+      z: round(along.z - Math.sin(along.heading) * (edge * 0.2)),
+      rx: 11, rz: 16, rotation: -along.heading, kind: "dirt",
+    };
+    if (fits(dirt, 10, 8)) patches.push(dirt);
+  }
+  if (rand() < 0.7) {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const along = pointAlong(hole.path, 0.28 + rand() * 0.4);
+      const side = attempt % 2 === 0 ? 1 : -1;
+      const out = edge + 4.5 + Math.floor(attempt / 4) * 5;
+      const street: GroundPatch = {
+        x: round(along.x + Math.cos(along.heading) * side * out),
+        z: round(along.z - Math.sin(along.heading) * side * out),
+        rx: 2.6 + rand() * 0.6, rz: 14 + rand() * 10,
+        rotation: -along.heading,
+        kind: "concrete",
+      };
+      if (distance(street, tee) < 14 || distance(street, basket) < 12 || !fits(street, 12, 10) || patches.some((patch) => overlaps(patch, street))) continue;
+      patches.push(street);
+      break;
+    }
+  }
+  if (hole.water.length && !patches.some((patch) => patch.kind === "sand" && Math.max(patch.rx, patch.rz) >= 9)) {
+    const dirt = patches.find((patch) => patch.kind === "dirt" && Math.max(patch.rx, patch.rz) >= 12);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const along = pointAlong(hole.path, 0.58 + rand() * 0.2);
+      const dirtSide = dirt ? Math.sign((dirt.x - along.x) * Math.cos(along.heading) - (dirt.z - along.z) * Math.sin(along.heading)) || 1 : 1;
+      const side = attempt % 2 === 0 ? -dirtSide : dirtSide;
+      const out = edge + 6 + Math.floor(attempt / 4) * 4;
+      const sand: GroundPatch = {
+        x: round(along.x + Math.cos(along.heading) * side * out),
+        z: round(along.z - Math.sin(along.heading) * side * out),
+        rx: 9 + rand() * 4, rz: 12 + rand() * 5,
+        rotation: -along.heading + (rand() - 0.5) * 0.4,
+        kind: "sand",
+      };
+      if (!fits(sand, 10, 8) || patches.some((patch) => overlaps(patch, sand))) continue;
+      patches.push(sand);
+      break;
+    }
   }
 
   const sandCount = region === "florida" ? 3 : 2;
@@ -160,7 +266,37 @@ function build(hole: Hole): CourseDressing {
     addLimb(item.tree, basket, reach, 2.15 + rand() * 1.1, region === "florida");
   }
 
-  return { bushes, patches, limbs, region };
+  const roots: Root[] = [];
+  if (wooded) {
+    for (const tree of hole.trees) {
+      if (roots.length >= 42) break;
+      if (tree.scale < 1.15 || distance(tree, tee) < 8 || distance(tree, basket) < 5) continue;
+      if (pathDistance(tree, hole.path) > edge + 8 || rand() > 0.45) continue;
+      roots.push({
+        x: round(tree.x + (rand() - 0.5) * 1.4),
+        z: round(tree.z + (rand() - 0.5) * 1.4),
+        rot: rand() * Math.PI,
+        len: round(1.1 + tree.scale * 0.7 + rand() * 0.8),
+      });
+    }
+    for (let i = 0; i < 24 && roots.length < 48; i++) {
+      const along = pointAlong(hole.path, 0.16 + rand() * 0.68);
+      const side = rand() < 0.5 ? -1 : 1;
+      const root: Root = {
+        x: round(along.x + Math.cos(along.heading) * side * rand() * edge * 0.8),
+        z: round(along.z - Math.sin(along.heading) * side * rand() * edge * 0.8),
+        rot: rand() * Math.PI,
+        len: round(1.5 + rand() * 1.5),
+      };
+      if (clear(root, 7, 4)) roots.push(root);
+    }
+  }
+
+  return { bushes, patches, limbs, roots, region, wooded };
+}
+
+function overlaps(a: GroundPatch, b: GroundPatch) {
+  return distance(a, b) < Math.max(a.rx, a.rz) * 0.72 + Math.max(b.rx, b.rz) * 0.72;
 }
 
 function inEllipse(p: Point, patch: GroundPatch) {
@@ -170,8 +306,9 @@ function inEllipse(p: Point, patch: GroundPatch) {
   return (x / patch.rx) ** 2 + (z / patch.rz) ** 2 <= 1;
 }
 
-export function surfaceAt(hole: Hole, p: Point): "sand" | "dirt" | "grass" {
+export function surfaceAt(hole: Hole, p: Point): GroundKind | "grass" {
   const patches = courseDressing(hole).patches;
+  if (patches.some((patch) => patch.kind === "concrete" && inEllipse(p, patch))) return "concrete";
   if (patches.some((patch) => patch.kind === "sand" && inEllipse(p, patch))) return "sand";
   if (patches.some((patch) => patch.kind === "dirt" && inEllipse(p, patch))) return "dirt";
   return "grass";
@@ -179,7 +316,7 @@ export function surfaceAt(hole: Hole, p: Point): "sand" | "dirt" | "grass" {
 
 export function groundDrag(hole: Hole, p: Point) {
   const surface = surfaceAt(hole, p);
-  return surface === "sand" ? 8.4 : surface === "dirt" ? 5.1 : 4.5;
+  return surface === "sand" ? 8.4 : surface === "dirt" ? 5.1 : surface === "concrete" ? 2.2 : courseDressing(hole).wooded ? 5.2 : 4.5;
 }
 
 export function inBush(hole: Hole, p: Point) {

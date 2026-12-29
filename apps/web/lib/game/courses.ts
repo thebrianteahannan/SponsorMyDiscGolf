@@ -4,8 +4,10 @@ import {
   type CourseInfo, type Density, type Hole, type Point, type Tree, type Water,
 } from "./holes";
 import { attachMappedLayouts, colorFromTags } from "./layouts";
+import { LIMONA_ID, limonaCourse } from "./limona";
 
 export const FEATURED_COURSES: CourseInfo[] = [
+  { id: LIMONA_ID, name: "Limona DGC", location: "Brandon, Florida", lat: 27.960737, lon: -82.310241 },
   { id: "node-2573194906", name: "Cliff Stephens Disc Golf", location: "Clearwater, Florida", lat: 27.9743554, lon: -82.720077 },
   { id: "node-6820721620", name: "Northeast Coachman Park Disc Golf Course", location: "Clearwater, Florida", lat: 27.9763767, lon: -82.7372096 },
   { id: "node-7903697194", name: "Maple Hill Disc Golf", location: "Leicester, Massachusetts", lat: 42.2762112, lon: -71.8954562 },
@@ -214,6 +216,7 @@ function inside(p: Point, polygon: Point[]) {
 }
 
 export async function generateCourse(id: string): Promise<{ name: string; holes: Hole[] }> {
+  if (id === LIMONA_ID) return limonaCourse();
   const [type, osmId] = id.split("-");
   const selected = await overpass(`[out:json][timeout:15];${type}(${osmId});out center tags;`);
   const course = selected[0];
@@ -370,12 +373,12 @@ export async function generateCourse(id: string): Promise<{ name: string; holes:
       const w = {
         x: (minX + maxX) / 2,
         z: (minZ + maxZ) / 2,
-        rx: clamp((maxX - minX) / 2, 1, 100),
-        rz: clamp((maxZ - minZ) / 2, 1, 100),
+        rx: clamp((maxX - minX) / 2, 1, 180),
+        rz: clamp((maxZ - minZ) / 2, 1, 180),
         rotation: 0,
       };
       const near = path.some((p, i) => i > 0 && segmentDistance(w, path[i - 1], p) < 40 + Math.max(w.rx, w.rz));
-      if (near && water.length < 10) water.push(w);
+      if (near && water.length < 16) water.push(w);
     }
   }
 

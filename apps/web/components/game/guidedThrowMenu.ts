@@ -134,7 +134,7 @@ export function createGuidedThrowMenu({
     if (!h || !g) return;
     for (const child of Array.from(menu.children)) if (child !== root) (child as HTMLElement).hidden = true;
     const s = g.settings;
-    const key = JSON.stringify([step, pick, line, s.discId, s.stability, s.needsDisc, s.style, s.throwType, s.hyzer, s.nose, s.velocity, s.linedUp, s.sandbag, s.dirt, g.remaining, puttStance, puttRelease]);
+    const key = JSON.stringify([step, pick, line, s.discId, s.stability, s.needsDisc, s.style, s.throwType, s.hyzer, s.nose, s.velocity, s.linedUp, g.remaining, puttStance, puttRelease]);
     if (key === lastKey) return;
     lastKey = key;
     root.replaceChildren();
@@ -155,12 +155,6 @@ export function createGuidedThrowMenu({
     };
     text(titles[step], "mb-1 text-sm font-bold").setAttribute?.("aria-live", "polite");
 
-    const sandbag = () => {
-      const grip = (dirt: boolean) => root.dispatchEvent(new CustomEvent("smdg:use-sandbag", { bubbles: true, detail: dirt }));
-      button(s.sandbag && !s.dirt ? "Sand bag used ✓" : "Use sand bag", () => grip(false), { span: g.onTee ? "col-span-3" : "col-span-6" });
-      if (g.onTee) button(s.sandbag && s.dirt ? "Dirt used ✓" : "Rub hands in dirt", () => grip(true), { span: "col-span-3" });
-    };
-
     if (step === "putt") {
       for (const [value, label] of [["stagger", "Stagger"], ["straddle", "Straddle"], ["turbo", "Turbo"]] as const) {
         button(label, () => { puttStance = value; lastKey = ""; render(); }, { span: "col-span-2", active: puttStance === value });
@@ -171,7 +165,6 @@ export function createGuidedThrowMenu({
       button("Next", () => { putting = true; g.preparePutt(puttStance, puttRelease); setStep("ready"); open(); }, { primary: true });
       if (g.remaining > 10 && h.select) for (const type of ["jump", "step"] as const) button(type === "jump" ? "Jump putt" : "Step putt", () => { g.prepareLongPutt(type); setStep("ready"); open(); }, { span: "col-span-3" });
       quick.add(root, unavailable);
-      sandbag();
       return;
     }
 
@@ -213,7 +206,6 @@ export function createGuidedThrowMenu({
     }
 
     if (step !== "ready") quick.add(root, unavailable);
-    if (step === "style") sandbag();
     if (step !== "style") {
       button("Back", () => {
         const steps = sequence();

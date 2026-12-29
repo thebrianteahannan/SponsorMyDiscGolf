@@ -4,7 +4,7 @@ import type { PlayerSkill } from "./skills";
 import { recommendLine } from "./recommendLine";
 import type { ThrowHandler } from "./shortGame";
 import { recommendDisc, type DiscRecommendation } from "./recommendDisc";
-import { basketOf, distance, teeOf } from "./holes";
+import { FT, basketOf, distance, teeOf } from "./holes";
 import { recommendThrowType, type ThrowTypeRecommendation } from "./recommendThrowType";
 import { completeThrow } from "./throwPlan";
 import { canChoosePutt } from "./upshots";
@@ -58,11 +58,14 @@ export function withLineUp(
     quickThrow: () => {
       showPreview();
       let next: ThrowSettings;
-      if (distance(lie, basketOf(hole)) <= 10) {
+      const remaining = distance(lie, basketOf(hole));
+      if (remaining <= 10) {
         next = {
           ...solvePutt(hole, lie, { ...settings, style: "backhand", puttingStance: "stagger", puttingRelease: "push", straddle: undefined }, wind),
           discId: "putter", needsDisc: false, puttType: undefined, throwType: undefined, linedUp: true,
         };
+      } else if (remaining <= 150 * FT) {
+        next = directLongPutt(hole, lie, settings, "long");
       } else {
         next = completeThrow(hole, lie, settings, wind, skill);
       }

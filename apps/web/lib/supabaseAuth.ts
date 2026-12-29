@@ -11,11 +11,31 @@ export async function createAuthUser(email: string, password: string) {
 export async function signInWithPassword(email: string, password: string) {
   return supabaseAuth<{
     access_token?: string;
+    refresh_token?: string;
     user?: { id: string; email?: string };
   }>("/token?grant_type=password", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+}
+
+export async function refreshAuthSession(refreshToken: string) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") ?? "";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  if (!url || !key) throw new Error("Supabase is not configured.");
+  const response = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+    cache: "no-store",
+  });
+  if (response.status === 400 || response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error("Could not refresh the login.");
+  return (await response.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    user?: { id: string; email?: string };
+  };
 }
 
 export async function getAuthUser(token: string) {

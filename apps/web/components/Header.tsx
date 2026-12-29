@@ -33,7 +33,11 @@ export default function Header() {
   useEffect(() => {
     const update = () => setUser(getCurrentUser());
     window.addEventListener("sponsor-session-change", update);
-    return () => window.removeEventListener("sponsor-session-change", update);
+    window.addEventListener("smdg-user", update);
+    return () => {
+      window.removeEventListener("sponsor-session-change", update);
+      window.removeEventListener("smdg-user", update);
+    };
   }, []);
 
   useLayoutEffect(() => {

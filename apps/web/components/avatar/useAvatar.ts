@@ -73,10 +73,12 @@ export default function useAvatar() {
     });
     window.addEventListener("focus", load);
     window.addEventListener("storage", load);
+    window.addEventListener("smdg-user", load);
     return () => {
       active = false;
       window.removeEventListener("focus", load);
       window.removeEventListener("storage", load);
+      window.removeEventListener("smdg-user", load);
     };
   }, []);
 

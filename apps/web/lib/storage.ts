@@ -5,6 +5,7 @@ import { normalizePaymentMethods } from "@/lib/payments";
 import type { ContactInquiry, PlayerFilters, PlayerProfile, UserAccount } from "@/lib/types";
 
 const SESSION_KEY = "smdg-supabase-session";
+const REFRESH_KEY = "smdg-supabase-refresh";
 const USER_KEY = "smdg-supabase-user";
 
 function readJson<T>(key: string): T | null {
@@ -17,14 +18,19 @@ function readJson<T>(key: string): T | null {
   }
 }
 
-function saveSession(user: UserAccount, accessToken: string) {
+function saveSession(user: UserAccount, accessToken: string, refreshToken?: string) {
   window.localStorage.setItem(SESSION_KEY, accessToken);
   window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+  if (refreshToken) window.localStorage.setItem(REFRESH_KEY, refreshToken);
   window.dispatchEvent(new Event("smdg-user"));
 }
 
 export function getAccessToken() {
   return window.localStorage.getItem(SESSION_KEY) ?? "";
+}
+
+export function getRefreshToken() {
+  return window.localStorage.getItem(REFRESH_KEY) ?? "";
 }
 
 export function ensureSeeded() {
@@ -40,19 +46,56 @@ export function getCurrentUser(): UserAccount | null {
   return { ...user, profile: { ...user.profile, paymentMethods: normalizePaymentMethods(user.profile.paymentMethods) } };
 }
 
+async function renewSession() {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+  const response = await fetch("/api/auth/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error("Could not refresh the login.");
+  const data = (await response.json()) as { user?: UserAccount | null; session?: { access_token?: string; refresh_token?: string } };
+  if (!data.user || !data.session?.access_token) return null;
+  saveSession(data.user, data.session.access_token, data.session.refresh_token || refreshToken);
+  return data.user;
+}
+
 export async function refreshCurrentUser() {
   const token = getAccessToken();
-  if (!token) return null;
-  const response = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
-  const data = (await response.json()) as { user?: UserAccount | null };
-  if (!data.user) {
-    logoutUser();
-    return null;
+  if (!token) {
+    if (!getRefreshToken()) return getCurrentUser();
+    try {
+      return (await renewSession()) ?? (logoutUser(), null);
+    } catch {
+      return getCurrentUser();
+    }
   }
-  const latestToken = getAccessToken();
-  if (!latestToken) return null;
-  saveSession(data.user, latestToken);
-  return data.user;
+  try {
+    const response = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+    if (response.ok) {
+      const data = (await response.json()) as { user?: UserAccount | null };
+      if (data.user) {
+        const latestToken = getAccessToken();
+        if (!latestToken) return getCurrentUser();
+        saveSession(data.user, latestToken);
+        return data.user;
+      }
+    } else if (response.status >= 500) {
+      return getCurrentUser();
+    }
+  } catch {
+    return getCurrentUser();
+  }
+  try {
+    const renewed = await renewSession();
+    if (renewed) return renewed;
+  } catch {
+    return getCurrentUser();
+  }
+  logoutUser();
+  return null;
 }
 
 export function getUserProfile(): PlayerProfile | null {
@@ -102,16 +145,16 @@ export async function registerUser(email: string, password: string, profile: Pla
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password, profile, ...options }),
   });
-  const data = (await response.json()) as { user?: UserAccount; session?: { access_token?: string }; error?: string; claimed?: boolean };
+  const data = (await response.json()) as { user?: UserAccount; session?: { access_token?: string; refresh_token?: string }; error?: string; claimed?: boolean };
   if (!response.ok || !data.user || !data.session?.access_token) {
     throw new AuthFlowError(data.error ?? "Could not create that account.", { claimed: data.claimed });
   }
-  saveSession(data.user, data.session.access_token);
+  saveSession(data.user, data.session.access_token, data.session.refresh_token);
   return data.user;
 }
 
-export function storeVerifiedSession(user: UserAccount, token: string) {
-  saveSession(user, token);
+export function storeVerifiedSession(user: UserAccount, token: string, refreshToken?: string) {
+  saveSession(user, token, refreshToken);
 }
 
 export function updateAccessToken(token: string) {
@@ -128,7 +171,7 @@ export async function loginUser(email: string, password: string, code?: string) 
     throw new Error("Login is temporarily unavailable. Please try again later.");
   })) as {
     user?: UserAccount;
-    session?: { access_token?: string };
+    session?: { access_token?: string; refresh_token?: string };
     error?: string;
     mfaRequired?: boolean;
     confirmationRequired?: boolean;
@@ -144,12 +187,13 @@ export async function loginUser(email: string, password: string, code?: string) 
   if (!response.ok || !data.user || !data.session?.access_token) {
     throw new Error(data.error ?? "Email or password is incorrect.");
   }
-  saveSession(data.user, data.session.access_token);
+  saveSession(data.user, data.session.access_token, data.session.refresh_token);
   return data.user;
 }
 
 export function logoutUser() {
   window.localStorage.removeItem(SESSION_KEY);
+  window.localStorage.removeItem(REFRESH_KEY);
   window.localStorage.removeItem(USER_KEY);
   window.dispatchEvent(new Event("smdg-user"));
 }

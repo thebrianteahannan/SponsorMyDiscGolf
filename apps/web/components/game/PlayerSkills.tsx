@@ -93,10 +93,12 @@ export function usePlayerSkills(hole: Hole, lie: Point, settings: ThrowSettings,
     void Promise.resolve().then(() => { if (active) load(); });
     window.addEventListener("focus", load);
     window.addEventListener("storage", load);
+    window.addEventListener("smdg-user", load);
     return () => {
       active = false;
       window.removeEventListener("focus", load);
       window.removeEventListener("storage", load);
+      window.removeEventListener("smdg-user", load);
     };
   }, [update]);
 

@@ -3,7 +3,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { GameHoleContext, saveReturnHole } from "./gameReturn";
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/storage";
+import { getAccessToken, getCurrentUser, getRefreshToken, refreshCurrentUser } from "@/lib/storage";
 
 const FIRST_DELAY = 45;
 const REPEAT_DELAY = 180;
@@ -21,7 +21,7 @@ let delay = FIRST_DELAY;
 
 function loggedIn() {
   try {
-    return Boolean(getCurrentUser());
+    return Boolean(getCurrentUser() || getAccessToken() || getRefreshToken());
   } catch {
     return false;
   }
@@ -50,7 +50,14 @@ export default function SignupReminder({ paused }: { paused: boolean }) {
     el?.addEventListener("smdg:dismiss-signup", dismiss);
 
     const timer = window.setInterval(() => {
+      let user = null;
+      try { user = getCurrentUser(); } catch { user = null; }
+      if (user) {
+        if (showing) hide();
+        return;
+      }
       if (loggedIn()) {
+        void refreshCurrentUser();
         if (showing) hide();
         return;
       }

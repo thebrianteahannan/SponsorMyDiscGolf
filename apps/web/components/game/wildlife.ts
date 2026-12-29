@@ -71,9 +71,9 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
       const side = (i + n) % 2 ? 1 : -1;
       const out = hole.fairwayWidth / 2 + 16 + rand() * 10;
       const p = { x: along.x + Math.cos(along.heading) * side * out, z: along.z - Math.sin(along.heading) * side * out };
-      if (distance(p, tee) > 28 && pathDistance(p, hole.path) > hole.fairwayWidth / 2 + 10 && dry(p)) return p;
+      if (distance(p, tee) > 42 && pathDistance(p, hole.path) > hole.fairwayWidth / 2 + 10 && dry(p)) return p;
     }
-    return { x: tee.x + 34, z: tee.z + 18 };
+    return { x: tee.x + 46, z: tee.z + 22 };
   }
 
   function spawn() {
@@ -112,6 +112,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
         : species.id === "gator" && water >= 0 ? shorePoint(hole.water[water], angle, 1.1)
         : waterside ? shorePoint(hole.water[water], angle, 1.3)
         : near(tree, along);
+      made.body.position.copy(vec(start.x, terrainHeight(hole, start), start.z));
       const home = species.id === "gator" || species.id === "snake" || species.id === "deer" ? { ...tree, x: start.x, z: start.z } : tree;
       const mode: Gait = species.id === "snake" ? "hide" : "sit";
       walkers.push({
@@ -441,12 +442,12 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
 
   function updateDeer(s: Walker, delta: number, time: number, human?: Point) {
     const here = { x: s.body.position.x, z: -s.body.position.z };
-    const close = human && distance(here, human) < 26;
+    const close = human && distance(here, human) < 34;
     if (close && s.mode !== "flee") {
       const away = Math.atan2(here.z - human!.z, here.x - human!.x);
-      const dest = { x: here.x + Math.cos(away) * 14, z: here.z + Math.sin(away) * 14 };
+      const dest = { x: here.x + Math.cos(away) * 22, z: here.z + Math.sin(away) * 22 };
       s.from = here;
-      s.to = dry(dest) ? dest : farHome(2);
+      s.to = dry(dest) && distance(dest, human!) > 32 ? dest : farHome(2);
       s.t = 0;
       s.mode = "flee";
     }
@@ -468,7 +469,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
     if (s.wait <= 0) {
       const ang = rand() * Math.PI * 2;
       const step = { x: s.to.x + Math.cos(ang) * (1.2 + rand() * 1.6), z: s.to.z + Math.sin(ang) * (1.2 + rand() * 1.6) };
-      if (dry(step) && pathDistance(step, hole.path) > hole.fairwayWidth / 2 + 8 && (!human || distance(step, human) > 24)) {
+      if (dry(step) && pathDistance(step, hole.path) > hole.fairwayWidth / 2 + 8 && distance(step, teeOf(hole)) > 36 && (!human || distance(step, human) > 32)) {
         s.from = s.to;
         s.to = step;
         s.t = 0;

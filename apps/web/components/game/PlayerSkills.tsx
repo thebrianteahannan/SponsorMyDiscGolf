@@ -8,9 +8,9 @@ import {
   BASE_SKILL, SKILL_LEVELS, activeSkill, baseSkill, discMaxDistance, applyProgress, emptyProgress, holeReward,
   ownsPlayer, parseProgress, type GameProgress, type PlayerSkill, type ProgressAction,
 } from "@/lib/game/skills";
-import { executeSkillThrow, limitThrow, mistakeChance } from "@/lib/game/skillThrows";
+import { executeSkillThrow, limitThrow, mistakeChance, puttingChance } from "@/lib/game/skillThrows";
 import { powerLoss } from "@/lib/game/flightScale";
-import { basketOf, distance, type Hole, type Point } from "@/lib/game/holes";
+import { basketOf, distance, headingTo, type Hole, type Point } from "@/lib/game/holes";
 import { DISCS, type ThrowSettings, type Wind } from "@/lib/game/physics";
 import { isPutting } from "@/lib/game/puttingFlight";
 import { formatFeet, useDistanceUnit } from "@/lib/game/units";
@@ -159,6 +159,11 @@ export function PlayerSkillsPanel() {
   const d = distance(game.lie, basketOf(game.hole));
   const disc = DISCS.find((item) => item.id === game.settings.discId) ?? DISCS[0];
   const putting = isPutting(d, game.settings, disc.type);
+  const aimError = Math.atan2(
+    Math.sin(game.settings.aim * Math.PI / 180 - headingTo(game.lie, basketOf(game.hole))),
+    Math.cos(game.settings.aim * Math.PI / 180 - headingTo(game.lie, basketOf(game.hole))),
+  );
+  const puttChance = putting ? Math.round(puttingChance(game.hole, game.lie, game.settings, game.wind, skill, aimError) * 100) : 0;
 
   return (
     <details className="rounded-lg border border-line bg-desk/95 p-2">
@@ -191,7 +196,7 @@ export function PlayerSkillsPanel() {
           </dl>
           <p className="text-xs text-muted">
             {putting && d <= 20
-              ? `Your base chance of making a putt in Circle ${d <= 10 ? 1 : 2} is ${d <= 10 ? skill.c1 : skill.c2}%. Aim, disc choice, and wind also affect the result.`
+              ? `Your chance of making this putt is ${puttChance}%. Aim, disc choice, and wind also affect the result.`
               : `Chance of a major mistake on this throw: ${Math.round((mistakeChance(game.hole, game.lie, game.settings, game.wind, skill) + (1 - mistakeChance(game.hole, game.lie, game.settings, game.wind, skill)) * 0.55 * powerLoss(game.settings.velocity)) * 100)}%.`}
             {game.preview.limited ? ` This throw is limited to ${formatFeet(game.preview.settings.flightScale !== undefined ? discMaxDistance(skill, disc.id) : skill.maxDrive, unit)}.` : ""}
           </p>

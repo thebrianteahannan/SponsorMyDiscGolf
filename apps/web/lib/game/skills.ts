@@ -43,12 +43,26 @@ export function discMaxDistance(skill: PlayerSkill, discId: string): number {
 export const BASE_SKILL: PlayerSkill = SKILL_LEVELS[0];
 
 export function skillForRating(rating: number): PlayerSkill {
-  let level = SKILL_LEVELS[0];
+  let low = SKILL_LEVELS[0];
+  let high = SKILL_LEVELS[0];
   for (const candidate of SKILL_LEVELS) {
-    if (rating >= candidate.rating) level = candidate;
+    if (rating >= candidate.rating) low = candidate;
+    high = candidate;
+    if (rating <= candidate.rating) break;
   }
-  const { id, name, maxDrive, c1, c2, accuracy, consistency } = level;
-  return { id, name, rating, maxDrive, c1, c2, accuracy, consistency };
+  const span = high.rating - low.rating;
+  const t = span > 0 ? Math.min(1, Math.max(0, (rating - low.rating) / span)) : 0;
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
+  return {
+    id: low.id,
+    name: low.name,
+    rating,
+    maxDrive: mix(low.maxDrive, high.maxDrive),
+    c1: mix(low.c1, high.c1),
+    c2: mix(low.c2, high.c2),
+    accuracy: mix(low.accuracy, high.accuracy),
+    consistency: mix(low.consistency, high.consistency),
+  };
 }
 
 export function pdgaSkill(profile: PlayerProfile): PlayerSkill | null {

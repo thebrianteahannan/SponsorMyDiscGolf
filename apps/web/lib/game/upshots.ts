@@ -157,7 +157,7 @@ export function planUpshot(hole: Hole, start: Point, settings: ThrowSettings, wi
     ? arc * (settings.puttingStance === "turbo" ? 1.6 : 1) * (settings.puttingRelease === "spin" ? 0.65 : 1) * (1 + noseTilt(settings) * 0.3)
     : arc;
   const lift = basketLift(hole);
-  const adjustedArc = Math.max(0.05, styledArc + windArc(wind, heading, d) + (holed ? lift * 0.35 : 0));
+  const adjustedArc = Math.max(0.05, styledArc + windArc(wind, heading, d) + (holed ? lift * (isPutt ? 0.08 : 0.35) : 0));
   return {
     target,
     endHeight: holed ? 0.92 * BASKET_SCALE + lift : 0.04,

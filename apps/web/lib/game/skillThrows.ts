@@ -114,16 +114,25 @@ export function mistakeChance(hole: Hole, start: Point, settings: ThrowSettings,
   return clamp((100 - skill.consistency) / 100 * 0.45 * throwDifficulty(hole, start, settings, wind, skill), 0.01, 0.75);
 }
 
-function puttingChance(
+export function puttingChance(
   hole: Hole, start: Point, settings: ThrowSettings, wind: Wind, skill: PlayerSkill, error: number,
 ) {
   const d = distance(start, basketOf(hole));
-  const disc = DISCS.find((d) => d.id === settings.discId) ?? DISCS[0];
-  let chance = d <= 10 ? skill.c1 / 100
-    : d <= 20 ? skill.c2 / 100
-      : skill.c2 / 100 * clamp(1 - (d - 20) / 45, 0.15, 1);
-  // Very short tap-ins remain easier for every player.
-  if (d <= 3) chance += (0.99 - chance) * clamp((3 - d) / 2, 0, 1);
+  const feet = d / FT;
+  const closePutt = d <= 22 * FT + 0.02;
+  const disc = DISCS.find((item) => item.id === settings.discId) ?? DISCS[0];
+  const c1 = skill.c1 / 100;
+  const c2 = skill.c2 / 100;
+  // Listed C1 is the rate near the edge of the circle. Closer putts rise toward a rating-based peak.
+  const peak = clamp(0.68 + c1 * 0.37, c1, 0.997);
+  let chance: number;
+  if (feet <= 11) chance = 0.998;
+  else if (closePutt) chance = peak;
+  else if (d <= 10) chance = peak + (c1 - peak) * ((feet - 22) / 11);
+  else if (d <= 20) {
+    const near = clamp(c1 * 0.42 + c2 * 0.35, c2, 0.72);
+    chance = near + (c2 - near) * ((d - 10) / 10);
+  } else chance = c2 * clamp(1 - (d - 20) / 45, 0.15, 1);
   if (disc.type !== "Putter" && disc.type !== "Approach") chance *= 0.6;
   if (Math.abs(error) > 8 * RAD) chance *= 0.6;
   const windPenalty = Math.hypot(wind.x, wind.z) / 25 * (100 - skill.accuracy) / 100;
@@ -133,7 +142,11 @@ function puttingChance(
   if (settings.puttType === "jump" && d <= 20) chance -= 0.05 * (100 - skill.consistency) / 40;
   if (settings.puttType === "step" && d <= 10) chance -= 0.03;
   if (settings.puttType === "jump" && d > 20) chance += 0.03;
-  return clamp(chance, 0.01, 0.99);
+  const grip = gripAccuracy(hole, settings);
+  // Close putts stay reliable even when hands are hot or wet.
+  chance *= closePutt ? Math.max(grip, 0.99) : grip;
+  chance *= 1 - basketLift(hole) / FT * (closePutt ? 0.003 : 0.015);
+  return clamp(chance, 0.01, closePutt ? 0.997 : 0.99);
 }
 
 export function executeSkillThrow(
@@ -165,7 +178,6 @@ export function executeSkillThrow(
     let chance: number;
     if (putting) {
       chance = puttingChance(hole, start, settings, wind, skill, error);
-      chance = Math.min(0.99, chance * gripAccuracy(hole, settings));
       if (!reasonablePutt) chance = 0;
     } else {
       chance = (0.03 + skill.accuracy / 100 * 0.07) * (d <= 20 ? 1.5 : 1);
@@ -175,14 +187,22 @@ export function executeSkillThrow(
     const loss = powerLoss(settings.velocity);
     chance *= 1 - 0.75 * loss;
       if (straddling) chance *= 0.8;
-    chance *= 1 - basketLift(hole) / FT * 0.015;
+    if (!putting) chance *= 1 - basketLift(hole) / FT * 0.015;
     const make = rand() < chance;
     const mistake = !make && rand() < mistakeChance(hole, start, settings, wind, skill);
     const spread = 2.7 + (2 + rand() * 10) * (0.25 + inaccuracy * 1.8) + loss * 15 + (straddling ? 2 : 0);
-    const miss = mistake ? spread + 5 + rand() * 10 * (0.5 + inaccuracy) : Math.min(spread, putting && d <= 10 ? 7 : 18);
+    const missCap = !putting ? 18 : d <= 10 ? 2.4 + 2.2 * (d / 10) : 4.6 + 6 * ((d - 10) / 10);
+    const miss = mistake
+      ? Math.min(missCap + 2 + rand() * 3 * (0.6 + inaccuracy), putting && d <= 10 ? 8 : 16)
+      : Math.min(spread, missCap);
+    const closeMiss = putting && d <= 22 * FT + 0.02;
+    const cappedMiss = closeMiss ? Math.min(miss, 4.2) : miss;
     const angle = heading + side * (Math.PI / 2) + (rand() - 0.5) * 1.2;
-    const actual: ThrowSettings = { ...settings, skillResult: { make, miss, angle } };
+    const actual: ThrowSettings = { ...settings, skillResult: { make, miss: cappedMiss, angle } };
     const result = limitThrow(hole, start, actual, wind, skill);
+    if (putting && make && result.sim.outcome !== "holed" && intended.sim.outcome === "holed") {
+      result.sim = intended.sim;
+    }
     if (mistake && result.sim.outcome !== "holed") {
       result.sim = { ...result.sim, misfire: {
         rating: skill.rating,
@@ -191,7 +211,7 @@ export function executeSkillThrow(
       } };
     }
     if (reasonablePutt && !make) {
-      const close = closePuttMiss(hole, start, settings, result.sim, intended.sim, side, rand, wind);
+      const close = closePuttMiss(hole, start, settings, result.sim, intended.sim, side, rand, wind, skill.rating);
       if (close.basketHit) return { ...result, sim: close };
     }
     if (result.sim.outcome !== "holed") {

@@ -38,7 +38,7 @@ export function getLowBranches(hole: Hole, lie: Point, settings?: Pick<ThrowSett
     clear = Math.max(clear, 4);
   }
   const limb = limbBottom(hole, lie);
-  if (limb < 1.9) {
+  if (limb < 2.15) {
     bottom = Math.min(bottom, limb);
     clear = Math.max(clear, 3);
   }

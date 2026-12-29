@@ -10,7 +10,7 @@ import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
 import { hitsTree, nearbyTrees } from "./treeCollision";
 import { hitsBrush } from "./courseDressing";
 import { basketClearance, basketLift } from "./raisedBasket";
-import { hitSponsorSign } from "./sponsorSigns";
+import { hitSponsorSign, sponsorSigns } from "./sponsorSigns";
 
 export type BasketPart = "band" | "basket" | "chains" | "pole";
 export type BasketHit = { part: BasketPart; frame: number; x: number; y: number; z: number };
@@ -19,12 +19,11 @@ const RAD = Math.PI / 180;
 
 function flatClosePuttMiss(
   hole: Hole, lie: Point, settings: ThrowSettings, sim: Simulation, preview: Simulation,
-  side: number, rand: () => number, wind?: Wind,
+  side: number, rand: () => number, wind?: Wind, rating = 900,
 ): Simulation {
   const basket = basketOf(hole);
   const remaining = distance(lie, basket);
-  const onlySigns = sim.message.startsWith("Hit a sponsor sign") || /^Hit \d+ sponsor signs\./.test(sim.message);
-  if (sim.outcome === "holed" || (sim.treeHits > 0 && !onlySigns) || remaining > 20 || remaining <= 5 * FT) return sim;
+  if (sim.outcome === "holed" || remaining > 20 || remaining <= 5 * FT) return sim;
 
   const aim = settings.aim * RAD;
   const direct = headingTo(lie, basket);
@@ -38,7 +37,9 @@ function flatClosePuttMiss(
     if (Math.abs(settings.velocity / reference - 1) > 0.18) return sim;
   }
 
-  const chance = remaining <= 10 ? 0.8 : 0.6;
+  const chance = remaining <= 10
+    ? clamp(0.82 + rating / 6000, 0.88, 0.995)
+    : clamp(0.55 + rating / 2800, 0.62, 0.96);
   if (rand() >= chance) return sim;
 
   const start = getStraddle(hole, lie, settings)?.release ?? lie;
@@ -87,7 +88,7 @@ function flatClosePuttMiss(
   const count = Math.max(2, Math.ceil(Math.max(0.3, travel / speed) / dt));
   const arc = (remaining <= 10 ? 0.06 + remaining * 0.025 : 0.25 + remaining * 0.025)
     + clamp(settings.launch, -10, 30) * 0.005 + windArc(wind, heading, remaining);
-  const lifted = Math.max(0.02, arc * (1 + tilt * 0.35) + raised * 0.35);
+  const lifted = Math.max(0.02, arc * (1 + tilt * 0.35) + raised * 0.08);
   const frames: Frame[] = [];
   for (let i = 0; i <= count; i++) {
     const u = i / count;
@@ -103,10 +104,14 @@ function flatClosePuttMiss(
     });
   }
 
+  const hitsBasketSign = (from: Frame, to: Frame) => {
+    const hit = hitSponsorSign(hole, from, { ...to, y: to.y + terrainHeight(hole, to) });
+    return Boolean(hit && !sponsorSigns(hole)[hit.index].basket);
+  };
   const blocked = frames.some((f, i) => {
     const world = { ...f, y: f.y + terrainHeight(hole, f) };
     return hitsCeiling(hole, world) || hitsBrush(hole, world) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], world)) ||
-      (i > 0 && hitSponsorSign(hole, frames[i - 1], world));
+      (i > 0 && hitsBasketSign(frames[i - 1], f));
   });
   if (blocked) return sim;
 
@@ -128,7 +133,7 @@ function flatClosePuttMiss(
   }
   for (let i = hitIndex + 1; i < frames.length; i++) {
     const f = frames[i];
-    if (hitSponsorSign(hole, frames[i - 1], { ...f, y: f.y + terrainHeight(hole, f) })) return sim;
+    if (hitsBasketSign(frames[i - 1], f)) return sim;
   }
   const settle = Math.ceil(0.2 / dt);
   for (let i = 1; i <= settle; i++) {

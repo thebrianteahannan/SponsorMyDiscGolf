@@ -61,18 +61,26 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
       });
       animals.push({ kind: "bird", index: i, body: made.body, wings: made.wings, color: species.color, size: 1.9 * species.size, lift: 0, species: species.name, id: species.id, home: along, span: 2.4 * species.size * species.span });
     });
+    const shore = (water: (typeof hole.water)[number]) => {
+      const a = rand() * Math.PI * 2;
+      const lx = Math.cos(a) * (water.rx + 1.3), lz = Math.sin(a) * (water.rz + 1.3);
+      const c = Math.cos(water.rotation), s = Math.sin(water.rotation);
+      return { x: water.x + lx * c + lz * s, z: water.z - lx * s + lz * c };
+    };
     fauna.ground.forEach((species, i) => {
-      if (!candidates.length) return;
-      const along = pointAlong(hole.path, 0.08 + i * 0.28 + rand() * 0.05);
+      const waterside = (species.id === "gator" || species.id === "snake") && hole.water.length > 0;
+      if (!candidates.length && !waterside) return;
+      const along = pointAlong(hole.path, 0.08 + i * 0.16 + rand() * 0.05);
       const side = i % 2 ? 1 : -1;
       const edge = { x: along.x + Math.cos(along.heading) * side * hole.fairwayWidth / 2, z: along.z - Math.sin(along.heading) * side * hole.fairwayWidth / 2 };
-      const tree = candidates.reduce((best, t) => Math.hypot(t.x - edge.x, t.z - edge.z) < Math.hypot(best.x - edge.x, best.z - edge.z) ? t : best);
+      const tree = candidates.length ? candidates.reduce((best, t) => Math.hypot(t.x - edge.x, t.z - edge.z) < Math.hypot(best.x - edge.x, best.z - edge.z) ? t : best) : { x: edge.x, z: edge.z, scale: 1, pine: false };
       const made = makeGround(species, mat, shadows, ball);
       geometries.push(...made.extras);
       group.add(made.body);
-      const start = near(tree, along);
-      walkers.push({ fur: species.fur, body: made.body, tail: made.tail, legs: made.legs, species, tree, toward: along, from: start, to: start, t: 1, wait: rand() * 2, climb: 0, mode: "sit", yaw: 0 });
-      animals.push({ kind: "squirrel", index: i, body: made.body, tail: made.tail, color: species.fur, size: 1.85 * species.size, lift: species.gait === "walk" ? 0.95 : 0.36, species: species.name });
+      const start = waterside ? shore(hole.water[i % hole.water.length]) : near(tree, along);
+      const home = waterside ? { ...tree, x: start.x, z: start.z } : tree;
+      walkers.push({ fur: species.fur, body: made.body, tail: made.tail, legs: made.legs, species, tree: home, toward: waterside ? start : along, from: start, to: start, t: 1, wait: rand() * 2, climb: 0, mode: "sit", yaw: 0 });
+      animals.push({ kind: "squirrel", index: i, body: made.body, tail: made.tail, color: species.fur, size: 1.85 * species.size, lift: species.gait === "walk" ? 0.95 : species.id === "gator" ? 0.4 : species.gait === "slither" ? 0.16 : 0.36, species: species.name });
     });
   }
 
@@ -103,7 +111,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
       if (!q) return { x: a.body.position.x, y: a.body.position.y + a.lift, z: -a.body.position.z };
       if (q.mode === "run") {
         const dist = Math.hypot(q.to.x - q.from.x, q.to.z - q.from.z) || 1;
-        const pace = q.species.gait === "walk" ? 1.6 : 3.2;
+        const pace = q.species.gait === "walk" ? 1.6 : q.species.id === "gator" ? 1.1 : q.species.gait === "slither" ? 1.4 : 3.2;
         const t = Math.min(1, q.t + ahead * pace / dist);
         const p = { x: q.from.x + (q.to.x - q.from.x) * t, z: q.from.z + (q.to.z - q.from.z) * t };
         return { ...p, y: terrainHeight(hole, p) + a.lift };
@@ -171,7 +179,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
         if (s.mode === "sit") {
           s.wait -= delta;
           s.body.position.copy(vec(s.to.x, terrainHeight(hole, s.to), s.to.z));
-          s.body.rotation.x = ease(s.body.rotation.x, s.species.gait === "walk" ? 0 : 0.35, delta);
+          s.body.rotation.x = ease(s.body.rotation.x, s.species.gait === "walk" || s.species.gait === "slither" || s.species.id === "gator" ? 0 : 0.35, delta);
           if (s.wait <= 0) {
             s.from = s.to;
             if (s.species.climb && rand() < 0.28) { s.mode = "climb"; s.climb = 0; continue; }
@@ -182,17 +190,18 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
           continue;
         }
         const dist = Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z) || 1;
-        const pace = s.species.gait === "walk" ? 1.6 : s.species.gait === "hop" ? 2.4 : 3.2;
+        const pace = s.species.gait === "walk" ? 1.6 : s.species.gait === "hop" ? 2.4 : s.species.id === "gator" ? 1.1 : s.species.gait === "slither" ? 1.4 : 3.2;
         s.t = Math.min(1, s.t + delta * pace / dist);
         const glide = s.t * s.t * (3 - 2 * s.t);
         const p = { x: s.from.x + (s.to.x - s.from.x) * glide, z: s.from.z + (s.to.z - s.from.z) * glide };
         const cycle = time * (s.species.gait === "walk" ? 7 : 9);
-        const hop = s.species.gait === "walk" ? 0 : (0.5 - 0.5 * Math.cos(cycle)) * (s.species.gait === "hop" ? 0.16 : 0.05);
+        const hop = s.species.gait === "walk" || s.species.gait === "slither" || s.species.id === "gator" ? 0 : (0.5 - 0.5 * Math.cos(cycle)) * (s.species.gait === "hop" ? 0.16 : 0.05);
         s.body.position.copy(vec(p.x, terrainHeight(hole, p) + hop, p.z));
         const want = Math.atan2(-(s.to.x - s.from.x), s.to.z - s.from.z);
         s.yaw = ease(s.yaw, want, delta);
-        s.body.rotation.set(s.species.gait === "hop" ? -hop * 1.4 : 0, s.yaw, 0, "YXZ");
-        s.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(cycle + (i % 2) * Math.PI) * 0.45; });
+        s.body.rotation.set(s.species.gait === "hop" ? -hop * 1.4 : 0, s.yaw, s.species.gait === "slither" ? Math.sin(time * 7) * 0.12 : 0, "YXZ");
+        if (s.species.gait === "slither") s.body.children.forEach((child) => { if (typeof child.userData.seg === "number") child.position.x = Math.sin(time * 6 + child.userData.seg * 0.7) * 0.035; });
+        s.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(cycle + (i % 2) * Math.PI) * (s.species.id === "gator" ? 0.25 : 0.45); });
         if (s.t >= 1) { s.mode = "sit"; s.wait = 1.2 + rand() * 2.8; }
       }
     },

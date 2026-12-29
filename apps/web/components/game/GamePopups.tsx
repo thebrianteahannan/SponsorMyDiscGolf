@@ -6,6 +6,7 @@ import styles from "./gamePopups.module.css";
 import { RadioButton, SoundButton } from "./RadioPanel";
 import { ShotClockToggle } from "./ShotClock";
 import GlowToggle from "./GlowToggle";
+import CompanionControls from "./CompanionControls";
 
 export default function GamePopups({
   root, fullscreen, map, actions, ads,
@@ -121,6 +122,7 @@ export default function GamePopups({
                     </button>
                     <ShotClockToggle />
                     <GlowToggle />
+                    <CompanionControls />
                     {fullscreen ? ads : null}
                   </>
                 )}

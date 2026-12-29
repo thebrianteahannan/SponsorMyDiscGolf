@@ -4,6 +4,7 @@ import { holeLength, pointAlong, randomGenerator, type Hole, type Tree } from "@
 import { treeShape } from "@/lib/game/physics";
 import { canopyAt, canopyWidth, terrainHeight } from "@/lib/game/terrain";
 import { createBirchTexture, createFoliageGeometry, createTreeWind } from "./treeFoliage";
+import { addCourseDressing } from "./sceneCourse";
 
 export type ExtraFoliage = { tree: Tree; mesh: THREE.InstancedMesh; index: number };
 
@@ -188,6 +189,7 @@ export function createSceneTrees(scene: THREE.Scene, hole: Hole, shadows: boolea
     if (mesh.boundingSphere) mesh.boundingSphere.radius += 1.5;
     scene.add(mesh);
   }
+  addCourseDressing(scene, hole, shadows, bark);
   return {
     bark, leaves, pines, extra,
     update: wind.update,

@@ -3,6 +3,7 @@
 import { useRef, type PointerEvent } from "react";
 import { basketOf, holeBounds, pointAlong, teeOf, type Hole, type Point } from "@/lib/game/holes";
 import { TREE_TYPES, canopyWidth, hasTerrain, terrainHeight } from "@/lib/game/terrain";
+import { courseDressing } from "@/lib/game/courseDressing";
 import type { Frame } from "@/lib/game/physics";
 import MandoMap from "./MandoMap";
 
@@ -83,6 +84,15 @@ export default function HoleMap({
             strokeWidth={hole.fairwayWidth} />
         );
       })}
+      {courseDressing(hole).patches.map((p, i) => (
+        <ellipse key={`p${i}`} cx={p.x} cy={-p.z} rx={p.rx} ry={p.rz} transform={`rotate(${(p.rotation * 180) / Math.PI} ${p.x} ${-p.z})`} fill={p.kind === "sand" ? "#d8c48a" : "#8a6844"} fillOpacity={0.9} />
+      ))}
+      {courseDressing(hole).bushes.map((b, i) => (
+        <circle key={`b${i}`} cx={b.x} cy={-b.z} r={b.r} fill="#3d742f" />
+      ))}
+      {courseDressing(hole).limbs.map((limb, i) => (
+        <line key={`l${i}`} x1={limb.x0} y1={-limb.z0} x2={limb.x1} y2={-limb.z1} stroke="#6b4a32" strokeWidth={0.45 * unit} strokeLinecap="round" />
+      ))}
       {hole.water.map((w, i) => (
         <ellipse key={i} cx={w.x} cy={-w.z} rx={w.rx} ry={w.rz} transform={`rotate(${(w.rotation * 180) / Math.PI} ${w.x} ${-w.z})`} fill="#3b82b6" />
       ))}

@@ -8,6 +8,7 @@ import { getStraddle } from "./straddle";
 import { getLowBranches, underBranchHeight } from "./lowBranches";
 import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
 import { hitsTree, nearbyTrees } from "./treeCollision";
+import { hitsBrush } from "./courseDressing";
 import { basketClearance, basketLift } from "./raisedBasket";
 import { hitSponsorSign } from "./sponsorSigns";
 
@@ -104,7 +105,7 @@ function flatClosePuttMiss(
 
   const blocked = frames.some((f, i) => {
     const world = { ...f, y: f.y + terrainHeight(hole, f) };
-    return hitsCeiling(hole, world) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], world)) ||
+    return hitsCeiling(hole, world) || hitsBrush(hole, world) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], world)) ||
       (i > 0 && hitSponsorSign(hole, frames[i - 1], world));
   });
   if (blocked) return sim;

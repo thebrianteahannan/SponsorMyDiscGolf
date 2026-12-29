@@ -1,6 +1,6 @@
 import { BASKET_SCALE, FT, MPH, scaledMove, basketOf, clamp, distance, headingTo, holeBounds, inWater, type Hole, type Point } from "./holes";
 import { hitsCeiling, terrainHeight } from "./terrain"; import { basketClearance, basketLift, hitsBasketSupport } from "./raisedBasket";
-import { canopyRadius, nearbyTrees, treeShape } from "./treeCollision"; import { bounceOffSign, hitSponsorSign, obstacleMessage } from "./sponsorSigns";
+import { canopyRadius, nearbyTrees, treeShape } from "./treeCollision"; import { bounceOffSign, hitSponsorSign, obstacleMessage } from "./sponsorSigns"; import { groundDrag, hitsBrush, inBush } from "./courseDressing";
 import { planUpshot, upshotPoint } from "./upshots";
 import { isPutting, realisticPutt } from "./puttingFlight"; import { windLiftForce, withChainCatch } from "./chainCatch";
 import { intentionalRoller, startRoller, stepRoller, type Roller } from "./rollers";
@@ -262,7 +262,7 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       cooldown -= STEP;
       const sign = bounceOffSign(hole, from, x, y, z, vx, vz);
       if (sign) { if (!hitTrees.has(sign.id)) { hitTrees.add(sign.id); treeHits++; } ({ x, z, vx, vz } = sign); bank *= 0.5; }
-      if (hole.canopy && hitsCeiling(hole, { x, y, z })) {
+      if ((hole.canopy && hitsCeiling(hole, { x, y, z })) || hitsBrush(hole, { x, y, z })) {
         if (!hitTrees.has(-1)) { hitTrees.add(-1); treeHits++; }
         const slow = Math.exp(-7.5 * STEP);
         vx *= slow; vz *= slow;
@@ -396,12 +396,12 @@ function simulateFlight(hole: Hole, start: Point, settings: ThrowSettings, wind:
       }
     } else {
       groundTime += STEP;
-      const slow = Math.exp(-4.5 * STEP);
+      const slow = Math.exp(-groundDrag(hole, { x, z }) * STEP);
       vx *= slow;
       vz *= slow;
         const [moveX, moveZ] = scaledMove(vx * STEP, vz * STEP, aim, settings.flightScale);
         const nx = x + moveX, nz = z + moveZ;
-      const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine, tr).trunk) || hitSponsorSign(hole, { x, z }, { x: nx, y, z: nz }) !== null;
+      const blocked = hole.trees.some((tr) => Math.hypot(nx - tr.x, nz - tr.z) < treeShape(tr.scale, tr.pine, tr).trunk) || inBush(hole, { x: nx, z: nz }) || hitSponsorSign(hole, { x, z }, { x: nx, y, z: nz }) !== null;
       if (!blocked) {
         x = nx;
         z = nz;

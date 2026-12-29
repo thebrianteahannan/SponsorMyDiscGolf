@@ -5,6 +5,7 @@ import {
 import { DISCS, flightFor, type Frame, type Outcome, type Simulation, type ThrowSettings } from "./physics";
 import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
 import { treeShape } from "./treeCollision";
+import { hitsBrush, surfaceAt } from "./courseDressing";
 import { basketClearance, basketFootprint } from "./raisedBasket";
 import { hitSponsorSign } from "./sponsorSigns";
 
@@ -64,7 +65,7 @@ function skip(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation
       const shape = treeShape(tr.scale, tr.pine, tr);
       return Math.hypot(nx - tr.x, nz - tr.z) < shape.trunk + 0.08 && ny < shape.canopyY;
     });
-    if (tree || hitsCeiling(hole, { x: nx, y: ny + terrainHeight(hole, { x: nx, z: nz }), z: nz })) {
+    if (tree || hitsBrush(hole, { x: nx, y: ny + terrainHeight(hole, { x: nx, z: nz }), z: nz }) || hitsCeiling(hole, { x: nx, y: ny + terrainHeight(hole, { x: nx, z: nz }), z: nz })) {
       treeHits++;
       break;
     }
@@ -85,7 +86,7 @@ function skip(hole: Hole, start: Point, settings: ThrowSettings, sim: Simulation
         outcome = "water";
       } else if (bounces < 3 && speed > 3) {
         bounces++;
-        speed *= fairway({ x, z }) ? 0.72 : 0.5;
+        speed *= surfaceAt(hole, { x, z }) === "sand" ? 0.38 : fairway({ x, z }) ? 0.72 : 0.5;
         vy = Math.max(1.4, Math.abs(vy) * 0.65);
         heading -= hand * (0.08 + flight.fade * 0.025);
       } else {

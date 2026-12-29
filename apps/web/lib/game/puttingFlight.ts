@@ -2,6 +2,7 @@ import { MPH, basketOf, clamp, distance, headingTo, type Hole, type Point } from
 import type { Frame, Simulation, ThrowSettings, Wind } from "./physics";
 import { chainCatchFrames, chainHitFor, noseTilt, puttImpact, windArc, withChainCatch } from "./chainCatch";
 import { hasTerrain, hitsCeiling, terrainHeight } from "./terrain";
+import { hitsBrush } from "./courseDressing";
 import { hitsTree, nearbyTrees } from "./treeCollision";
 import { getStraddle } from "./straddle";
 import { getLowBranches, underBranchHeight } from "./lowBranches";
@@ -68,7 +69,7 @@ export function realisticPutt(hole: Hole, start: Point, settings: ThrowSettings,
         return { ...f, y: Math.max(terrainHeight(hole, f) + 0.04, f.y + from + (to - from) * u) };
       });
     }
-    const blocked = frames.some((f, i) => hitsCeiling(hole, f) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], f)) || (i > 0 && hitSponsorSign(hole, frames[i - 1], f)));
+    const blocked = frames.some((f, i) => hitsCeiling(hole, f) || hitsBrush(hole, f) || nearbyTrees(hole, f.x, f.z).some((j) => hitsTree(hole, hole.trees[j], f)) || (i > 0 && hitSponsorSign(hole, frames[i - 1], f)));
     if (blocked) return withChainCatch(hole, start, settings, sim, wind ?? { x: 0, z: 0 });
   } else {
     return withChainCatch(hole, start, settings, sim, wind ?? { x: 0, z: 0 });

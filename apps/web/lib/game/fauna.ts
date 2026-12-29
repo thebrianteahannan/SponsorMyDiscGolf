@@ -8,7 +8,7 @@ export type BirdSpecies = {
 };
 export type GroundSpecies = {
   id: string; name: string; fur: string; belly: string; size: number;
-  ears: number; tail: "bush" | "puff" | "flag" | "short"; gait: "scamper" | "hop" | "walk" | "waddle"; climb: boolean;
+  ears: number; tail: "bush" | "puff" | "flag" | "short" | "long"; gait: "scamper" | "hop" | "walk" | "waddle" | "slither"; climb: boolean;
 };
 export type Fauna = { region: string; birds: BirdSpecies[]; ground: GroundSpecies[] };
 
@@ -38,6 +38,7 @@ const BIRDS = {
   goose: bird("goose", "goose", "#6d6258", "#d9d0c4", "#1a1a1a", 1.8, 1.7, 0.45, 5, 11),
   ibis: bird("ibis", "ibis", "#f4f1ea", "#f7f4ee", "#e07a3a", 1.45, 1.55, 0.55, 6, 7),
   anhinga: bird("anhinga", "anhinga", "#1c1f24", "#d8d2c6", "#c9a24a", 1.5, 1.6, 0.7, 5.5, 8),
+  duck: bird("duck", "mallard", "#6b5340", "#efe6d6", "#e0b14a", 1.12, 1.15, 0.28, 8, 4.5),
   laughinggull: bird("laughinggull", "laughing gull", "#eef2f5", "#f7fafc", "#8e2a26", 1.1, 1.35, 0.18, 7, 8),
   westgull: bird("westgull", "western gull", "#eef2f5", "#f7fafc", "#f0c14a", 1.35, 1.55, 0.18, 5.5, 9),
   stellers: bird("stellers", "Steller's jay", "#2c5690", "#3f74b5", "#15171c", 1.08, 1.08, 0.22, 10, 5),
@@ -56,10 +57,12 @@ const GROUND = {
   rabbit: ground("rabbit", "rabbit", "#8d7a68", "#efe6da", 1.05, 1.15, "puff", "hop", false),
   deer: ground("deer", "deer", "#8a6240", "#d7c2a4", 2.15, 0.7, "flag", "walk", false),
   armadillo: ground("armadillo", "armadillo", "#8d8478", "#cfc6ba", 0.95, 0.45, "short", "waddle", false),
+  snake: ground("snake", "black racer", "#2a2c28", "#c8c2b4", 1.8, 0, "long", "slither", false),
+  gator: ground("gator", "alligator", "#3f4a32", "#c4b48a", 2.35, 0.05, "long", "waddle", false),
 };
 
 const REGIONS: Record<string, Fauna> = {
-  florida: { region: "florida", birds: [BIRDS.mockingbird, BIRDS.cardinal, BIRDS.laughinggull, BIRDS.heron, BIRDS.osprey, BIRDS.ibis, BIRDS.anhinga, BIRDS.crow], ground: [GROUND.graySquirrel, GROUND.armadillo, GROUND.rabbit] },
+  florida: { region: "florida", birds: [BIRDS.mockingbird, BIRDS.cardinal, BIRDS.laughinggull, BIRDS.heron, BIRDS.osprey, BIRDS.ibis, BIRDS.anhinga, BIRDS.crow, BIRDS.hawk, BIRDS.duck], ground: [GROUND.graySquirrel, GROUND.armadillo, GROUND.rabbit, GROUND.snake, GROUND.gator] },
   southeast: { region: "southeast", birds: [BIRDS.cardinal, BIRDS.jay, BIRDS.mockingbird, BIRDS.robin, BIRDS.crow, BIRDS.dove, BIRDS.woodpecker, BIRDS.hawk], ground: [GROUND.graySquirrel, GROUND.deer, GROUND.rabbit] },
   northeast: { region: "northeast", birds: [BIRDS.jay, BIRDS.chickadee, BIRDS.robin, BIRDS.crow, BIRDS.hawk, BIRDS.cardinal, BIRDS.woodpecker, BIRDS.goldfinch], ground: [GROUND.graySquirrel, GROUND.chipmunk, GROUND.deer] },
   midwest: { region: "midwest", birds: [BIRDS.robin, BIRDS.jay, BIRDS.crow, BIRDS.cardinal, BIRDS.hawk, BIRDS.goldfinch, BIRDS.dove, BIRDS.goose], ground: [GROUND.squirrel, GROUND.rabbit, GROUND.deer] },
@@ -118,7 +121,7 @@ export function faunaFor(holeId: string, place: Place | null) {
   return {
     region: pool.region,
     birds: shuffled(pool.birds, holeId),
-    ground: shuffled(pool.ground, `${holeId}-ground`).slice(0, Math.min(3, pool.ground.length)),
+    ground: shuffled(pool.ground, `${holeId}-ground`),
   };
 }
 

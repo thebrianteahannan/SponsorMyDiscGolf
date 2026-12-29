@@ -69,6 +69,7 @@ const MARKS: Record<string, Marks> = {
   heron: { head: "#f1f2f0", cap: "#1f2430", bill: 0.12 },
   ibis: { mask: "#e07a5a", tip: "#1a1a1a", bill: 0.12 },
   anhinga: { bill: 0.12 },
+  duck: { head: "#1f6b3a", cheek: "#f4f1ea", wing: "#2a4f7a", tip: "#1c3a28", bill: 0.05 },
   goose: { head: "#17181a", cheek: "#f4f1ea", tail: "#17181a" },
   gull: { wing: "#b9c3cc", tip: "#1c1f24" },
   laughinggull: { head: "#23262b", wing: "#6d757d", tip: "#1c1f24" },
@@ -147,7 +148,78 @@ export function makeBird(species: BirdSpecies, mat: Mat, shadows: boolean, ball:
   return { body, wings, extras };
 }
 
+function addBall(body: THREE.Group, mat: Mat, shadows: boolean, ball: THREE.BufferGeometry, color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, parent: THREE.Object3D = body) {
+  const mesh = new THREE.Mesh(ball, mat(color));
+  mesh.position.set(x, y, z);
+  mesh.scale.set(sx, sy, sz);
+  mesh.castShadow = shadows;
+  parent.add(mesh);
+  return mesh;
+}
+
+function makeSnake(species: GroundSpecies, mat: Mat, shadows: boolean, ball: THREE.BufferGeometry) {
+  const body = new THREE.Group();
+  const add = (color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, parent?: THREE.Object3D) => addBall(body, mat, shadows, ball, color, x, y, z, sx, sy, sz, parent);
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    const seg = add(i % 2 ? species.belly : species.fur, 0, 0.04, -0.28 + i * 0.08, 0.04 - t * 0.016, 0.03, 0.05);
+    seg.userData.seg = i;
+  }
+  add(species.fur, 0, 0.05, -0.34, 0.042, 0.032, 0.05);
+  add("#f4f1ea", -0.02, 0.068, -0.37, 0.01, 0.01, 0.01);
+  add("#f4f1ea", 0.02, 0.068, -0.37, 0.01, 0.01, 0.01);
+  add("#111111", -0.022, 0.068, -0.378, 0.005, 0.005, 0.005);
+  add("#111111", 0.022, 0.068, -0.378, 0.005, 0.005, 0.005);
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.03, 0.38);
+  body.add(tail);
+  body.scale.setScalar(1.85 * species.size);
+  return { body, tail, legs: [] as THREE.Object3D[], extras: [] as THREE.BufferGeometry[] };
+}
+
+function makeGator(species: GroundSpecies, mat: Mat, shadows: boolean, ball: THREE.BufferGeometry) {
+  const body = new THREE.Group();
+  const extras: THREE.BufferGeometry[] = [];
+  const add = (color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, parent?: THREE.Object3D) => addBall(body, mat, shadows, ball, color, x, y, z, sx, sy, sz, parent);
+  const torso = new THREE.CapsuleGeometry(0.07, 0.28, 4, 10);
+  torso.rotateX(Math.PI / 2);
+  extras.push(torso);
+  const trunk = new THREE.Mesh(torso, mat(species.fur));
+  trunk.position.set(0, 0.08, 0.02);
+  trunk.castShadow = shadows;
+  body.add(trunk);
+  add(species.belly, 0, 0.045, 0.01, 0.05, 0.03, 0.16);
+  add(species.fur, 0, 0.07, -0.24, 0.045, 0.035, 0.1);
+  add(species.fur, 0, 0.055, -0.36, 0.032, 0.022, 0.07);
+  add(species.belly, 0, 0.042, -0.36, 0.024, 0.012, 0.06);
+  for (const side of [-1, 1]) {
+    add("#d9d2a8", side * 0.028, 0.1, -0.22, 0.012, 0.012, 0.012);
+    add("#111111", side * 0.03, 0.104, -0.228, 0.006, 0.006, 0.006);
+  }
+  for (let i = 0; i < 5; i++) add("#2c3424", 0, 0.12, -0.08 + i * 0.06, 0.018, 0.016, 0.02);
+  const legs: THREE.Object3D[] = [];
+  for (const [x, z] of [[-0.07, -0.08], [0.07, -0.08], [-0.07, 0.12], [0.07, 0.12]] as const) {
+    const leg = new THREE.Group();
+    leg.position.set(x, 0.05, z);
+    add(species.fur, 0, -0.02, 0, 0.02, 0.025, 0.03, leg);
+    add(species.belly, sideFoot(x), -0.04, -0.02, 0.022, 0.01, 0.03, leg);
+    body.add(leg);
+    legs.push(leg);
+  }
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.06, 0.22);
+  add(species.fur, 0, 0, 0.1, 0.04, 0.03, 0.12, tail);
+  add(species.fur, 0, 0.005, 0.24, 0.025, 0.02, 0.1, tail);
+  body.add(tail);
+  body.scale.setScalar(1.85 * species.size);
+  return { body, tail, legs, extras };
+}
+
+const sideFoot = (x: number) => x < 0 ? -0.01 : 0.01;
+
 export function makeGround(species: GroundSpecies, mat: Mat, shadows: boolean, ball: THREE.BufferGeometry) {
+  if (species.gait === "slither") return makeSnake(species, mat, shadows, ball);
+  if (species.id === "gator") return makeGator(species, mat, shadows, ball);
   const body = new THREE.Group();
   const extras: THREE.BufferGeometry[] = [];
   const add = (color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, parent: THREE.Object3D = body) => {

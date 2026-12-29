@@ -28,5 +28,13 @@ export function playGroundCall(tone: Tone, id: string, pan: number, now: number)
     tone(at, 900, 700, 0.08, 0.012, "triangle", pan);
     return;
   }
+  if (id === "snake") {
+    tone(at, 2800, 1600, 0.28, 0.01, "sawtooth", pan);
+    return;
+  }
+  if (id === "gator") {
+    tone(at, 80, 55, 0.55, 0.03, "sawtooth", pan);
+    return;
+  }
   for (let i = 0; i < 4; i++) tone(at + i * 0.09, 1700, 1100, 0.05, 0.016, "square", pan);
 }

@@ -7,11 +7,13 @@ import { createGameAudio } from "./gameAudio";
 import { createWildlife } from "./wildlife";
 import type { MarshalHud } from "@/lib/game/marshal";
 import { glowMode } from "@/lib/game/glow";
+import { createCompanions } from "./companions";
 
 /** Wildlife, sound effects, and the marshal scene for a mounted hole. */
-export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTMLCanvasElement, shadows: boolean, avatar: ReturnType<typeof createGameAvatar>) {
+export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTMLCanvasElement, shadows: boolean, avatar: ReturnType<typeof createGameAvatar>, camera: THREE.PerspectiveCamera) {
   const wildlife = createWildlife(scene, hole, shadows);
   const audio = createGameAudio(canvas, hole);
+  const companions = createCompanions(scene, hole, canvas, camera, shadows, () => avatar.position(), () => avatar.marshal.active() || avatar.sandbag.active());
   const parent = canvas.parentElement;
   let flight: Simulation | null = null;
   let seen = -1;
@@ -38,11 +40,13 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
   return {
     wildlife,
     audio,
+    companions,
     update(delta: number, time: number, wind: Wind, animation: { sim: Simulation; elapsed: number } | null) {
       const kind = weatherFor(hole.id)?.kind;
       const stormy = kind === "rain" || kind === "storm" || kind === "snow";
       const night = !animalReplay && ((canvas.getAttribute("data-lightning-replay") ?? glowMode()) !== "off" || canvas.hasAttribute("data-night"));
       wildlife.update(delta, time, !animalReplay && (kind === "storm" || night));
+      companions.update(delta, time);
       audio.update(delta, Math.hypot(wind.x, wind.z), stormy, night);
 
       if (animation?.sim.animal) {
@@ -89,6 +93,7 @@ export function createSceneAmbience(scene: THREE.Scene, hole: Hole, canvas: HTML
       parent?.removeEventListener("smdg:lightning", zap);
       parent?.removeEventListener("smdg:animal", bonk);
       wildlife.dispose();
+      companions.dispose();
       audio.dispose();
     },
   };

@@ -35,6 +35,7 @@ export const BIRD_GUIDE: Record<string, NatureEntry> = {
   goose: bird("Canada goose", "Branta canadensis", "Brown body with a black head and neck and a white chin strap.", "Deep, loud honks.", "Flying in a V saves energy, because each bird gets lift from the wing ahead of it."),
   ibis: bird("White ibis", "Eudocimus albus", "White with black wingtips, pink-red legs and face, and a long bill that curves down.", "Short, nasal honks.", "It finds food by touch, probing mud and lawns. Chicks hatch with straight bills."),
   anhinga: bird("Anhinga", "Anhinga anhinga", "A long, snake-like neck, a sharp bill, silver marks on the wings, and a fan-shaped tail.", "Harsh, dry clicks and rattles.", "It swims with only its neck showing, which earned it the name “snakebird.”"),
+  duck: bird("Mallard", "Anas platyrhynchos", "Males have a glossy green head, a white neck ring, a yellow bill, and a brown chest. Females are mottled brown with an orange-brown bill.", "The female’s loud quack. Males make a quieter rasping call.", "A mallard can take off almost straight up from the water."),
 };
 
 export type TreeKind = NonNullable<Tree["kind"]>;

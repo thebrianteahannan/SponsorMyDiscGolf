@@ -3,6 +3,7 @@ import { basketFootprint } from "./raisedBasket";
 import { hitSponsorSign, signHitId } from "./sponsorSigns";
 import { hasTerrain, terrainHeight } from "./terrain";
 import { treeShape, type Flight, type ThrowSettings } from "./physics";
+import { groundDrag, inBush } from "./courseDressing";
 
 const RAD = Math.PI / 180;
 
@@ -55,7 +56,8 @@ export function stepRoller(
   r.time += dt;
   const fairway = pathDistance(r, hole.path) <= hole.fairwayWidth / 2;
   const spin = clamp(settings.spin / 100, 0.1, 1);
-  const friction = (fairway ? 4.5 : 6.2) * (1.15 - 0.3 * spin) * (flight.speed <= 3 ? 1.2 : 1);
+  const surface = groundDrag(hole, r);
+  const friction = (fairway && surface === 4.5 ? 4.5 : Math.max(fairway ? 4.5 : 6.2, surface)) * (1.15 - 0.3 * spin) * (flight.speed <= 3 ? 1.2 : 1);
   let slope = 0;
   if (hasTerrain(hole)) {
     const ahead = { x: r.x + Math.sin(r.heading) * 0.5, z: r.z + Math.cos(r.heading) * 0.5 };
@@ -81,6 +83,7 @@ export function stepRoller(
       break;
     }
   }
+  if (treeHit === null && inBush(hole, { x: nx, z: nz })) treeHit = -2;
   if (treeHit === null) {
     const sign = hitSponsorSign(hole, r, { x: nx, y: r.y + terrainHeight(hole, { x: nx, z: nz }), z: nz });
     if (sign) treeHit = signHitId(sign.index);

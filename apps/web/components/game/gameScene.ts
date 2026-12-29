@@ -239,7 +239,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
   const desiredLook = new THREE.Vector3();
 
   const weather = createSceneWeather({ scene, hole, sky: sky.mesh, sun, ground: [ground.material, fairwayMaterial], canvas, low: !shadows });
-  const ambience = createSceneAmbience(scene, hole, canvas, shadows, avatar);
+  const ambience = createSceneAmbience(scene, hole, canvas, shadows, avatar, camera);
   const celebration = createTombstoneCelebration(scene, canvas, disc, hole);
   const lightning = withAnimalHit(createLightningStrike(scene, canvas, hole, disc, avatar), createAnimalHit(scene, canvas, hole, disc, ambience.wildlife));
   const remotes = createRemotePlayers(scene, canvas, hole, shadows);
@@ -286,8 +286,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     getState: () => state,
     disabled: () => !aimHandler || Boolean(animation) || disposed || avatar.marshal.active(),
     onAim: (aim, launch) => aimHandler?.(aim, launch),
-    onTilt: (deltaY, deltaX) => { if (!nature.drag(deltaX ?? 0, deltaY)) cameraTilt.drag(deltaY, state.camera === "overview", deltaX); },
-    exploring: () => cameraTilt.exploring() || nature.active(),
+    onTilt: (deltaY, deltaX) => { if (!nature.drag(deltaX ?? 0, deltaY) && !ambience.companions.drag(deltaX ?? 0, deltaY)) cameraTilt.drag(deltaY, state.camera === "overview", deltaX); },
+    exploring: () => cameraTilt.exploring() || nature.active() || ambience.companions.focused(),
   });
 
   const angleHover = attachAngleHover({
@@ -382,8 +382,8 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     cameraTilt.apply(desired, desiredLook, state, focus, celebration.active() || struck, delta, Boolean(animation));
     if (!animation && state.camera !== "overview") avatar.sandbag.camera(desired, desiredLook, camera.aspect, state);
     if (!animation) avatar.marshal.camera(desired, desiredLook, camera.aspect, state);
-    if (!animation && state.camera !== "overview" && !cameraTilt.exploring()) remotes.camera(desired, desiredLook); nature.camera(desired, desiredLook);
-    const blend = (cameraTilt.exploring() && !nature.active()) || snap || lightning.cut() ? 1 : aimDrag.aiming() && !animation ? 0 : 1 - Math.exp(-delta * (animation ? 5 : 7));
+    if (!animation && state.camera !== "overview" && !cameraTilt.exploring()) remotes.camera(desired, desiredLook); nature.camera(desired, desiredLook); ambience.companions.frame(desired, desiredLook);
+    const blend = (cameraTilt.exploring() && !nature.active() && !ambience.companions.focused()) || snap || lightning.cut() ? 1 : aimDrag.aiming() && !animation ? 0 : 1 - Math.exp(-delta * (animation ? 5 : 7));
     camera.position.lerp(desired, blend);
     look.lerp(desiredLook, blend);
     camera.lookAt(look);
@@ -391,13 +391,13 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     sky.mesh.position.copy(camera.position);
     diamond.rotation.y += delta * 1.5;
 
-    puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie, avatar.retrieve.cheering() || avatar.sandbag.active() || avatar.marshal.active() || nature.active());
+    puttingCircles.render(focus ?? state.lie, state.aim, camera, state.lie, avatar.retrieve.cheering() || avatar.sandbag.active() || avatar.marshal.active() || nature.active() || ambience.companions.focused());
     angleHover.render();
     if (!updatedAvatar) avatar.update(state, Boolean(animation), delta, time);
     if (!animation) anchorPreview(state.aim);
     remotes.update(delta, time, camera);
     sceneTrees.update(delta, state.wind, camera, terrainHeight(hole, focus ?? state.lie));
-    canopyVisibility.update(camera, nature.active() ? { ...state, camera: "player" } : state, nature.clear() ?? focus, nature.active() ? !nature.clear() : cameraTilt.exploring());
+    canopyVisibility.update(camera, nature.active() || ambience.companions.focused() ? { ...state, camera: "player" } : state, nature.clear() ?? ambience.companions.clear() ?? focus, nature.active() || ambience.companions.focused() ? !(nature.clear() ?? ambience.companions.clear()) : cameraTilt.exploring());
     basketHitEffect.update(delta, camera, animation);
     basketModel.update(delta);
     weather.update(delta, time, camera, state.wind);
@@ -406,7 +406,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     lightning.tint();
     misfireEffect.update(delta, animation, celebration.active());
     const previewShown = previewLine.visible;
-    if (avatar.sandbag.active() || avatar.marshal.active() || nature.active() || scene.userData.bagPicking) previewLine.visible = false;
+    if (avatar.sandbag.active() || avatar.marshal.active() || nature.active() || ambience.companions.focused() || scene.userData.bagPicking) previewLine.visible = false;
     renderer.render(scene, camera);
     previewLine.visible = previewShown;
     frameId = requestAnimationFrame(tick);
@@ -441,7 +441,7 @@ export function mountGameScene(canvas: HTMLCanvasElement, hole: Hole): GameScene
     },
     play(sim, _color, done) {
       misfireEffect.reset();
-      cameraTilt.exitExplore(); nature.close();
+      cameraTilt.exitExplore(); nature.close(); ambience.companions.close();
       if (state.settings) discModel.setDisc(state.settings);
       previewLine.visible = false;
       landing.visible = false;

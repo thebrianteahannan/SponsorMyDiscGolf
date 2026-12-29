@@ -2,6 +2,7 @@ import { FT, basketOf, segmentDistance, type Hole, type Point } from "./holes";
 import { treeShape, type ThrowSettings } from "./physics";
 import { getStraddle, type Straddle } from "./straddle";
 import { canopyAt } from "./terrain";
+import { limbBottom } from "./courseDressing";
 
 export function getLowBranches(hole: Hole, lie: Point, settings?: Pick<ThrowSettings, "aim" | "straddle">) {
   if (!settings || hole.trees.length === 0) return null;
@@ -35,6 +36,11 @@ export function getLowBranches(hole: Hole, lie: Point, settings?: Pick<ThrowSett
   if (hole.canopy && hole.canopy.height < 1.9 && canopyAt(hole, lie)) {
     bottom = Math.min(bottom, hole.canopy.height);
     clear = Math.max(clear, 4);
+  }
+  const limb = limbBottom(hole, lie);
+  if (limb < 1.9) {
+    bottom = Math.min(bottom, limb);
+    clear = Math.max(clear, 3);
   }
   if (!Number.isFinite(bottom)) return null;
   return { bottom, clear, height: Math.max(0.3, Math.min(0.7, bottom - 0.4)) };

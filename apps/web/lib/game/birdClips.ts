@@ -9,6 +9,7 @@ export const BIRD_CLIPS: Record<string, BirdClip> = {
   chickadee: { seconds: 2.8, by: "Jonathon Jongsma", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/", source: "https://commons.wikimedia.org/wiki/File:Poecile_atricapillus_-_Black-capped_Chickadee_XC77884.mp3" },
   crow: { seconds: 3.2, by: "G McGrane", license: "Public domain", source: "https://commons.wikimedia.org/wiki/File:American_Crow.ogg" },
   dove: { seconds: 4.5, by: "Jonathon Jongsma", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/", source: "https://commons.wikimedia.org/wiki/File:Zenaida_macroura_-_Mourning_Dove_XC128006.ogg" },
+  duck: { seconds: 3.5, by: "Jonathon Jongsma", license: "CC BY-SA 3.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/", source: "https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_-_Mallard_-_XC62258.ogg" },
   eumagpie: { seconds: 3.6, by: "Spyros Papanastasiou", license: "CC0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/", source: "https://commons.wikimedia.org/wiki/File:Pica_pica-2015-6-12-part14.flac" },
   eurobin: { seconds: 4.3, by: "Alejandro G.", license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/", source: "https://commons.wikimedia.org/wiki/File:Erithacus_rubecula_-_European_Robin_XC500055.mp3" },
   goldfinch: { seconds: 5.5, by: "G McGrane", license: "Public domain", source: "https://commons.wikimedia.org/wiki/File:American_Goldfinch.ogg" },

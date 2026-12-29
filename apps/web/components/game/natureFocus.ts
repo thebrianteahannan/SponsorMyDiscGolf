@@ -191,6 +191,7 @@ export function createNatureFocus({ canvas, camera, hole, wildlife, audio, getSt
     const start = pressed;
     pressed = null;
     if (!start || e.pointerId !== start.id || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
+    if (canvas.hasAttribute("data-dog-hit")) { canvas.removeAttribute("data-dog-hit"); return; }
     const animal = birdAt(e.clientX, e.clientY, e.pointerType === "touch" ? 34 : 22);
     // A tap that dismisses an open menu shouldn't also open the tree behind it.
     const tree = animal || start.menu ? null : treeAt(e.clientX, e.clientY)?.tree;

@@ -81,7 +81,7 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim, onTil
   }
 
   function down(e: PointerEvent) {
-    if (disabled() || dragging || discAngleEvents.has(e) || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (disabled() || dragging || canvas.hasAttribute("data-sky-drag") || discAngleEvents.has(e) || (e.pointerType === "mouse" && e.button !== 0)) return;
     const state = getState();
     const line = exploring?.() ? { near: false, height: 0 } : nearestLinePoint(e.clientX, e.clientY);
     // Dragging the trajectory keeps the grabbed point under the pointer.
@@ -108,6 +108,7 @@ export function attachAimDrag({ canvas, camera, getState, disabled, onAim, onTil
   }
 
   function move(e: PointerEvent) {
+    if (canvas.hasAttribute("data-sky-drag")) return;
     if (!dragging) {
       if (e.pointerType === "mouse") {
         canvas.style.cursor = disabled()

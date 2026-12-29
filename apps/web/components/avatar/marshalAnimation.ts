@@ -170,8 +170,8 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
       const squared = phase === "fight" || phase === "finishPick" || phase === "finish" || phase === "lose" ? 1 : 0;
       const stepIn = Math.max(stare, kiss, squared);
 
-      let marshalDist = 7 - 3.55 * arrive - 0.32 * stare - 0.5 * kiss - 0.18 * squared + 4.2 * leave;
-      let playerDist = (1.35 * approach + 0.38 * stare + 0.52 * kiss + 0.22 * squared) * (1 - leave);
+      let marshalDist = 7 - 3.55 * arrive - 0.72 * stare - 0.80 * kiss - 0.18 * squared + 4.2 * leave;
+      let playerDist = (1.35 * approach + 0.78 * stare + 0.82 * kiss + 0.22 * squared) * (1 - leave);
       if (phase === "fight" || phase === "lose") {
         marshalDist += fight.foe.x - START / 2;
         playerDist += fight.you.x + START / 2;
@@ -193,8 +193,8 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
         phase: t * 9, ...foePose,
       } : {
         walk: marshalWalk, phase: t * 8,
-        lean: 0.04 * stare + 0.18 * kiss - 0.8 * slam,
-        head: 0.02 * stare + 0.12 * kiss + 0.4 * slam,
+        lean: 0.02 * stare + 0.24 * kiss - 0.8 * slam,
+        head: 0.04 * stare + 0.16 * kiss + 0.4 * slam,
         drop: 0.7 * slam,
         right: stare > 0.01 ? [-0.12, -0.2, 1.1] : kiss > 0.2 ? [0.22, 0.18, 1.15] : showCard ? [0.3, 0.3, 1.75] : tiny ? [0.2, 0.15, 0.7] : undefined,
         left: stare > 0.01 ? [0.12, -0.2, 1.06] : kiss > 0.2 ? [-0.18, 0.12, 1.05] : undefined,
@@ -216,8 +216,8 @@ export function createMarshalAnimation(scene: THREE.Scene, shadows: boolean, hol
         phase: t * 11, ...youPose,
       } : {
         walk: playerWalk, phase: t * 10,
-        lean: 0.05 * stare + 0.22 * kiss + 0.2 * swingSlam,
-        head: 0.02 * stare + 0.16 * kiss,
+        lean: 0.03 * stare + 0.28 * kiss + 0.2 * swingSlam,
+        head: 0.04 * stare + 0.18 * kiss,
         twist: 0.5 * swingSlam,
         right: stare > 0.01 ? [-0.12, -0.2, 1.1] : kiss > 0.2 ? [0.16, 0.22, 1.2] : poseWin ? [0.28, 0.05, 1.7] : swingSlam ? [0.1, 0.2 + 0.5 * swingSlam, 1.35] : undefined,
         left: stare > 0.01 ? [0.12, -0.2, 1.06] : kiss > 0.2 ? [-0.2, 0.1, 1.05] : poseWin ? [-0.28, 0.05, 1.7] : undefined,

@@ -89,10 +89,9 @@ export function createDaylightScene({ scene, hole, sky, sun, canvas, flash }: {
   const dawn = raw(0xff8aa0);
 
   const place = localPlace();
-  const fixed = Number(canvas.getAttribute("data-sky-time")) || 0;
   const animalReplay = canvas.hasAttribute("data-animal-replay");
   const forward = headingTo(teeOf(hole), basketOf(hole));
-  const clock = () => fixed || Date.now();
+  const clock = () => Number(canvas.getAttribute("data-sky-time")) || Date.now();
 
   const now = { zenith: new THREE.Color(), horizon: new THREE.Color(), glow: new THREE.Color(), cloud: new THREE.Color(), light: new THREE.Color(), sky: new THREE.Color(), bounce: new THREE.Color(), glowAmt: 0, sun: 0, hemi: 0, shade: 1 };
   const sunDir = u.sunDir.value as THREE.Vector3, moonDir = u.moonDir.value as THREE.Vector3;
@@ -193,7 +192,7 @@ export function createDaylightScene({ scene, hole, sky, sun, canvas, flash }: {
   return {
     update(delta: number, high: boolean) {
       const time = clock();
-      if (Math.abs(time - sampled) > 2000) sample(time);
+      if (canvas.hasAttribute("data-sky-time") ? time !== sampled : Math.abs(time - sampled) > 2000) sample(time);
       const kind = weatherFor(hole.id)?.kind ?? "clear";
       const w = kind === "clear" ? null : WEATHER_LOOKS[kind];
       const f = flash();
@@ -236,6 +235,22 @@ export function createDaylightScene({ scene, hole, sky, sun, canvas, flash }: {
         if ((scan -= delta) <= 0) { scan = 2; dim(true); }
         applyShade();
       } else if (dimmed.size) dim(false);
+    },
+    bodies() {
+      return { sun: sunDir, moon: moonDir, sunOn: Number(u.sunOn.value) > 0.15, moonOn: Number(u.moonOn.value) > 0.15 };
+    },
+    timeAt(dir: THREE.Vector3, moon: boolean) {
+      const start = clock();
+      const probe = new THREE.Vector3();
+      let best = start, score = -2;
+      for (let t = start - 43200000; t <= start + 43200000; t += 300000) {
+        const s = sunPosition(t, place.lat, place.lon);
+        if (moon) toWorld(s.azimuth + Math.PI, THREE.MathUtils.clamp(-s.elevation, 10 * RAD, 62 * RAD), probe);
+        else toWorld(s.azimuth, s.elevation, probe);
+        const d = probe.dot(dir);
+        if (d > score) { score = d; best = t; }
+      }
+      return best;
     },
     release() {
       dim(false);

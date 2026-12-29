@@ -31,12 +31,13 @@ type ClockRound = { wind: object; strokes: number; penalties: number; finished: 
 
 const introHud = (): MarshalHud => ({ phase: "intro", line: marshalLine("intro"), you: 100, foe: 100, cleared: false });
 
-export default function ShotClock<R extends ClockRound>({ round, setRound, setMessage, paused, noScene }: {
+export default function ShotClock<R extends ClockRound>({ round, setRound, setMessage, paused, noScene, putt }: {
   round: R;
   setRound: Dispatch<SetStateAction<R>>;
   setMessage: (text: string) => void;
   paused: boolean;
   noScene: boolean;
+  putt?: boolean;
 }) {
   const on = useGameSetting(clockOn, EVENT);
   const anchor = useRef<HTMLDivElement>(null);
@@ -49,8 +50,13 @@ export default function ShotClock<R extends ClockRound>({ round, setRound, setMe
   const settled = useRef(false);
   const cleared = useRef(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [scene, setScene] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    void Promise.resolve().then(() => setSlot(anchor.current?.parentElement?.querySelector<HTMLElement>('[data-game="camera"]') ?? null));
+    void Promise.resolve().then(() => {
+      const parent = anchor.current?.parentElement ?? null;
+      setScene(parent);
+      setSlot(parent?.querySelector<HTMLElement>('[data-game="camera"]') ?? null);
+    });
   }, []);
   const idle = paused || round.finished || Boolean(round.water || round.stuck);
   const running = on && !idle && !round.marshal && !penalized;
@@ -135,6 +141,16 @@ export default function ShotClock<R extends ClockRound>({ round, setRound, setMe
         >
           ⏱ {left}s
         </div>, slot) : null}
+      {running && left <= SHOT_SECONDS / 2 && scene ? createPortal(
+        <button
+          type="button"
+          data-quick-throw=""
+          title="Use the recommended disc and line, then throw"
+          onClick={() => scene.querySelector("[data-disc-choices]")?.dispatchEvent(new Event("smdg:quick-throw"))}
+          className="absolute bottom-40 left-1/2 z-30 -translate-x-1/2 cursor-pointer rounded-full bg-neon px-5 py-2 text-sm font-bold uppercase tracking-wider text-desk shadow-lg hover:brightness-110 sm:bottom-16"
+        >
+          {putt ? "Quick putt" : "Quick throw"}
+        </button>, scene) : null}
       {active && !noScene ? <MarshalEncounter hud={hud} onSkip={() => settle(cleared.current)} /> : null}
       {active && noScene ? (
         <div data-game="result" data-marshal="" role="dialog" aria-label="Slow play penalty" className="absolute inset-x-3 bottom-3 z-40 rounded-xl border border-red-400/70 bg-desk/95 p-3 text-center text-ink sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:w-96 sm:-translate-x-1/2">

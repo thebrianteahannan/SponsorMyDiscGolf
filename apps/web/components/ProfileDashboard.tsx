@@ -86,19 +86,22 @@ export default function ProfileDashboard() {
       {verification === "approved" ? <ProfileSectionNav /> : null}
       <MessageInbox inquiries={inquiries} userId={user.id} />
       {verification && verification !== "frozen" && verification !== "removed" && verification !== "error" ? (
-        <ProfileForm key={user.id} existing={user.profile} />
+        <ProfileForm
+          key={user.id}
+          existing={user.profile}
+          afterRegistered={verification === "approved" ? (
+            <div className="mt-6">
+              <p className="mb-4 text-sm text-muted">Changes to your tournament plan save automatically.</p>
+              <ProfileTournamentPlan key={user.id} player={user.profile} isOwner showScheduled={false} />
+            </div>
+          ) : null}
+        />
       ) : null}
       <ProfileAvatar key={`avatar-${user.id}`} />
       <ProfileAces key={`aces-${user.id}`} userId={user.id} />
       <ProfileLightning key={`lightning-${user.id}`} userId={user.id} />
       <ProfileLightning key={`animal-${user.id}`} kind="animal" userId={user.id} />
       <AccountSecurity key={`security-${user.id}`} />
-      {verification === "approved" ? (
-        <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
-          <p className="mb-4 text-sm text-muted">Changes to your tournament plan save automatically.</p>
-          <ProfileTournamentPlan key={user.id} player={user.profile} isOwner showScheduled={false} />
-        </div>
-      ) : null}
       <div className="pb-10">
         <SpinDyeCollection key={`spin-dyes-${user.id}`} />
       </div>

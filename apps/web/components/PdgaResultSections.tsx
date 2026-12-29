@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import CareerStats from "@/components/CareerStats";
 import LocationPicker from "@/components/LocationPicker";
 import LocationRegion from "@/components/LocationRegion";
@@ -18,12 +19,14 @@ export default function PdgaResultSections({
   onAddEvent,
   onTournamentChange,
   onWorldsInterestChange,
+  afterUpcoming,
 }: {
   profile: PlayerProfile;
   existing: boolean;
   onAddEvent: () => void;
   onTournamentChange: (index: number, key: keyof Tournament, value: string) => void;
   onWorldsInterestChange: (checked: boolean) => void;
+  afterUpcoming?: ReactNode;
 }) {
   return (
     <>
@@ -43,7 +46,7 @@ export default function PdgaResultSections({
 
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl text-forest-dark">Upcoming tournaments</h2>
+          <h2 className="font-display text-2xl text-forest-dark">Upcoming registered tournaments</h2>
           {existing ? (
             <button type="button" className="text-sm font-semibold text-forest" onClick={onAddEvent}>
               Add event
@@ -88,6 +91,8 @@ export default function PdgaResultSections({
           <p className="mt-3 text-sm text-muted">No upcoming tournaments.</p>
         )}
       </section>
+
+      {afterUpcoming}
 
       <section className="mt-6 rounded-2xl border border-line bg-card p-5">
         <h2 className="font-display text-2xl text-forest-dark">Tournaments played this year</h2>

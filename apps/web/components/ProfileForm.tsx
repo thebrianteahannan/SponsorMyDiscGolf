@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import DiscLoader from "@/components/DiscLoader";
 import { RETURN_GAME, returnsToGame } from "@/components/game/gameReturn";
@@ -36,7 +36,7 @@ import {
   normalizeSponsorshipInterests,
   sponsorshipInterestsFor,
 } from "@/lib/blankProfile";
-export default function ProfileForm({ existing }: { existing?: PlayerProfile }) {
+export default function ProfileForm({ existing, afterRegistered }: { existing?: PlayerProfile; afterRegistered?: ReactNode }) {
   useBrowserStorage();
   const router = useRouter();
   const [profile, setProfile] = useState<PlayerProfile>(() => {
@@ -352,6 +352,7 @@ export default function ProfileForm({ existing }: { existing?: PlayerProfile }) 
           onAddEvent={() => update("upcomingTournaments", addEmptyTournament(profile))}
           onTournamentChange={updateTournament}
           onWorldsInterestChange={(checked) => update("interestedInWorlds", checked)}
+          afterUpcoming={afterRegistered}
         />
       ) : null}
 

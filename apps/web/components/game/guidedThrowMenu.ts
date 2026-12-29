@@ -61,7 +61,7 @@ export function createGuidedThrowMenu({
     render();
   }
 
-  const quick = createQuickThrow(close, throwDisc);
+  const quick = createQuickThrow(close, throwDisc, menu, unavailable);
   menu.addEventListener("smdg:guided-action", (e) => { render(); [...root.querySelectorAll("button")].find((b) => b.firstChild?.textContent === (e as CustomEvent<string>).detail)?.click(); });
   function sync(next: ThrowHandler | null) {
     handler = next;

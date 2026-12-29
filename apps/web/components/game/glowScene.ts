@@ -6,6 +6,7 @@ import { terrainHeight } from "@/lib/game/terrain";
 import { weatherFor } from "@/lib/game/weather";
 import type { SceneState } from "./gameScene";
 import { createDaylightScene } from "./daylightScene";
+import { createSkyDrag } from "./skyDrag";
 
 const skyFog = (c: THREE.Color) => new THREE.Color().setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
 const NIGHT_ZENITH = new THREE.Color(0x0b1430);
@@ -40,6 +41,7 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
   const hemi = scene.children.find((c): c is THREE.HemisphereLight => c instanceof THREE.HemisphereLight);
   const day = { sun: sun.color.clone(), hemi: hemi?.color.clone(), ground: hemi?.groundColor.clone(), trail: (trail.material as THREE.LineBasicMaterial).color.clone() };
   const daylight = createDaylightScene({ scene, hole, sky, sun, canvas, flash });
+  let skyDrag: ReturnType<typeof createSkyDrag> | null = null;
   const halo = haloTexture();
   const root = new THREE.Group();
   root.name = "glow-golf";
@@ -72,6 +74,7 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
   heavens.add(starField, moon, moonHalo);
   for (const o of heavens.children) o.renderOrder = 1;
   root.add(heavens);
+  skyDrag = createSkyDrag({ canvas, moon, daylight });
 
   // Glow sticks along both edges of the fairway.
   const length = holeLength(hole);
@@ -244,7 +247,12 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
       const on = mode !== "off";
       const ready = on && !flying && Boolean(state.settings && !state.settings.needsDisc) && disc.visible && state.camera !== "overview" && !parent?.hasAttribute("data-exploring") && !parent?.querySelector("[data-game=result]");
       button.hidden = !ready;
-      if (!on) { daylight.update(delta, state.camera === "overview"); return; }
+      skyDrag?.frame(camera);
+      if (!on) {
+        daylight.update(delta, state.camera === "overview");
+        skyDrag?.holdMoon(skyDrag.moonDir());
+        return;
+      }
       const kind = weatherFor(hole.id)?.kind ?? "clear";
       const flash = kind === "storm" && hemi && canvas.clientWidth > 0 ? Math.max(0, (hemi.intensity - 1.19) / 1.8) : 0;
       (uniforms.zenith.value as THREE.Color).copy(NIGHT_ZENITH).lerp(FLASH, flash * 0.5);
@@ -299,6 +307,7 @@ export function createGlowScene({ scene, hole, sky, sun, disc, basket, beacon, t
       if (button.textContent !== label) button.textContent = label;
     },
     dispose() {
+      skyDrag?.dispose();
       window.removeEventListener(GLOW_EVENT, apply);
       button.remove();
       scene.remove(root);

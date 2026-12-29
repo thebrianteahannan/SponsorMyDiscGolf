@@ -5,6 +5,7 @@ import type { ThrowHandler } from "@/lib/game/shortGame";
 import type { SandbagControl } from "@/components/avatar/sandbagAnimation";
 import { drawSandbag } from "@/components/avatar/sandbagModel";
 import type { SceneState } from "./gameScene";
+import { throwUiFloor } from "./throwUiFloor";
 
 const raycaster = new THREE.Raycaster();
 const box = new THREE.Box3();
@@ -237,7 +238,7 @@ export function attachSandbag({ scene, hole, canvas, camera, getState, disabled 
         card.style.left = `${canvas.offsetLeft + canvas.clientWidth / 2}px`;
         const narrow = canvas.clientWidth < 900;
         card.style.width = narrow ? `${Math.min(320, canvas.clientWidth - 16)}px` : "";
-        card.style.top = `${canvas.offsetTop + canvas.clientHeight - (narrow ? 100 : 12)}px`;
+        card.style.top = `${canvas.offsetTop + Math.min(throwUiFloor(canvas), canvas.clientHeight - (narrow ? 8 : 12))}px`;
       }
 
       dirt.hidden = !onTee();

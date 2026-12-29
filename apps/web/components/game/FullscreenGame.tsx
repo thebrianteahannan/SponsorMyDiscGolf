@@ -120,7 +120,7 @@ export default function FullscreenGame({
       </button>
 
       <div className={styles.bottom}>
-        {!finished ? <div className={styles.message} style={message === "Choose a disc before throwing." || message === "Choose your putting style." ? { visibility: "hidden" } : undefined}>{message}</div> : null}
+        {!finished ? <div className={styles.message} data-game-message="" style={message === "Choose a disc before throwing." || message === "Choose your putting style." ? { visibility: "hidden" } : undefined}>{message}</div> : null}
         <div className={styles.bar}>
         </div>
       </div>

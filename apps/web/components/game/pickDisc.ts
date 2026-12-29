@@ -5,6 +5,7 @@ import type { ThrowHandler } from "@/lib/game/shortGame";
 import type { SceneState } from "./gameScene";
 import { BAG } from "./discBagModel";
 import { hitsSandbag } from "./sandbagControl";
+import { throwUiFloor } from "./throwUiFloor";
 
 export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled }: {
   scene: THREE.Scene;
@@ -168,7 +169,7 @@ export function attachPickDisc({ scene, hole, canvas, camera, getState, disabled
         x = Math.max(half + 4, Math.min(canvas.clientWidth - half - 4, anchor.x));
         y = below.y + prompt.offsetHeight + 6;
       }
-      y = Math.max(prompt.offsetHeight + 4, Math.min(canvas.clientHeight - 4, y));
+      y = Math.max(prompt.offsetHeight + 4, Math.min(throwUiFloor(canvas), y));
       prompt.style.left = `${canvas.offsetLeft + x}px`;
       prompt.style.top = `${canvas.offsetTop + y}px`;
     },

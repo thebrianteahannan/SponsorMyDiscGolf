@@ -3,6 +3,7 @@ import { SHORT_GAME, THROW_TYPES, type ThrowHandler } from "@/lib/game/shortGame
 import { DISCS, flightFor, flightLabel } from "@/lib/game/physics";
 import { createGuidedThrowMenu } from "./guidedThrowMenu";
 import { FT } from "@/lib/game/holes";
+import { throwUiFloor } from "./throwUiFloor";
 type Options = {
   canvas: HTMLCanvasElement;
   camera: THREE.PerspectiveCamera;
@@ -237,7 +238,6 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       return;
     }
     const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
     if (!anchor) anchor = { x: b.x, y: b.top - 10 };
     const needsDisc = Boolean(handler?.discSettings?.needsDisc);
     const choosingLine = needsLineUp();
@@ -263,7 +263,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       const bh = button.offsetHeight;
       let x = Math.max(bw / 2 + 4, Math.min(width - bw / 2 - 4, b.x));
       let bottom = b.y + Math.max(22, b.rx * 0.55 + 14) + 18 + bh;
-      if (bottom > height - 4) bottom = b.top - 32;
+      if (bottom > throwUiFloor(canvas)) bottom = b.top - 32;
       const panel = parent.querySelector<HTMLElement>('[aria-label="Launch angle and power"]');
       if (panel) {
         const rect = canvas.getBoundingClientRect();
@@ -272,7 +272,7 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
           x = Math.min(width - bw / 2 - 4, pr.right - rect.left + bw / 2 + 6);
         }
       }
-      bottom = Math.max(bh + 4, Math.min(height - 4, bottom));
+      bottom = Math.max(bh + 4, Math.min(throwUiFloor(canvas), bottom));
       button.style.left = `${canvas.offsetLeft + x}px`;
       button.style.top = `${canvas.offsetTop + bottom}px`;
       return;
@@ -281,12 +281,12 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       button.hidden = true;
       menu.hidden = false;
       if (handler?.guide) {
-        menu.style.maxHeight = `${Math.max(100, height - 8)}px`;
+        menu.style.maxHeight = `${Math.max(100, throwUiFloor(canvas) - 8)}px`;
         menu.style.overflowY = "auto";
         guided.render();
         const half = menu.offsetWidth / 2;
         const x = Math.max(half + 4, Math.min(width - half - 4, anchor.x));
-        const y = Math.max(menu.offsetHeight + 4, Math.min(height - 4, anchor.y));
+        const y = Math.max(menu.offsetHeight + 4, Math.min(throwUiFloor(canvas), anchor.y));
         menu.style.left = `${canvas.offsetLeft + x}px`;
         menu.style.top = `${canvas.offsetTop + y}px`;
         menu.dispatchEvent(new Event("smdg:position-throw-menu", { bubbles: true }));
@@ -327,14 +327,14 @@ export function attachDiscHover({ canvas, camera, disc, disabled, dragging }: Op
       }
       const half = menu.offsetWidth / 2;
       const x = Math.max(half + 4, Math.min(width - half - 4, anchor.x));
-      const y = Math.max(menu.offsetHeight + 4, Math.min(height - 4, anchor.y));
+      const y = Math.max(menu.offsetHeight + 4, Math.min(throwUiFloor(canvas), anchor.y));
       menu.style.left = `${canvas.offsetLeft + x}px`;
       menu.style.top = `${canvas.offsetTop + y}px`;
       return;
     }
     menu.hidden = true;
     const x = Math.max(48, Math.min(width - 48, anchor.x));
-    const y = Math.max(42, Math.min(height - 8, anchor.y));
+    const y = Math.max(42, Math.min(throwUiFloor(canvas), anchor.y));
     button.hidden = false;
     button.style.left = `${canvas.offsetLeft + x}px`;
     button.style.top = `${canvas.offsetTop + y}px`;

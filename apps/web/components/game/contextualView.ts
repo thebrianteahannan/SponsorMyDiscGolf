@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { basketOf, distance, type Hole } from "@/lib/game/holes";
 import type { SceneState } from "./gameScene";
 import type { SignInfo } from "./signHover";
+import { throwUiFloor } from "./throwUiFloor";
 
 export function createContextualView({ scene, canvas, camera, disc, previewLine, hole, getState }: {
   scene: THREE.Scene;
@@ -87,11 +88,16 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
   function positionMenu() {
     const menu = parent.querySelector<HTMLElement>("[data-disc-choices]");
     if (!menu || menu.hidden) return;
-    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const width = canvas.clientWidth;
+    const floor = throwUiFloor(canvas);
+    const score = document.querySelector<HTMLElement>("[data-game=\"score\"]");
+    const topMin = score ? Math.max(8, score.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 6) : 8;
+    menu.style.maxHeight = `${Math.max(96, floor - topMin)}px`;
+    menu.style.overflowY = "auto";
     const w = menu.offsetWidth, h = menu.offsetHeight;
     const p = disc.getWorldPosition(new THREE.Vector3()).project(camera);
     const dx = (p.x + 1) / 2 * width;
-    const dy = (1 - p.y) / 2 * height;
+    const dy = (1 - p.y) / 2 * canvas.clientHeight;
     let x: number, bottom: number;
     if (width >= 700) {
       // Place the guided menu beside the player to keep the player and hole visible.
@@ -100,11 +106,11 @@ export function createContextualView({ scene, canvas, camera, disc, previewLine,
       if (right + w <= width - 12) x = right;
       else if (left >= 12) x = left;
       else x = Math.max(12, width - w - 12);
-      bottom = Math.min(height - 64, Math.max(h + 60, dy + 100));
+      bottom = Math.min(floor, Math.max(h + topMin, dy + 100));
     } else {
       x = Math.max(4, (width - w) / 2);
-      const top = Math.min(130, Math.max(4, height - h - 4));
-      bottom = Math.min(height - 4, top + h);
+      const top = Math.min(130, Math.max(topMin, floor - h));
+      bottom = Math.min(floor, top + h);
     }
     menu.style.left = `${canvas.offsetLeft + x + w / 2}px`;
     menu.style.top = `${canvas.offsetTop + bottom}px`;

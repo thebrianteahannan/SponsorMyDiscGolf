@@ -10,6 +10,7 @@ import { attachPickDisc } from "./pickDisc";
 import { attachSandbag } from "./sandbagControl";
 import { attachRetriever } from "./retriever";
 import type { Hole } from "@/lib/game/holes";
+import { throwUiFloor } from "./throwUiFloor";
 
 type Options = {
   scene: THREE.Scene;
@@ -151,9 +152,8 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     const forehand = state.settings?.style === "forehand";
     const hyzer = state.settings?.hyzer ?? 0;
     const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
     const x = Math.max(112, Math.min(width - 112, anchor.x));
-    const y = Math.max(28, Math.min(height - 28, anchor.y));
+    const y = Math.max(28, Math.min(throwUiFloor(canvas) - 28, anchor.y));
     overlay.hidden = false;
     overlay.style.left = `${canvas.offsetLeft + x}px`;
     overlay.style.top = `${canvas.offsetTop + y}px`;
@@ -209,7 +209,7 @@ export function attachAngleHover({ canvas, camera, disc, previewLine, scene, hol
     const y = e.clientY - rect.top;
     if (anchor) {
       const cx = Math.max(112, Math.min(rect.width - 112, anchor.x));
-      const cy = Math.max(28, Math.min(rect.height - 28, anchor.y));
+      const cy = Math.max(28, Math.min(throwUiFloor(canvas) - 28, anchor.y));
       if (Math.abs(x - cx) <= 112 && Math.abs(y - cy) <= 36) {
         window.clearTimeout(timer);
         return;

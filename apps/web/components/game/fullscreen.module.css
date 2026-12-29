@@ -152,6 +152,13 @@
   overflow: hidden;
 }
 
+@media (max-width: 767px), (orientation: landscape) and (max-height: 540px) {
+  .message {
+    max-width: min(100%, 34rem);
+    margin-bottom: 8px;
+  }
+}
+
 .bar {
   display: flex;
   align-items: center;

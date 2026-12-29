@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { trackAds } from "@/lib/game/adsClient";
+import { throwUiFloor } from "./throwUiFloor";
 
 export type SignInfo = {
   material: THREE.MeshBasicMaterial;
@@ -173,7 +174,7 @@ export function attachSignHover({ scene, canvas, camera, dragging, blocked }: Op
     const extra = (active.url ? 32 : 12);
     let w = Math.min(aspect < 1 ? 240 : aspect > 3 ? 380 : 300, width - 32);
     let h = w / aspect;
-    const bottomSpace = Math.min(120, height * 0.2);
+    const bottomSpace = Math.max(8, height - throwUiFloor(canvas));
     const maxH = Math.max(100, Math.min(340, height * 0.5, height - 60 - bottomSpace) - extra);
     if (h > maxH) {
       h = maxH;

@@ -119,7 +119,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
         toward: start, from: start, to: start, t: 1, wait: species.id === "snake" ? 6 + rand() * 8 : rand() * 2,
         climb: 0, mode, yaw: 0, shown: true, water, angle, bush,
       });
-      animals.push({ kind: "squirrel", index: i, body: made.body, tail: made.tail, color: species.fur, size: 1.85 * species.size, lift: species.gait === "walk" ? 0.95 : species.id === "gator" ? 0.4 : species.gait === "slither" ? 0.16 : 0.36, species: species.name });
+      animals.push({ kind: "squirrel", index: i, body: made.body, tail: made.tail, color: species.fur, size: species.id === "deer" ? 1 : 1.85 * species.size, lift: species.id === "deer" ? 0.72 : species.gait === "walk" ? 0.95 : species.id === "gator" ? 0.4 : species.gait === "slither" ? 0.16 : 0.36, species: species.name });
     });
     applyAmount();
   }
@@ -159,8 +159,9 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
 
   function freePerch(from: Spot) {
     let best = -1, bestD = 28;
+    const signs = rand() < 0.025;
     for (let i = 0; i < perches.length; i++) {
-      if (taken.has(i)) continue;
+      if (taken.has(i) || (!signs && perches[i].kind === "sign")) continue;
       const d = Math.hypot(perches[i].x - from.x, perches[i].z - from.z);
       if (d < bestD && d > 2) { best = i; bestD = d; }
     }
@@ -349,7 +350,7 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
     s.yaw = ease(s.yaw, want, delta);
     s.body.rotation.set(s.species.gait === "hop" ? -hop * 1.4 : 0, s.yaw, s.species.gait === "slither" ? Math.sin(time * 7) * 0.12 : 0, "YXZ");
     if (s.species.gait === "slither") s.body.children.forEach((child) => { if (typeof child.userData.seg === "number") child.position.x = Math.sin(time * 6 + child.userData.seg * 0.7) * 0.035; });
-    s.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(cycle + (i % 2) * Math.PI) * (s.species.id === "gator" ? 0.18 : 0.45); });
+    s.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(cycle + (i % 2) * Math.PI) * (s.species.id === "gator" ? 0.18 : s.species.id === "deer" ? 0.22 : 0.45); });
     if (s.t >= 1) { s.mode = "sit"; s.wait = 1.2 + rand() * 2.8; }
   }
 
@@ -450,14 +451,19 @@ export function createWildlife(scene: THREE.Scene, hole: Hole, shadows: boolean)
       s.mode = "flee";
     }
     if (s.mode === "flee" || s.mode === "run") {
+      const neck = s.body.getObjectByName("deer-neck");
+      if (neck) neck.rotation.x = ease(neck.rotation.x, -0.28, delta);
       stepWalker(s, delta, time, s.mode === "flee" ? 1.7 : 0.7);
       if (s.t >= 1) { s.mode = "sit"; s.wait = 5 + rand() * 6; }
       return;
     }
     s.wait -= delta;
     s.body.position.copy(vec(s.to.x, terrainHeight(hole, s.to), s.to.z));
-    const graze = Math.sin(time * 0.35 + s.tree.x) > 0.15 ? 0.16 : 0.02;
-    s.body.rotation.x = ease(s.body.rotation.x, graze, delta);
+    s.legs.forEach((leg) => { leg.rotation.x = ease(leg.rotation.x, 0, delta); });
+    const neck = s.body.getObjectByName("deer-neck");
+    const graze = Math.sin(time * 0.35 + s.tree.x) > 0.15 ? -2.45 : -0.38;
+    if (neck) neck.rotation.x = ease(neck.rotation.x, graze, delta);
+    else s.body.rotation.x = ease(s.body.rotation.x, Math.sin(time * 0.35 + s.tree.x) > 0.15 ? 0.55 : 0.08, delta);
     if (human) s.body.rotation.y = ease(s.body.rotation.y, Math.atan2(-(human.x - s.to.x), human.z - s.to.z), delta * 0.4);
     if (s.wait <= 0) {
       const ang = rand() * Math.PI * 2;

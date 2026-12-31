@@ -1,6 +1,7 @@
+import { clearMandoTrees, mandoGates } from "./mandos";
 import {
-  FT, headingTo, holeLength, pathDistance, populateHole, segmentDistance,
-  type Hole, type LayoutPin, type LayoutTee, type PinColor, type Point, type Water,
+  FT, basketOf, distance, headingTo, holeLength, inWater, pathDistance, pointAlong, populateHole, segmentDistance,
+  type Hole, type LayoutPin, type LayoutTee, type PinColor, type Point, type Tree, type Water,
 } from "./holes";
 
 export const LIMONA_ID = "way-678302371";
@@ -34,16 +35,41 @@ const SITES: Site[] = [
   { tees: [9, 18], pins: [{ x: 348.5, y: 410.9 }, { x: 351.4, y: 446.9 }, { x: 382.5, y: 396.9 }] },
 ];
 
-/** DGCR tee-sign distances in feet, used to scale the mapped lines. */
-const FEET = [298, 272, 190, 275, 291, 273, 334, 289, 393, 316, 259, 225, 403, 287, 369, 272, 390, 443];
+/** Current red-layout distances in feet. */
+const FEET = [222, 272, 231, 240, 252, 229, 336, 265, 365, 235, 246, 195, 380, 255, 345, 280, 360, 420];
 
 const PONDS: Array<Px & { rx: number; ry: number }> = [
   { x: 352, y: 158, rx: 62, ry: 78 },
   { x: 575, y: 498, rx: 46, ry: 32 },
 ];
 
+const CANOPY = new Set([2, 3, 5, 11, 12, 14]);
+const PHOTO_WATER = new Set([1, 4, 5, 8, 10, 13, 18]);
+
+const NOTES: Record<number, string> = {
+  1: "Open grass into moss oaks. The basket looks out over the pond toward the hole 4 baskets.",
+  2: "Uphill, then left to the basket. The street is straight ahead past the wood posts.",
+  3: "Short hole through saw palmettos and moss oaks, from a sandy pad.",
+  4: "Concrete tee beside the duckweed pond. The short basket is permanent, and the water rises and falls with rain.",
+  5: "Concrete tee into the oak canopy. A large mossy oak stands about 60% down the fairway on the right.",
+  6: "Moss oaks and a raised wood basket. A small gully crosses the fairway about 30 feet before the basket.",
+  7: "Concrete pad, moss oaks, and an uphill fairway.",
+  8: "Concrete pad, bollards, and the road. Open grass under oaks, with water beyond the basket.",
+  9: "Ferns and wooden posts near the tee. The hole finishes toward the pavilion and parking lot.",
+  10: "Concrete pad and open grass under oaks. This basket is shared with hole 1.",
+  11: "Sandy path, with the road and houses beyond.",
+  12: "Concrete pad, oaks, and a short shot to the basket shared with hole 3.",
+  13: "Sandy fairway dropping toward the pond. Palms and oaks, and the basket is shared with hole 4.",
+  14: "Sandy fairway. A double mando runs through two trees just off the tee.",
+  15: "Straight fairway to the raised basket shared with hole 6. Hole 7's basket sits off the left, with the street behind.",
+  16: "Grassy fairway through oaks. The basket is shared with hole 7.",
+  17: "Sandy pad beside the road and bollards. The basket is shared with hole 8.",
+  18: "Sandy tee with wooden posts and palms. The basket sits in front of the pond.",
+};
+
 const round = (n: number) => Math.round(n * 100) / 100;
 const world = (p: Px): Point => ({ x: p.x * M_PER_PX, z: -p.y * M_PER_PX });
+const oak = (x: number, z: number, scale: number): Tree => ({ x: round(x), z: round(z), scale, pine: false, kind: "oak" });
 
 function siteOf(hole: number) {
   return SITES.find((site) => site.tees.includes(hole))!;
@@ -94,6 +120,88 @@ function scaleHole(hole: Hole, factor: number): Hole {
   };
 }
 
+function pond(x: number, z: number, rx: number, rz: number): Water {
+  return { x: round(x), z: round(z), rx: round(rx), rz: round(rz), rotation: 0 };
+}
+
+function photoWater(number: number, hole: Hole): Water[] {
+  const length = holeLength(hole);
+  const basket = basketOf(hole);
+  if (number === 1) return [pond(16, length * 0.58, 15, 18), pond(8, basket.z + 20, 16, 12)];
+  if (number === 4) return [pond(-2, length * 0.5, 20, length * 0.34)];
+  if (number === 5) return [pond(-20, length * 0.38, 14, 16), pond(-4, basket.z + 20, 14, 11)];
+  if (number === 8) return [pond(2, basket.z + 20, 16, 12)];
+  if (number === 10) return [pond(14, length * 0.62, 14, 16), pond(6, basket.z + 20, 15, 11)];
+  if (number === 13) return [pond(-12, length * 0.58, 16, 18)];
+  if (number === 18) return [pond(0, basket.z + 22, 18, 13)];
+  return hole.water;
+}
+
+function keepMapWater(number: number) {
+  return number !== 9;
+}
+
+function crossesFairway(hole: Hole, water: Water) {
+  for (let step = 1; step <= 18; step++) {
+    if (inWater(pointAlong(hole.path, step / 20), water, 1)) return true;
+  }
+  return false;
+}
+
+function dryTrees(hole: Hole) {
+  return hole.trees.filter((tree) => !hole.water.some((water) => inWater(tree, water, 1.2)));
+}
+
+function placeOak(hole: Hole, tree: Tree, gap: number) {
+  hole.trees = hole.trees.filter((item) => distance(item, tree) > gap);
+  hole.trees.push(tree);
+}
+
+function shapeHole(number: number, hole: Hole): Hole {
+  const length = holeLength(hole);
+  const basket = basketOf(hole);
+  const water = PHOTO_WATER.has(number)
+    ? photoWater(number, hole)
+    : keepMapWater(number)
+      ? hole.water.filter((body) => !crossesFairway(hole, body) && !inWater(basket, body, 3) && !inWater(hole.path[0], body, 3))
+      : [];
+  const next: Hole = {
+    ...hole,
+    water: water.filter((body) => !inWater(hole.path[0], body, 2) && !inWater(basket, body, 2)),
+    note: NOTES[number],
+  };
+  next.trees = dryTrees(next);
+
+  if (number === 1 || number === 10) next.terrain = { elevation: -5 * FT, undulation: 1.6 * FT };
+  if (number === 2) next.terrain = { elevation: 9 * FT, undulation: 1.8 * FT };
+  if (number === 4) next.terrain = { elevation: -3 * FT, undulation: 1.2 * FT };
+  if (number === 7) next.terrain = { elevation: 11 * FT, undulation: 1.6 * FT };
+  if (number === 13) next.terrain = { elevation: -8 * FT, undulation: 1.8 * FT };
+  if (number === 6 || number === 15) {
+    const dip = pointAlong(next.path, 1 - (30 * FT) / length);
+    next.terrain = { elevation: 0, undulation: 1.2 * FT, mounds: [{ x: round(dip.x), z: round(dip.z), height: -1.4, radius: 8 }] };
+    next.raisedBasket = { style: "wood", height: 4 * FT };
+  }
+  if (number === 14) next.mandos = [{ kind: "double", at: 0.2, offset: 0, width: 24 * FT, side: 1 }];
+
+  if (number === 5) {
+    const spot = pointAlong(next.path, 0.6);
+    const side = next.fairwayWidth / 2 + 3.2;
+    placeOak(next, oak(spot.x + Math.cos(spot.heading) * side, spot.z - Math.sin(spot.heading) * side, 3.5), 5);
+  }
+
+  const cleared = clearMandoTrees(next);
+  if (number !== 14) return cleared;
+  const gate = mandoGates(cleared)[0];
+  if (!gate) return cleared;
+  const right = { x: Math.cos(gate.heading), z: -Math.sin(gate.heading) };
+  gate.markers.forEach((marker, index) => {
+    const outward = index === 0 ? -1.4 : 1.4;
+    placeOak(cleared, oak(marker.x + right.x * outward, marker.z + right.z * outward, 2.8), 2.2);
+  });
+  return cleared;
+}
+
 function buildHole(number: number): Hole {
   const site = siteOf(number);
   const pair = site.tees[0] === number ? site.tees[1] : site.tees[0];
@@ -102,24 +210,25 @@ function buildHole(number: number): Hole {
   const pinW = world(site.pins[pinIndex]);
   const toLocal = localizer(teeW, pinW);
   const pin = toLocal(pinW);
-  const bend = number === 5 || number === 14 ? 8 : 0;
-  const path: Point[] = bend
-    ? [{ x: 0, z: 0 }, { x: bend, z: round(pin.z * 0.55) }, pin]
+  const path: Point[] = number === 2
+    ? [{ x: 0, z: 0 }, { x: round(pin.z * 0.2), z: round(pin.z * 0.56) }, pin]
     : [{ x: 0, z: 0 }, pin];
 
   const water: Water[] = [];
   const heading = headingTo(teeW, pinW);
-  for (const pond of PONDS) {
-    const center = toLocal(world(pond));
-    const body: Water = {
-      x: center.x,
-      z: center.z,
-      rx: round(pond.rx * M_PER_PX),
-      rz: round(pond.ry * M_PER_PX),
-      rotation: round(-heading),
-    };
-    const gap = Math.min(...path.slice(1).map((point, i) => segmentDistance(body, path[i], point)));
-    if (gap < Math.max(body.rx, body.rz) + 28 && water.length < 4) water.push(body);
+  if (!PHOTO_WATER.has(number)) {
+    for (const pondSpot of PONDS) {
+      const center = toLocal(world(pondSpot));
+      const body: Water = {
+        x: center.x,
+        z: center.z,
+        rx: round(pondSpot.rx * M_PER_PX),
+        rz: round(pondSpot.ry * M_PER_PX),
+        rotation: round(-heading),
+      };
+      const gap = Math.min(...path.slice(1).map((point, i) => segmentDistance(body, path[i], point)));
+      if (gap < Math.max(body.rx, body.rz) + 28 && water.length < 4) water.push(body);
+    }
   }
 
   const colors: PinColor[] = ["red", "yellow", "white"];
@@ -135,17 +244,17 @@ function buildHole(number: number): Hole {
     { ...toLocal(world(TEES[pair])), color: "yellow" },
   ];
 
-  const wooded = number !== 9 && number !== 18;
+  const canopy = CANOPY.has(number);
   let hole = populateHole(
     {
       id: `${LIMONA_ID}-${number}`,
       name: `Limona DGC — Hole ${number}`,
       par: 3,
       path,
-      fairwayWidth: wooded ? 20 : 26,
-      note: "Red is this hole's tee and pin. Gold and white are the other basket spots, and yellow is the paired hole's tee on the same corridor.",
+      fairwayWidth: canopy ? 22 : 28,
+      note: NOTES[number],
     },
-    wooded ? "wooded" : "scattered",
+    "scattered",
     false,
     1482 + number * 17,
     [],
@@ -154,7 +263,7 @@ function buildHole(number: number): Hole {
   hole = {
     ...hole,
     forest: "oak",
-    canopy: wooded ? { height: 5.5 } : undefined,
+    canopy: canopy ? { height: 6.2 } : undefined,
     tees,
     pins: ordered.map((spot, i) => ({ ...spot, color: colors[i] })),
     band: "red",
@@ -164,17 +273,10 @@ function buildHole(number: number): Hole {
       .map((tree) => ({ ...tree, kind: "oak" as const, pine: false })),
   };
 
-  if (number === 1 || number === 10) hole.terrain = { elevation: -7 * FT, undulation: 2.2 * FT };
-  if (number === 13) hole.terrain = { elevation: -10 * FT, undulation: 2.4 * FT };
-  if (number === 9 || number === 18) hole.terrain = { elevation: 9 * FT, undulation: 2.6 * FT };
-  if (number === 6 || number === 15) hole.raisedBasket = { style: "wood", height: 4 * FT };
-  if (number === 14) hole.mandos = [{ kind: "double", at: 0.42, offset: 0, width: 28 * FT, side: 1 }];
-  if (number === 8 || number === 17) hole.mandos = [{ kind: "single", at: 0.48, offset: 6, width: 24 * FT, side: -1 }];
-
   const mapped = holeLength(hole) / FT;
   const target = FEET[number - 1];
   if (mapped > 20) hole = scaleHole(hole, target / mapped);
-  return hole;
+  return shapeHole(number, hole);
 }
 
 export function limonaCourse(): { name: string; holes: Hole[] } {

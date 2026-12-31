@@ -15,6 +15,7 @@ import { STARTER_HOLE, holeLength, parseHole, type GameCourse, type Hole } from 
 import { TEST_COURSE, nextHole, roundLengthsFor, startRound, type CourseRound, type RoundLength } from "@/lib/game/rounds";
 import { RoundChooser } from "./CourseRound";
 import { CourseRoundContext } from "./roundContext";
+import { AutoPilotContext } from "./autoPilotContext";
 import { CardLobby } from "./MultiplayerCard";
 import StartCourseMenu from "./StartCourseMenu";
 import { rememberCourse } from "@/lib/game/multiplayer";
@@ -36,6 +37,7 @@ export default function DiscGolfGame() {
   const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
   const [startMenu, setStartMenu] = useState(false);
+  const [autoPilot, setAutoPilot] = useState(false);
   const [startMode, setStartMode] = useState<"solo" | "card">("solo");
   const [lobbyCourse, setLobbyCourse] = useState<GameCourse>(TEST_COURSE);
   const card = useCard();
@@ -123,6 +125,7 @@ export default function DiscGolfGame() {
 
   function play(hole: Hole, notice?: string) {
     if (currentCard()) void leaveCard();
+    setAutoPilot(false);
     setActive((a) => ({ hole, key: a.key + 1, notice }));
     setStartMenu(false);
     setView("play");
@@ -132,6 +135,7 @@ export default function DiscGolfGame() {
     const round = startRound(course, length);
     if (!round) return play(course.holes[0], notice);
     if (currentCard()) void leaveCard();
+    setAutoPilot(false);
     rememberCourse(course);
     setActive((a) => ({ hole: round.holes[0], key: a.key + 1, notice, round }));
     setStartMenu(false);
@@ -233,6 +237,7 @@ export default function DiscGolfGame() {
   );
 
   return (
+    <AutoPilotContext.Provider value={useMemo(() => ({ on: autoPilot && !card, setOn: setAutoPilot }), [autoPilot, card])}>
     <FullscreenMenuContext.Provider value={{ visible: view === "play", items: fullscreenMenu }}>
     <GameHoleContext.Provider value={active.hole}>
     <div className="mx-auto max-w-[1500px] px-3 py-5 sm:px-6">
@@ -332,6 +337,7 @@ export default function DiscGolfGame() {
     </div>
     </GameHoleContext.Provider>
     </FullscreenMenuContext.Provider>
+    </AutoPilotContext.Provider>
   );
 }
 

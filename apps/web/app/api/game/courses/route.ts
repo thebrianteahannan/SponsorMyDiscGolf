@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { FEATURED_COURSES, generateCourse, searchCourses, validCourseId } from "@/lib/game/courses";
+import { FEATURED_COURSES, LIMONA_ID, generateCourse, searchCourses, validCourseId } from "@/lib/game/courses";
 import type { GameCourse } from "@/lib/game/holes";
 import { rateLimit, requestIp } from "@/lib/securityStore";
 import { supabaseRest } from "@/lib/supabaseRest";
@@ -58,6 +58,24 @@ export async function POST(request: Request) {
       return Response.json({ error: "Choose a valid course." }, { status: 400 });
     }
     const id = body.id;
+    if (id === LIMONA_ID) {
+      const generated = await generateCourse(id);
+      const location = FEATURED_COURSES.find((course) => course.id === id)?.location ?? "";
+      const course: GameCourse = { id, ...generated, location, createdAt: new Date().toISOString() };
+      try {
+        const saved = await readCourse(id);
+        if (saved) {
+          await supabaseRest(`/rest/v1/scraper_jobs?id=eq.${recordId(id)}&kind=eq.${KIND}`, {
+            method: "PATCH",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ result: course, updated_at: course.createdAt }),
+          });
+        }
+      } catch {
+        // The live Limona layout still plays if the saved map cannot be updated.
+      }
+      return Response.json({ course, generated: true });
+    }
     const existing = await readCourse(id);
     if (existing) return Response.json({ course: existing, generated: false });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Hole } from "@/lib/game/holes";
 import { getCurrentUser } from "@/lib/storage";
 import { clearDiscNotes, leaveLostDisc, loadDiscNotes, loadLostDiscs, ownerId, takeLostDisc } from "@/lib/game/lostDiscs";
@@ -9,12 +9,13 @@ import type { GameScene } from "./gameScene";
 import StuckDiscGame from "./StuckDiscGame";
 import { showLostDiscs } from "./lostDiscMarkers";
 
-export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onHold, onStuckDone, onReward }: {
+export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, auto, onHold, onStuckDone, onReward }: {
   hole: Hole;
   scene: GameScene | null;
   stuck?: StuckDisc;
   sponsor?: string;
   hidden: boolean;
+  auto?: boolean;
   onHold: (hold: boolean) => void;
   onStuckDone: (message: string) => void;
   onReward: () => void;
@@ -24,6 +25,7 @@ export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onHold,
   const [note, setNote] = useState("");
   const [ready, setReady] = useState(false);
   const [answered, setAnswered] = useState(false);
+  const autoStuck = useRef<StuckDisc | null>(null);
   const user = typeof window === "undefined" ? null : getCurrentUser();
   const me = ownerId(user?.id ?? null);
   const myName = user?.profile?.name?.trim() || "A player";
@@ -44,6 +46,16 @@ export default function LostDiscs({ hole, scene, stuck, sponsor, hidden, onHold,
 
   useEffect(() => { onHold(waiting); }, [waiting, onHold]);
   useEffect(() => () => onHold(false), [onHold]);
+  useEffect(() => {
+    if (!auto || hidden) return;
+    if (stuck) {
+      if (autoStuck.current === stuck) return;
+      autoStuck.current = stuck;
+      void leave(stuck);
+      onStuckDone("Auto-pilot left the disc in the tree.");
+    } else if (found) void finishFound(found, true, "");
+    else if (waiting && mine[0]) setAnswered(true);
+  }, [auto, hidden, stuck, found, waiting]);
 
   async function leave(stuckDisc: StuckDisc) {
     const disc: LostDisc = {

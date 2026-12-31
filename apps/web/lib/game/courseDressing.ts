@@ -243,12 +243,16 @@ function build(hole: Hole): CourseDressing {
     });
   };
 
+  const limona = hole.id.includes("678302371");
   const used = new Set<number>();
   for (const item of ranked) {
-    if (limbs.length >= 3) break;
+    if (limbs.length >= (limona ? 2 : 3)) break;
     if (used.has(item.index)) continue;
     const cross = edge * (0.25 + rand() * 0.45);
-    const reach = Math.min(13.5, item.near.dist + cross);
+    // Limona limbs stay on the outer fairway so the middle stays open.
+    const reach = limona
+      ? Math.min(10, item.near.dist - edge * 0.42)
+      : Math.min(13.5, item.near.dist + cross);
     if (reach < 4.5) continue;
     used.add(item.index);
     const banyan = region === "florida" && (item.tree.kind === "oak" || rand() < 0.55);
@@ -259,7 +263,7 @@ function build(hole: Hole): CourseDressing {
     .filter((item) => distance(item.tree, basket) < 16 && distance(item.tree, basket) > 3.2)
     .sort((a, b) => distance(a.tree, basket) - distance(b.tree, basket));
   for (const item of nearBasket) {
-    if (limbs.filter((limb) => distance({ x: limb.x1, z: limb.z1 }, basket) < 8).length >= 2) break;
+    if (limbs.filter((limb) => distance({ x: limb.x1, z: limb.z1 }, basket) < 8).length >= (limona ? 1 : 2)) break;
     if (used.has(item.index) && rand() < 0.5) continue;
     const reach = Math.min(11, Math.max(4, distance(item.tree, basket) - 2.4));
     used.add(item.index);

@@ -116,25 +116,27 @@ export function addCourseDressing(scene: THREE.Scene, hole: Hole, shadows: boole
     scene.add(benchMesh);
   }
 
-  for (const patch of dress.patches) {
+  dress.patches.forEach((patch, index) => {
     const geometry = patch.kind === "concrete" ? new THREE.PlaneGeometry(2, 2) : new THREE.CircleGeometry(1, 28);
     const material = new THREE.MeshStandardMaterial({
       color: patch.kind === "sand" ? 0xd8c48a : patch.kind === "concrete" ? 0xb7b3aa : 0x8a6844,
       roughness: 1,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: patch.kind === "dirt" ? -2 : -3,
+      polygonOffsetUnits: -2 - index,
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = patch.kind === "sand" ? "course-sand" : patch.kind === "concrete" ? "course-concrete" : "course-dirt";
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = patch.rotation;
     mesh.scale.set(patch.rx, patch.rz, 1);
-    mesh.position.copy(vec(patch.x, 0.028, patch.z));
+    // Separate heights keep overlapping patches from fighting for the same depth.
+    const lift = patch.kind === "sand" ? 0.034 : patch.kind === "concrete" ? 0.04 : 0.026;
+    mesh.position.copy(vec(patch.x, lift + index * 0.0004, patch.z));
     mesh.receiveShadow = shadows;
     if (hasTerrain(hole)) drape(mesh, hole);
     scene.add(mesh);
-  }
+  });
 
   if (dress.roots.length) {
     const rootGeometry = new THREE.CylinderGeometry(0.07, 0.12, 1, 5);

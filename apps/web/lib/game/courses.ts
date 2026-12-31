@@ -6,6 +6,8 @@ import {
 import { attachMappedLayouts, colorFromTags } from "./layouts";
 import { LIMONA_ID, limonaCourse } from "./limona";
 
+export { LIMONA_ID };
+
 export const FEATURED_COURSES: CourseInfo[] = [
   { id: LIMONA_ID, name: "Limona DGC", location: "Brandon, Florida", lat: 27.960737, lon: -82.310241 },
 ];
